@@ -25,3 +25,183 @@
   --sky-quiet: #5a5d78;
   --pill: #4147b8;
 }
+[data-theme="sleep"] {
+  --sky-top: #15162f;
+  --sky: linear-gradient(180deg, #15162f 0, #262a66 300px, #3f4595 100%);
+  --sky-ink: #ffffff;
+  --sky-quiet: #d5d8f5;
+  --pill: #ffffff;
+}
+[data-theme="work"] {
+  --sky-top: #93bfee;
+  --sky:
+    radial-gradient(
+      330px 260px at 78% 250px,
+      rgba(255, 255, 255, 0.6) 0%,
+      rgba(255, 255, 255, 0.22) 55%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(180deg, #93bfee 0, #accff3 220px, #c8dff8 430px, #e1eefb 560px, #fafafc 720px);
+  --sky-ink: #12305c;
+  --sky-quiet: #2b4871;
+  --pill: #ffffff;
+  --pill-ink: #12305c;
+}
+[data-theme="move"] {
+  --glow: 132, 222, 152;
+  --glow-at: 8% 60px;
+  --light-at: 50% 330px;
+  --sky-top: #bfeec4;
+  --sky-base: linear-gradient(
+    180deg,
+    #bfeec4 0,
+    #cdf2ce 220px,
+    #e3f7e2 420px,
+    #f5f8f3 540px,
+    #fdf1ea 660px,
+    #fafafc 840px
+  );
+  --sky-ink: #10291e;
+  --sky-quiet: #264a3a;
+  --pill: #177a43;
+}
+[data-theme="hrv"] {
+  --glow: 176, 156, 248;
+  --glow-at: 8% 60px;
+  --light-at: 50% 450px;
+  --sky-top: #d3c8fb;
+  --sky-base: linear-gradient(
+    180deg,
+    #d3c8fb 0,
+    #dfd3fc 240px,
+    #efdff9 460px,
+    #fde7ef 670px,
+    #fafafc 900px
+  );
+  --sky-ink: #241a44;
+  --sky-quiet: #4a3f70;
+  --pill: #6a45d8;
+  --band: rgba(106, 69, 216, 0.13);
+  --line: #a893ea;
+  --inside: #6a45d8;
+  --outside: #e5484d;
+}
+[data-theme="resting"] {
+  --glow: 255, 160, 184;
+  --glow-at: 8% 60px;
+  --light-at: 50% 450px;
+  --sky-top: #ffc9d4;
+  --sky-base: linear-gradient(
+    180deg,
+    #ffc9d4 0,
+    #ffd6dd 240px,
+    #ffe2e0 460px,
+    #ffecdf 670px,
+    #fafafc 900px
+  );
+  --sky-ink: #3a141d;
+  --sky-quiet: #6a3541;
+  --pill: #cf3048;
+  --band: rgba(207, 48, 72, 0.13);
+  --line: #ea8c9a;
+  --inside: #cf3048;
+  --outside: #8f1230;
+}
+[data-theme="duration"] {
+  --glow: 150, 170, 250;
+  --glow-at: 8% 60px;
+  --light-at: 50% 450px;
+  --sky-top: #c8d2fc;
+  --sky-base: linear-gradient(
+    180deg,
+    #c8d2fc 0,
+    #d4d9fd 240px,
+    #e2ddfd 460px,
+    #f1e5fb 670px,
+    #fafafc 900px
+  );
+  --sky-ink: #1b1e4b;
+  --sky-quiet: #3f4478;
+  --pill: #4147b8;
+  --band: rgba(65, 71, 184, 0.13);
+  --line: #9aa1ec;
+  --inside: #4147b8;
+  --outside: #e5484d;
+}
+[data-theme="settings"] {
+  --glow: 160, 174, 252;
+  --glow-at: 8% 60px;
+  --light-at: 50% 400px;
+  --sky-top: #cdd5fd;
+  --sky-base: linear-gradient(
+    180deg,
+    #cdd5fd 0,
+    #dadcfe 220px,
+    #ebe2fd 440px,
+    #fcefee 640px,
+    #fafafc 840px
+  );
+  --sky-ink: #1b1e4b;
+  --sky-quiet: #3f4478;
+  --pill: #4147b8;
+}
+[data-theme="cycle"] {
+  --glow: 214, 176, 255;
+  --glow-at: 94% 90px;
+  --light-at: 66% 300px;
+  --sky-top: #ffbdd8;
+  --sky-base: linear-gradient(
+    180deg,
+    #ffbdd8 0,
+    #ffcee2 220px,
+    #f8dcf3 420px,
+    #ffeae6 600px,
+    #fafafc 820px
+  );
+  --sky-ink: #2b1220;
+  --sky-quiet: #4a2038;
+  --pill: #d93078;
+}
+[data-theme="alerts"] {
+  --sky-top: #ffc9c2;
+  --sky: linear-gradient(
+    180deg,
+    #ffc9c2 0,
+    #ffd6d0 260px,
+    #ffe3de 480px,
+    #fdf0ed 660px,
+    #fafafc 880px
+  );
+  --sky-ink: #2b1b24;
+  --sky-quiet: #5a3743;
+  --pill: #d9434b;
+}
+
+/* Themes with a glow stack a soft white light and a coloured one on their base gradient. */
+[data-theme="move"],
+[data-theme="hrv"],
+[data-theme="resting"],
+[data-theme="duration"],
+[data-theme="settings"],
+[data-theme="cycle"] {
+  --sky:
+    radial-gradient(
+      300px 230px at var(--light-at),
+      rgba(255, 255, 255, 0.7) 0%,
+      rgba(255, 255, 255, 0.595) 22%,
+      rgba(255, 255, 255, 0.35) 45%,
+      rgba(255, 255, 255, 0.126) 68%,
+      rgba(255, 255, 255, 0.035) 85%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    radial-gradient(
+      380px 330px at var(--glow-at),
+      rgba(var(--glow), 0.6) 0%,
+      rgba(var(--glow), 0.51) 22%,
+      rgba(var(--glow), 0.3) 45%,
+      rgba(var(--glow), 0.108) 68%,
+      rgba(var(--glow), 0.03) 85%,
+      rgba(var(--glow), 0) 100%
+    ),
+    var(--sky-base);
+}
