@@ -1,0 +1,97 @@
+[data-theme="alerts"] {
+  --alert-soft: #ffe4de;
+  --alert-ink: #b02a3a;
+  --alert-shadow: 0 10px 28px rgba(150, 50, 60, 0.08);
+}
+.alert-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+.alert {
+  padding: 18px 18px 8px;
+  border-radius: 26px;
+  background: #ffffff;
+  box-shadow: var(--alert-shadow);
+  color: var(--ink);
+}
+.alert h2 {
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+.alert-why {
+  margin-top: 4px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 22px;
+}
+.alert-act {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.alert-act button {
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--alert-soft);
+  color: var(--alert-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.restore {
+  height: 48px;
+  border-radius: 24px;
+  background: #ffffff;
+  color: var(--alert-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.alert-gap {
+  margin-top: 8px;
+  color: var(--sky-quiet);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.alert-cards {
+  padding-top: 40px;
+}
+.alert-rules {
+  padding-bottom: 6px;
+}
+.alert-rules .card-note {
+  margin-bottom: 14px;
+}
+.alert-rules button {
+  width: 100%;
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+.rule-name,
+.rule-when {
+  display: block;
+}
+.rule-name {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.rule-when {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 19px;
+}

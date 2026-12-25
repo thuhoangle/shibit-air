@@ -1,17 +1,18 @@
 import "#app/styles/today.css";
 import type { ReactNode } from "react";
 import { localMinuteOfDay } from "tinh-toan";
+import { readAlerts } from "#app/derive/alerts.ts";
 import { visibleBlocks } from "#app/derive/blocks.ts";
 import { readCycle } from "#app/derive/cycle.ts";
 import type { Health } from "#app/derive/health.ts";
 import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
-import { WorkBlock } from "#app/screens/today/work-block.tsx";
-import { MoveBlock } from "#app/screens/today/move-block.tsx";
 import { CycleBlock } from "#app/screens/today/cycle-block.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
+import { MoveBlock } from "#app/screens/today/move-block.tsx";
 import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
+import { WorkBlock } from "#app/screens/today/work-block.tsx";
 import { BellIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { closeSearch, navigate, useSearch } from "#app/ui/router.ts";
@@ -28,15 +29,20 @@ const BLOCK_VIEWS: Record<Block, (props: { readonly health: Health }) => ReactNo
 };
 
 export function TodayScreen({ health, actions }: ScreenProps) {
-  const isArranging = useSearch().get("sua") === "1";
   const { settings } = health.snapshot;
+  const alertCount = readAlerts(health).length;
+  const isArranging = useSearch().get("sua") === "1";
   return (
     <Screen
       title={greeting(localMinuteOfDay(health.now))}
       theme="today"
       health={health}
       aside={
-        <Link to="/canh-bao" className="icon-button" aria-label="Cảnh báo">
+        <Link
+          to="/canh-bao"
+          className="icon-button"
+          aria-label={alertCount > 0 ? `Cảnh báo, ${alertCount} điều` : "Cảnh báo"}
+        >
           <BellIcon size={23} />
         </Link>
       }
