@@ -87,6 +87,9 @@ export function usualRange(
   };
 }
 
+/** Absorbs floating-point error, such as 34.2 - 0.3 giving slightly more than 33.9. */
+const EDGE_TOLERANCE = 1e-9;
+
 /** Places the value of `date` against the band; a value on the edge counts as within. */
 export function compareToUsual(
   measure: Measure,
@@ -104,6 +107,7 @@ export function compareToUsual(
   }
   const { low, high } = range;
   const outside = value < low ? "below" : "above";
-  const position = value >= low && value <= high ? "within" : outside;
+  const position =
+    value >= low - EDGE_TOLERANCE && value <= high + EDGE_TOLERANCE ? "within" : outside;
   return { status: "ok", value, low, high, position };
 }

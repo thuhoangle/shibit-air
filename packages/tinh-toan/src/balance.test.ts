@@ -117,4 +117,12 @@ describe("sleepBalance", () => {
     expect(provisional([done], [unfinished])).toBe(true);
     expect(provisional([done], [])).toBe(false);
   });
+
+  it("leaves a day out while one of its sleeps has no known length", () => {
+    const { nights } = lastNights([435, 435, 435, 435, 435, 350, 435], "2026-12-24");
+    const otherSleeps = [night("2026-12-23", null)];
+    const result = sleepBalance({ nights, otherSleeps }, now);
+    expect(result).toMatchObject({ status: "ok", balanceMinutes: 0 });
+    expect(result.missingDates).toContain("2026-12-23");
+  });
 });

@@ -17,8 +17,9 @@ export type DayBalance = {
 type BalanceDetails = {
   /** Days with a recorded night, oldest first. A nap alone does not count as a day. */
   readonly days: DayBalance[];
+  /** Days without a night, or with a sleep of unknown length. */
   readonly missingDates: LocalDate[];
-  /** True when last night has no data yet; the period then ends yesterday. */
+  /** True when today is one of those days; the period then ends yesterday. */
   readonly todayPending: boolean;
 };
 
@@ -60,7 +61,13 @@ function toDayBalance(
   if (!night || night.minutesAsleep === null) {
     return null;
   }
-  const napMinutes = naps.reduce((sum, nap) => sum + (nap.minutesAsleep ?? 0), 0);
+  let napMinutes = 0;
+  for (const nap of naps) {
+    if (nap.minutesAsleep === null) {
+      return null;
+    }
+    napMinutes += nap.minutesAsleep;
+  }
   const minutesAsleep = night.minutesAsleep + napMinutes;
   const differenceMinutes = minutesAsleep - options.targetMinutes;
   const counted = Math.abs(differenceMinutes) > options.toleranceMinutes ? differenceMinutes : 0;

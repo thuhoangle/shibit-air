@@ -145,4 +145,18 @@ describe("stitchNights", () => {
   it("refuses an invalid gap", () => {
     expect(() => stitchNights([], { maxGapMinutes: Number.NaN })).toThrow(/maxGapMinutes/);
   });
+
+  it("keeps the copy with a known length when two copies cover the same time", () => {
+    const [start, end] = [local("2026-12-23T23:00"), local("2026-12-24T07:00")];
+    const unfinished = session(start, end, { minutesAsleep: null, processed: false });
+    const finished = session(start, end, { minutesAsleep: 430, processed: true });
+    for (const copies of [
+      [unfinished, finished],
+      [finished, unfinished],
+    ]) {
+      const { nights, duplicates } = stitchNights(copies);
+      expect(nights[0]).toMatchObject({ minutesAsleep: 430, provisional: false });
+      expect(duplicates).toEqual([unfinished]);
+    }
+  });
 });

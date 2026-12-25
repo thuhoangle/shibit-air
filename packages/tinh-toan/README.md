@@ -16,17 +16,20 @@ Luật tính của app: ghép đêm, cán cân ngủ, khoảng quen thuộc, gi�
 
 ## Luật mặc định
 
-| Luật                                              | Mặc định                                                      |
-| ------------------------------------------------- | ------------------------------------------------------------- |
-| Khoảng thức tối đa để ghép hai giấc thành một đêm | 120 phút                                                      |
-| Khung giờ của một đêm                             | bắt đầu từ 20:00 đến trước 12:00                              |
-| Ngày của một đêm                                  | ngày thức dậy, theo giờ nơi thức dậy                          |
-| Mục tiêu ngủ                                      | 7 giờ 15 phút cho cả ngày, gồm giấc trưa                      |
-| Lệch mục tiêu tối đa 10 phút                      | coi như đủ; lệch hơn thì tính trọn                            |
-| Số đêm tối thiểu để tính cán cân                  | 5 trên 14                                                     |
-| Khoảng quen thuộc                                 | trung vị ± 2 × độ lệch của 30 ngày trước, cần ít nhất 14 ngày |
-| Dấu hiệu khác thường                              | 2 chỉ số cùng ngày, hoặc 1 chỉ số lệch cùng hướng 3 ngày liền |
-| Giờ dậy                                           | sớm hơn giữa giờ dậy thường ngày và việc đầu tiên trừ 30 phút |
-| So sánh tập muộn                                  | cần ít nhất 5 đêm mỗi nhóm                                    |
+| Luật                                                | Mặc định                                                      |
+| --------------------------------------------------- | ------------------------------------------------------------- |
+| Khoảng thức tối đa để ghép hai giấc thành một đêm   | 120 phút                                                      |
+| Khung giờ của một đêm                               | bắt đầu từ 20:00 đến trước 12:00                              |
+| Giấc dài từ 3 giờ                                   | luôn tính là đêm, kể cả ban ngày (lệch múi giờ)               |
+| Giấc dưới 1 giờ, bắt đầu và kết thúc trong buổi tối | không ghép vào đêm                                            |
+| Ngày của một đêm                                    | ngày thức dậy, theo giờ nơi thức dậy                          |
+| Mục tiêu ngủ                                        | 7 giờ 15 phút cho cả ngày, gồm giấc trưa                      |
+| Lệch mục tiêu tối đa 10 phút                        | coi như đủ; lệch hơn thì tính trọn                            |
+| Ngày có giấc chưa rõ số phút                        | để trống, không tính vào cán cân                              |
+| Số đêm tối thiểu để tính cán cân                    | 5 trên 14                                                     |
+| Khoảng quen thuộc                                   | trung vị ± 2 × độ lệch của 30 ngày trước, cần ít nhất 14 ngày |
+| Dấu hiệu khác thường                                | 2 chỉ số cùng ngày, hoặc 1 chỉ số lệch cùng hướng 3 ngày liền |
+| Giờ dậy                                             | sớm hơn giữa giờ dậy thường ngày và việc đầu tiên trừ 30 phút |
+| So sánh tập muộn                                    | cần ít nhất 5 đêm mỗi nhóm                                    |
 
 Tham số cuối của mỗi hàm đổi được các mặc định này. `earlySignal` chỉ nêu điều khác thường, không chẩn đoán. `compareLateWorkouts` cho biết chênh lệch, không cho biết nguyên nhân.

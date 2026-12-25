@@ -54,13 +54,22 @@ function lengthOf(sleep: { readonly start: Stamp; readonly end: Stamp }): number
   return minutesBetween(sleep.start, sleep.end);
 }
 
+/** Longest first; of equal copies, the one that knows its sleep time and is finished. */
+function byCompleteness(a: SleepSession, b: SleepSession): number {
+  return (
+    lengthOf(b) - lengthOf(a) ||
+    Number(a.minutesAsleep === null) - Number(b.minutesAsleep === null) ||
+    Number(a.processed === false) - Number(b.processed === false)
+  );
+}
+
 function removeDuplicates(sessions: readonly SleepSession[]): {
   kept: SleepSession[];
   duplicates: SleepSession[];
 } {
   const kept: SleepSession[] = [];
   const duplicates: SleepSession[] = [];
-  for (const session of sessions.toSorted((a, b) => lengthOf(b) - lengthOf(a))) {
+  for (const session of sessions.toSorted(byCompleteness)) {
     const isCopy = kept.some((other) => overlapMinutes(session, other) >= lengthOf(session) / 2);
     (isCopy ? duplicates : kept).push(session);
   }
