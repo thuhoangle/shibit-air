@@ -89,9 +89,9 @@ test.each<[string, Partial<Snapshot>]>([
   ],
   [
     "the sign-in ended",
-    { healthConnection: { status: "sign-in-expired", lastSyncAt: at("25T14:00") } },
+    { healthConnection: { status: "sign-in-expired", lastSyncAt: at("25T06:00") } },
   ],
-  ["the last read failed", { healthConnection: { status: "failing", lastSyncAt: at("25T14:00") } }],
+  ["the last read failed", { healthConnection: { status: "failing", lastSyncAt: at("25T06:00") } }],
   ["the band was not asked about", { bandWear: null }],
 ])("gives no reason when %s", (_, change) => {
   expect(wordsOf(withBand([EVENING, MORNING], null, change))).toMatchObject({
@@ -99,6 +99,24 @@ test.each<[string, Partial<Snapshot>]>([
     sync: null,
     lost: null,
   });
+});
+
+test("one refused type does not hide the reason, as long as sleep was read", () => {
+  const change: Partial<Snapshot> = {
+    healthConnection: { status: "failing", lastSyncAt: at("25T14:00") },
+  };
+  expect(wordsOf(withBand([EVENING, MORNING], null, change)).lost).not.toBeNull();
+});
+
+test("gives no reason to someone who sleeps after the wake time in Settings", () => {
+  const bySleeper = pastNights.map((record) => ({
+    ...record,
+    start: { ...record.start, at: record.start.at + 10 * 3_600_000 },
+    end: { ...record.end, at: record.end.at + 10 * 3_600_000 },
+  }));
+  expect(wordsOf(withBand([EVENING], null, { sleep: bySleeper })).sentence).toBe(
+    "Chưa có số của đêm qua.",
+  );
 });
 
 test("the first day has no night to miss", () => {

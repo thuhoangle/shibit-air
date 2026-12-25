@@ -18,7 +18,8 @@ type Row = Omit<HealthConnection, "bandWear"> & { readonly bandWear: string | nu
 /** Each part is null when this sync could not learn it, because an older one would mislead. */
 export type BandState = Pick<HealthConnection, "bandSyncAt" | "bandWear">;
 export const UNKNOWN_BAND: BandState = { bandSyncAt: null, bandWear: null };
-export type SyncOutcome = BandState & Pick<HealthConnection, "status">;
+export type SyncOutcome = BandState &
+  Pick<HealthConnection, "status"> & { readonly hasReadSleep: boolean };
 
 const COLUMNS = `user_id AS userId, sealed_token AS sealedToken, status,
   last_sync_at AS lastSyncAt, band_sync_at AS bandSyncAt, band_wear AS bandWear`;
@@ -50,21 +51,41 @@ export async function listSyncable(db: D1Database): Promise<HealthConnection[]> 
   return results.map(toHealthConnection);
 }
 
-/** Counts as failing until the first successful read, because `ok` needs a real time. */
+export type HealthGrant = { readonly refreshToken: string; readonly healthUserId: string };
+
+async function digestAccount(userId: string, healthUserId: string): Promise<string> {
+  const text = new TextEncoder().encode(JSON.stringify([userId, healthUserId]));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", text));
+  return btoa(String.fromCodePoint(...digest));
+}
+
+/**
+ * Signing in again keeps the stored days only for the same Google account, so two people's nights
+ * never mix. Counts as failing until the first successful read, because `ok` needs a real time.
+ */
 export async function saveHealthConnection(
   config: Config,
   userId: string,
-  refreshToken: string,
+  { refreshToken, healthUserId }: HealthGrant,
 ): Promise<HealthConnection> {
   const sealedToken = await sealToken(config, { userId, purpose: "health" }, refreshToken);
-  const row = await config.DB.prepare(
-    `INSERT INTO health_connections (user_id, sealed_token, status) VALUES (?, ?, 'failing')
-     ON CONFLICT (user_id) DO UPDATE
-     SET sealed_token = excluded.sealed_token, status = excluded.status
-     RETURNING ${COLUMNS}`,
-  )
-    .bind(userId, sealedToken)
-    .first<Row>();
+  const account = await digestAccount(userId, healthUserId);
+  const isOther = "EXISTS (SELECT 1 FROM health_connections WHERE user_id = ?1 AND account <> ?2)";
+  const [, , stored] = await config.DB.batch<Row>([
+    config.DB.prepare(`DELETE FROM days WHERE user_id = ?1 AND ${isOther}`).bind(userId, account),
+    config.DB.prepare("DELETE FROM health_connections WHERE user_id = ?1 AND account <> ?2").bind(
+      userId,
+      account,
+    ),
+    config.DB.prepare(
+      `INSERT INTO health_connections (user_id, account, sealed_token, status)
+       VALUES (?, ?, ?, 'failing')
+       ON CONFLICT (user_id) DO UPDATE
+       SET sealed_token = excluded.sealed_token, status = excluded.status
+       RETURNING ${COLUMNS}`,
+    ).bind(userId, account, sealedToken),
+  ]);
+  const row = stored?.results[0];
   if (!row) throw new Error("The connection was not stored");
   return toHealthConnection(row);
 }
@@ -77,11 +98,14 @@ export async function forgetHealth(db: D1Database, userId: string): Promise<void
   ]);
 }
 
-/** Only touches the row while it holds the token that was used, so a reconnect is not undone. */
+/**
+ * Sleep decides the time of the last read, so one refused type does not make stored nights look
+ * unread. Only touches the row while it holds the token that was used, so a reconnect is not undone.
+ */
 export async function recordHealthStatus(
   db: D1Database,
   used: HealthConnection,
-  { status, bandSyncAt, bandWear }: SyncOutcome,
+  { status, hasReadSleep, bandSyncAt, bandWear }: SyncOutcome,
   now: number,
 ): Promise<void> {
   await db
@@ -91,7 +115,7 @@ export async function recordHealthStatus(
     )
     .bind(
       status,
-      status === "ok" ? now : used.lastSyncAt,
+      hasReadSleep ? now : used.lastSyncAt,
       bandSyncAt,
       bandWear && JSON.stringify(bandWear),
       used.userId,

@@ -188,6 +188,21 @@ test("switching a calendar off deletes its times and stops reading it", async ()
   expect((await put("no")).status).toBe(400);
 });
 
+test("a calendar switched on again is unread until Google answers, not free", async () => {
+  const { config } = createApp();
+  const { work } = await connectBoth(config);
+  for (const isOn of [false, true]) {
+    // oxlint-disable-next-line no-await-in-loop -- off comes before on
+    await callAs(ANNA, config, `PUT /api/calendars/${work.id}`, { body: { isOn } });
+  }
+  stubGoogle({ "token-work": () => Response.json({}, { status: 503 }) });
+  const { calendars } = await calendarPart(config);
+  expect(calendars).toContainEqual({
+    ...work,
+    connection: { status: "failing", lastSyncAt: null },
+  });
+});
+
 test("times that arrive after a calendar is switched off are thrown away", async () => {
   const { config, sqlite } = createApp();
   const { work } = await connectBoth(config);
@@ -244,9 +259,9 @@ test.each([
 });
 
 test.each([
-  ["fails", unavailable, "failing"],
-  ["succeeds", () => answer(MEETING), "ok"],
-])("a read that %s late does not undo a switch-off", async (_, late, status) => {
+  ["fails", unavailable],
+  ["succeeds", () => answer(MEETING)],
+])("a read that %s late does not undo a switch-off", async (_, late) => {
   const { config, sqlite } = createApp();
   const { work } = await connectBoth(config);
   const { busyTimes } = await readSlowly(config, late, async () => {
@@ -257,7 +272,7 @@ test.each([
   });
   expect(busyTimes).toEqual([]);
   const row = sqlite.prepare("SELECT * FROM calendars WHERE id = ?").get(work.id);
-  expect(row).toMatchObject({ status, last_sync_at: NOW, busy_times: "[]" });
+  expect(row).toMatchObject({ last_sync_at: null, busy_times: "[]" });
 });
 
 test("a calendar disconnected during a read is not listed", async () => {

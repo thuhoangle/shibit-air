@@ -85,6 +85,7 @@ export async function reconnectCalendar(
   return row !== null;
 }
 
+/** Switching off also forgets when it was read, or a later switch-on would show a free day. */
 export async function switchCalendar(
   db: D1Database,
   userId: string,
@@ -93,7 +94,8 @@ export async function switchCalendar(
 ): Promise<boolean> {
   const row = await db
     .prepare(
-      `UPDATE calendars SET is_on = ?1, busy_times = iif(?1, busy_times, '[]')
+      `UPDATE calendars SET is_on = ?1, busy_times = iif(?1, busy_times, '[]'),
+         last_sync_at = iif(?1, last_sync_at, NULL)
        WHERE user_id = ?2 AND id = ?3 RETURNING id`,
     )
     .bind(isOn ? 1 : 0, userId, id)

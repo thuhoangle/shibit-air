@@ -8,7 +8,7 @@ import { clockTime, shortDate } from "#shared/format.ts";
 
 export type MissingNight =
   | NightWear
-  /** Too early to judge, or the app itself has not read anything since the night. */
+  /** Too early to judge, not read since the night, or asleep at other hours than the wake time. */
   | { readonly status: "unknown" }
   | { readonly status: "no-nights-yet" };
 
@@ -25,16 +25,21 @@ function usualNight(health: Health) {
   return { start, end };
 }
 
+function canJudge({ snapshot }: Health, { start, end }: ReturnType<typeof usualNight>): boolean {
+  const { healthConnection } = snapshot;
+  if (healthConnection.status === "never-connected" || start >= end) return false;
+  return healthConnection.lastSyncAt !== null && healthConnection.lastSyncAt >= end;
+}
+
 /** Null when last night has a sleep. */
 export function readMissingNight(health: Health): MissingNight | null {
   const { nights, nightOn, today, now, snapshot } = health;
-  const { healthConnection, bandWear, bandSyncAt } = snapshot;
+  const { bandWear, bandSyncAt } = snapshot;
   if (nightOn(today)) return null;
   if (nights.length === 0) return { status: "no-nights-yet" };
   const night = usualNight(health);
-  const hasReadSince = healthConnection.status === "ok" && healthConnection.lastSyncAt >= night.end;
   const isAwake = localMinuteOfDay(now) >= snapshot.settings.normalWakeMinute;
-  if (!isAwake || !hasReadSince || !bandWear) return { status: "unknown" };
+  if (!isAwake || !canJudge(health, night) || !bandWear) return { status: "unknown" };
   return readNightWear({ night, bandSyncAt, ...bandWear });
 }
 
