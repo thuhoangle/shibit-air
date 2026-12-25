@@ -318,7 +318,25 @@ svg {
   line-height: 24px;
   text-align: center;
 }
+/* A quick answer replaces the screen before the words would only flash. */
+.waiting[aria-busy="true"] output {
+  animation: words-in 200ms var(--ease-out) 300ms backwards;
+}
+@keyframes words-in {
+  from {
+    opacity: 0;
+  }
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
 .toast {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
   position: fixed;
   z-index: 6;
   left: 16px;
