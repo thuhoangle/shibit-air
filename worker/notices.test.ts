@@ -334,8 +334,10 @@ test("keeps five phones for each person, and lets those five change", async () =
   const { config } = createApp({ PUSH_KEY });
   stubNetwork();
   const saved = await Promise.all([1, 2, 3, 4, 5, 6].map((number) => put(config, phoneOf(number))));
-  expect(saved.map(({ status }) => status)).toEqual([204, 204, 204, 204, 204, 409]);
-  expect((await put(config, phoneOf(1))).status).toBe(204);
+  const statuses = saved.map(({ status }) => status);
+  expect(statuses.toSorted()).toEqual([204, 204, 204, 204, 204, 409]);
+  const accepted = statuses.indexOf(204) + 1;
+  expect((await put(config, phoneOf(accepted))).status).toBe(204);
   expect((await put(config, phoneOf(7), BINH)).status).toBe(204);
 });
 
