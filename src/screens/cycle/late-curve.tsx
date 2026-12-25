@@ -2,11 +2,14 @@ import type { LateCycle } from "#app/derive/cycle-late.ts";
 import { smoothPath } from "#app/ui/curve.ts";
 
 const HEIGHT = 176;
+/** Room a due label needs on its left, or it would leave the screen. */
+const LABEL_ROOM = 150;
 
 export function LateCurve({ late }: { readonly late: LateCycle }) {
   const { curve, dueLabel, startDate, todayDate } = late;
   if (!curve) return null;
   const { points, dueX, today } = curve;
+  const isEarly = dueX < LABEL_ROOM;
   const line = smoothPath(points);
   const firstX = points[0]?.[0] ?? 0;
   return (
@@ -25,7 +28,7 @@ export function LateCurve({ late }: { readonly late: LateCycle }) {
           </linearGradient>
           <linearGradient id="late-fade-ink" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#ffffff" stopOpacity="0.12" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
           <mask id="late-fade">
             <rect width="390" height={HEIGHT} fill="url(#late-fade-ink)" />
@@ -39,7 +42,7 @@ export function LateCurve({ late }: { readonly late: LateCycle }) {
         />
         <path className="cycle-line" d={line} />
         <path className="cycle-due" d={`M${dueX} 26V150`} />
-        <text x={dueX + 4} y="14" textAnchor="end">
+        <text x={isEarly ? dueX - 4 : dueX + 4} y="14" textAnchor={isEarly ? "start" : "end"}>
           {dueLabel}
         </text>
         {today && <circle className="cycle-dot" cx={today[0]} cy={today[1]} r="10" />}
