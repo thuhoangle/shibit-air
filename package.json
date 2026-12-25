@@ -12,9 +12,9 @@
     "build": "vite build",
     "types": "wrangler types --include-runtime",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
-    "lint": "oxlint --deny-warnings src shared worker",
-    "format": "oxfmt src shared worker",
-    "format:check": "oxfmt --check src shared worker",
+    "lint": "oxlint --deny-warnings src shared worker packages",
+    "format": "oxfmt src shared worker packages",
+    "format:check": "oxfmt --check src shared worker packages",
     "test": "vitest run",
     "test:guard": "node --test scripts/guard.test.mjs",
     "check": "npm run types && npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
