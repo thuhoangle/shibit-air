@@ -6,6 +6,7 @@ import type { Health } from "#app/derive/health.ts";
 import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
+import { WorkBlock } from "#app/screens/today/work-block.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
 import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
 import { BellIcon } from "#app/ui/icons.tsx";
@@ -16,7 +17,7 @@ import { SentenceView } from "#app/ui/sentence.tsx";
 import type { Block } from "#shared/settings.ts";
 
 const BLOCK_VIEWS: Record<Block, (props: { readonly health: Health }) => ReactNode> = {
-  work: () => null,
+  work: WorkBlock,
   diff: LastNightBlock,
   vitals: VitalsBlock,
   move: () => null,

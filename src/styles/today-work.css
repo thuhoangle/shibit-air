@@ -1,0 +1,70 @@
+.work-block {
+  display: block;
+  padding: 22px 24px 24px;
+  border-radius: 36px;
+  background:
+    radial-gradient(
+      260px 160px at 80% 30%,
+      rgba(255, 255, 255, 0.5) 0%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(180deg, #a3c8f1 0%, #c2daf7 60%, #dbe9fb 100%);
+  color: #12305c;
+}
+.work-block .block-note {
+  color: #2b4871;
+}
+.work-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.work-strip {
+  margin-top: 16px;
+  font-size: 13px;
+  fill: #12305c;
+}
+.work-strip .hours {
+  fill: #ffffff;
+  fill-opacity: 0.4;
+}
+.work-strip .free {
+  fill: #ffffff;
+}
+.work-strip .past {
+  fill: #4a78b5;
+  fill-opacity: 0.55;
+}
+.work-strip .strong,
+.work-strip .now {
+  font-weight: 600;
+}
+.work-strip .now {
+  fill: #0e0e10;
+}
+.work-hours {
+  fill: #2b4871;
+}
+.work-headline {
+  display: block;
+  margin: 14px 0 2px;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+.work-problem {
+  margin-top: 8px;
+}
+.work-choose {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  margin-top: 16px;
+  padding: 0 22px;
+  border-radius: 24px;
+  background: #12305c;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+}
