@@ -75,4 +75,12 @@ describe("compareToUsual", () => {
       status: "not-enough-data",
     });
   });
+
+  it("keeps a decimal value on the edge within, despite rounding", () => {
+    const temperatures = valuesBefore(date, 20, [34.1, 34.2, 34.3]);
+    const position = (value: number) =>
+      compareToUsual("sleepTemperature", [...temperatures, { date, value }], date);
+    expect(position(33.9)).toMatchObject({ position: "within" });
+    expect(position(33.8)).toMatchObject({ position: "below" });
+  });
 });
