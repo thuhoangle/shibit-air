@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { readHealth } from "#app/derive/health.ts";
+import { TrendsScreen } from "#app/screens/trends.tsx";
+import type { Actions } from "#app/store.ts";
+import { createSample } from "#shared/sample.ts";
+
+const actions: Actions = {
+  saveSettings: vi.fn(),
+  logPeriod: vi.fn(),
+  removePeriod: vi.fn(),
+  saveFeelings: vi.fn(),
+  switchCalendar: vi.fn(),
+  disconnectCalendar: vi.fn(),
+  dismissAlert: vi.fn(),
+  restoreAlerts: vi.fn(),
+};
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/xu-huong?chi-so=tim-nghi");
+  HTMLElement.prototype.setPointerCapture = () => {};
+  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 342, 150);
+  render(<TrendsScreen health={readHealth(createSample(), 0)} actions={actions} />);
+});
+afterEach(cleanup);
+
+const slider = () => screen.getByRole("slider", { name: "Chọn đêm" });
+const spoken = () => slider().getAttribute("aria-valuetext");
+
+test("the query opens a metric and a tab replaces it without a history step", () => {
+  const steps = window.history.length;
+  expect(screen.getByRole("button", { name: "Tim nghỉ" }).ariaPressed).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Giờ ngủ" }));
+  expect(window.location.search).toBe("?chi-so=gio-ngu");
+  expect(document.querySelector("[aria-live]")?.textContent).toContain(
+    "Thường ngủ 6\u00a0giờ 42\u00a0phút",
+  );
+  expect(window.history.length).toBe(steps);
+});
+
+test("arrow keys start at last night and Escape clears", () => {
+  fireEvent.keyDown(slider(), { key: "ArrowLeft" });
+  expect(spoken()).toBe("Thứ Sáu 25/12, 61 bpm, tập muộn, trên mức quen");
+  fireEvent.change(slider(), { target: { value: "0" } });
+  expect(spoken()).toBe("Thứ Bảy 12/12, 58 bpm, trong mức quen");
+  fireEvent.keyDown(slider(), { key: "Escape" });
+  expect(spoken()).toBe("4 trên 14 đêm nằm ngoài mức quen");
+});
+
+test("the drawn band is named as the current one", () => {
+  expect(document.querySelector(".trend-legend")?.textContent).toBe("Hiện quen 55–60 bpmLệch");
+});
+
+test("a tap picks the nearest night, a drag follows, a second tap clears", () => {
+  const chart = slider().parentElement ?? document.body;
+  const press = { isPrimary: true, button: 0, pointerId: 1 };
+  fireEvent.pointerDown(chart, { ...press, clientX: 60 });
+  fireEvent.pointerUp(chart, press);
+  expect(spoken()).toContain("14/12");
+
+  fireEvent.pointerDown(chart, { ...press, clientX: 60 });
+  fireEvent.pointerMove(chart, { ...press, clientX: 158 });
+  fireEvent.pointerUp(chart, press);
+  expect(spoken()).toContain("18/12");
+
+  fireEvent.pointerDown(chart, { ...press, clientX: 158 });
+  fireEvent.pointerUp(chart, press);
+  expect(spoken()).toBe("4 trên 14 đêm nằm ngoài mức quen");
+});
+
+test("scrolling the page from the chart keeps the earlier choice", () => {
+  const chart = slider().parentElement ?? document.body;
+  fireEvent.pointerDown(chart, { isPrimary: true, button: 0, clientX: 60 });
+  fireEvent.pointerCancel(chart);
+  expect(spoken()).toBe("4 trên 14 đêm nằm ngoài mức quen");
+});

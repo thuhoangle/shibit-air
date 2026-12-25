@@ -60,10 +60,15 @@ function heartReadings(health: Health): Reading[] {
     ...toReading(
       "Tim",
       resting,
-      { tone: "heart", icon: "heart", to: "/xu-huong" },
+      { tone: "heart", icon: "heart", to: "/xu-huong", search: "?chi-so=tim-nghi" },
       today(daily.restingHeartRate),
     ),
-    ...toReading("HRV", hrv, { tone: "hrv", icon: "hrv", to: "/xu-huong" }, today(daily.hrv)),
+    ...toReading(
+      "HRV",
+      hrv,
+      { tone: "hrv", icon: "hrv", to: "/xu-huong", search: "?chi-so=hrv" },
+      today(daily.hrv),
+    ),
   ];
 }
 

@@ -37,6 +37,12 @@ export function navigate(to: Path, search = ""): void {
   notify();
 }
 
+/** Changes the query of the current screen without adding a step to the history. */
+export function replaceSearch(search: string): void {
+  window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+  notify();
+}
+
 /** Removes the query, so a sheet it opened closes without leaving the screen. */
 export function closeSearch(): void {
   window.history.replaceState(null, "", window.location.pathname);
