@@ -226,6 +226,13 @@ test("a server error is not called a lost network", async () => {
   expect(problem(offline)).toBeNull();
 });
 
+test("a sign-in the server cannot check is not taken as losing access", async () => {
+  render(<App />);
+  await read().answer(new Response(null, { status: 401 }));
+  expect(screen.queryByText(/chưa được mời/)).toBeNull();
+  expect(screen.getByText("App đã hết hạn đăng nhập.")).toBeTruthy();
+});
+
 test("an expired app sign-in asks to sign in again", async () => {
   render(<App />);
   await load();
