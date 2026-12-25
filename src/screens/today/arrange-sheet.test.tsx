@@ -18,6 +18,7 @@ function close(this: HTMLDialogElement) {
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = showModal;
   HTMLDialogElement.prototype.close = close;
+  HTMLElement.prototype.setPointerCapture = () => {};
   window.scrollTo = () => {};
   window.history.replaceState(null, "", "/?sua=1");
   vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
@@ -61,6 +62,44 @@ test("moves a block with the arrows and saves the order once", async () => {
   expect(saved.mock.calls[0]?.[0]).toMatchObject({
     blockOrder: ["diff", "vitals", "work", "move", "cycle"],
   });
+});
+
+const at = (clientY: number, pointerId = 1) => ({ button: 0, pointerId, clientY });
+
+async function holdFirstRow() {
+  render(<App />);
+  const row = (await screen.findByRole("button", { name: /vị trí 1/ })).closest("li");
+  const handle = row?.querySelector(".handle");
+  if (!row || !handle) throw new Error("No row to hold");
+  fireEvent.pointerDown(handle, at(100));
+  return { row, handle };
+}
+
+test("a dragged row follows the finger, swaps on the way and saves once", async () => {
+  const { row, handle } = await holdFirstRow();
+  for (const y of [130, 160, 190]) fireEvent.pointerMove(handle, at(y));
+  expect(row.style.transform).toContain("translateY(90px)");
+  expect(rowLabels()).toContain("Công việc, vị trí 2 trên 5");
+  fireEvent.pointerUp(handle, at(200));
+  expect(row.style.transform).toBe("translateY(74px)");
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(saved.mock.calls[0]?.[0]).toMatchObject({
+    blockOrder: ["diff", "work", "vitals", "move", "cycle"],
+  });
+});
+
+test("a row dropped where it was, or cancelled, goes back without a save", async () => {
+  const { row, handle } = await holdFirstRow();
+  fireEvent.pointerMove(handle, at(120));
+  fireEvent.pointerUp(handle, at(120));
+  expect(row.style.transform).toBe("translateY(0px)");
+  fireEvent.pointerDown(handle, at(100));
+  fireEvent.pointerMove(handle, at(300));
+  fireEvent.pointerUp(handle, at(300, 2));
+  fireEvent.pointerCancel(handle, at(300));
+  expect(row.style.transform).toBe("translateY(0px)");
+  hideApp();
+  expect(saved).not.toHaveBeenCalled();
 });
 
 test("sends a waiting change when the app is closed right after it", async () => {
