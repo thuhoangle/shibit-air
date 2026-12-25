@@ -4,7 +4,9 @@ import { isLocalDate, parseFeelings } from "#shared/input.ts";
 import { createSample } from "#shared/sample.ts";
 import { ALERT_RULES, type AlertRule, parseSettings } from "#shared/settings.ts";
 import type { Config } from "#worker/config.ts";
+import { forgetHealth } from "#worker/health-connection.ts";
 import { HttpError, noContent } from "#worker/http.ts";
+import { finishSignIn, startSignIn } from "#worker/oauth.ts";
 import {
   addPeriodStart,
   dismissAlert,
@@ -134,7 +136,7 @@ const ROUTES: readonly Route[] = [
     methods: {
       GET: async (call) => {
         const { config, userId } = call;
-        const query = { userId, timeZone: timeZoneOf(call) };
+        const query = { userId, now: Date.now(), timeZone: timeZoneOf(call) };
         return Response.json(await readSnapshot(config, query));
       },
     },
@@ -178,6 +180,20 @@ const ROUTES: readonly Route[] = [
   {
     path: "alerts/:date",
     methods: { DELETE: change((db, owner, call) => restoreAlerts(db, owner, dateOf(call))) },
+  },
+  {
+    path: "connect/callback",
+    methods: { GET: ({ config, userId, url }) => finishSignIn(config, userId, url) },
+  },
+  {
+    path: "connect/health",
+    methods: {
+      GET: ({ config, userId, url }) => startSignIn(config, userId, url.origin),
+      DELETE: async ({ config, userId }) => {
+        if (config.DATA_SOURCE !== "sample") await forgetHealth(config.DB, userId);
+        return noContent();
+      },
+    },
   },
   { path: "calendars/:id", methods: { PUT: changeCalendar, DELETE: deleteCalendar } },
 ];

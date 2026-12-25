@@ -73,6 +73,9 @@ test.each([
   "PUT /api/cycle/feelings/2026-12-20",
   "PUT /api/alerts/2026-12-20/bedtime",
   "DELETE /api/alerts/2026-12-20",
+  "GET /api/connect/health",
+  "GET /api/connect/callback?state=x&code=y",
+  "DELETE /api/connect/health",
   "PUT /api/calendars/some-id",
   "DELETE /api/calendars/some-id",
 ] as const)("refuses an uninvited person on %s", async (target) => {

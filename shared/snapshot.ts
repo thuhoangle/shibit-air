@@ -78,6 +78,8 @@ export type Snapshot = {
   readonly sampleNow: number | null;
   readonly timeZone: string;
   readonly healthConnection: Connection;
+  /** When the band last sent its data to Google; null when Google does not say. */
+  readonly bandSyncAt: number | null;
   readonly sleep: readonly SleepSession[];
   readonly nightDetails: readonly NightDetail[];
   readonly daily: Readonly<Record<Measure, readonly DailyValue[]>>;

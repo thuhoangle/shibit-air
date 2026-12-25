@@ -27,6 +27,7 @@ export default defineConfig({
       { find: /^#worker\//, replacement: path("./worker/") },
       { find: /^tinh-toan$/, replacement: path("./packages/tinh-toan/src/index.ts") },
       { find: /^tinh-toan\//, replacement: path("./packages/tinh-toan/src/") },
+      { find: /^google-health\//, replacement: path("./packages/google-health/src/") },
     ],
   },
   server: {

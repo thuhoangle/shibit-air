@@ -2,6 +2,7 @@ import type { Config } from "#worker/config.ts";
 import { HttpError, errorResponse } from "#worker/http.ts";
 import { identify } from "#worker/identity.ts";
 import { route } from "#worker/routes.ts";
+import { syncEveryone } from "#worker/sync.ts";
 
 async function answer(request: Request, config: Config): Promise<Response> {
   try {
@@ -20,5 +21,8 @@ export default {
     const response = await answer(request, env);
     response.headers.set("Cache-Control", "no-store");
     return response;
+  },
+  async scheduled(controller, env) {
+    await syncEveryone(env, new Date(controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env>;
