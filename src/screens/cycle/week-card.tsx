@@ -2,6 +2,7 @@ import type { LocalDate } from "tinh-toan";
 import { type CycleDay, type Week, FIRST_WEEK, LAST_WEEK } from "#app/derive/cycle-view.ts";
 import { FIRST_GUESS_DAYS, phasesOf } from "#app/derive/cycle.ts";
 import { NextIcon, PreviousIcon } from "#app/ui/icons.tsx";
+import { Marker } from "#app/ui/marker.tsx";
 import { useSteady } from "#app/ui/steady.ts";
 
 type Props = {
@@ -23,6 +24,7 @@ function dayClass({ phase, isFuture, isMarked }: CycleDay): string {
 
 export function WeekCard({ week, offset, selected, onWeek, onDay }: Props) {
   const hold = useSteady();
+  const place = week.days.findIndex(({ date }) => date === selected);
   return (
     <section className="card cycle-week">
       <div className="cycle-week-head">
@@ -46,7 +48,8 @@ export function WeekCard({ week, offset, selected, onWeek, onDay }: Props) {
           <NextIcon size={20} weight={2.4} />
         </button>
       </div>
-      <div className="cycle-days">
+      <div className="cycle-days choices">
+        <Marker column={place === -1 ? null : place} />
         {week.days.map((day) => (
           <button
             key={day.weekday}

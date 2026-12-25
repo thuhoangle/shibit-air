@@ -11,8 +11,9 @@ import {
 } from "#app/derive/sleep-night.ts";
 import { CyclesView } from "#app/screens/sleep/cycles-view.tsx";
 import { WholeNight } from "#app/screens/sleep/whole-night.tsx";
+import { Faces } from "#app/ui/faces.tsx";
 import { NextIcon, PreviousIcon } from "#app/ui/icons.tsx";
-import { Roomy } from "#app/ui/roomy.tsx";
+import { Marker } from "#app/ui/marker.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
 import { useSteady } from "#app/ui/steady.ts";
 import type { StageName } from "#shared/snapshot.ts";
@@ -34,7 +35,11 @@ type TilesProps = {
 
 function StageTiles({ tiles, picked, onPick }: TilesProps) {
   return (
-    <div className="sleep-panel stage-rows">
+    <div className="sleep-panel stage-rows choices">
+      <Marker
+        column={picked === null ? null : 0}
+        row={tiles.findIndex(({ id }) => id === picked)}
+      />
       {tiles.map(({ id, name, time, compared }) => {
         const content = (
           <>
@@ -99,22 +104,23 @@ const captionOf = ({ title, detail, isPicked }: PickText) => (
 
 function NightChart({ timeline, pick, onPick }: ChartProps) {
   const isWhole = pick.view === "whole";
+  const texts = pickTexts(timeline);
+  const { title, detail } = describePick(timeline, pick);
+  const shown = texts.findIndex((text) => text.title === title && text.detail === detail);
   return (
     <div className="sleep-panel night-chart">
       <div className="night-chart-head">
         <p aria-live="polite">
-          <Roomy others={pickTexts(timeline).map(captionOf)}>
-            {captionOf(describePick(timeline, pick))}
-          </Roomy>
+          <Faces items={texts.map(captionOf)} shown={shown} />
         </p>
         <button
           type="button"
           onClick={() => onPick(isWhole ? NOTHING_PICKED : { view: "whole", stage: null })}
         >
-          <Roomy others={[isWhole ? WIDER : CLOSER]}>{isWhole ? CLOSER : WIDER}</Roomy>
+          <Faces items={[WIDER, CLOSER]} shown={isWhole ? 1 : 0} />
         </button>
       </div>
-      <div className="night-views">
+      <div className="night-views faces">
         <div aria-hidden={!isWhole} inert={!isWhole}>
           <WholeNight timeline={timeline} stage={pickedStage(pick)} />
         </div>
@@ -149,9 +155,7 @@ function JoinRow({ text, isSplit, onFlip }: JoinProps) {
       <span aria-live="polite">{text}</span>
       {onFlip && (
         <button type="button" onClick={flip}>
-          <Roomy others={[isSplit ? "Tách ra" : "Nối lại"]}>
-            {isSplit ? "Nối lại" : "Tách ra"}
-          </Roomy>
+          <Faces items={["Tách ra", "Nối lại"]} shown={isSplit ? 1 : 0} />
         </button>
       )}
     </div>

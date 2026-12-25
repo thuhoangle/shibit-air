@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { connectionNotice } from "#app/derive/connection.ts";
 import type { Health } from "#app/derive/health.ts";
 import { Link } from "#app/ui/link.tsx";
+import { useSettle } from "#app/ui/settle.ts";
 
 export type Theme =
   | "today"
@@ -101,11 +102,14 @@ type CardProps = {
   readonly note?: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;
+  /** What the card is about, so its content eases in when that changes. */
+  readonly about?: string;
 };
 
-export function Card({ title, note, children, className = "" }: CardProps) {
+export function Card({ title, note, children, className = "", about }: CardProps) {
+  const box = useSettle(about);
   return (
-    <section className={`card ${className}`}>
+    <section ref={box} className={`card ${className}`}>
       <h2>{title}</h2>
       {note && <p className="card-note">{note}</p>}
       {children}

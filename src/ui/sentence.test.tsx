@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import type { Sentence } from "#app/derive/sentence.ts";
 import { SentenceView } from "#app/ui/sentence.tsx";
@@ -16,22 +16,30 @@ test("a new value changes in place", () => {
   const { rerender } = render(<SentenceView sentence={left(10)} live />);
   rerender(<SentenceView sentence={left(9)} live />);
   expect(words()?.textContent).toBe("Còn 9 ngày.");
-  expect(words()?.hasAttribute("data-turn")).toBe(false);
   expect(leaving()).toBeNull();
 });
 
 test("new wording fades over the old one, which nobody can read or tap", () => {
   const { rerender } = render(<SentenceView sentence={left(10)} live />);
-  const live = words();
+  const before = words();
   rerender(<SentenceView sentence={OTHER} live />);
-  expect(words()).toBe(live);
-  expect(live?.textContent).toBe("Chưa ghi kỳ nào.");
-  expect(leaving()?.textContent).toBe("Còn 10 ngày.");
-  expect(leaving()?.getAttribute("aria-hidden")).toBe("true");
-  expect(leaving()?.hasAttribute("inert")).toBe(true);
+  expect(words()?.textContent).toBe("Chưa ghi kỳ nào.");
+  expect(leaving()).toBe(before);
+  expect(before?.getAttribute("aria-hidden")).toBe("true");
+  expect(before?.hasAttribute("inert")).toBe(true);
+  expect(document.querySelector("[aria-live]")?.contains(words())).toBe(true);
+});
 
-  const first = live?.getAttribute("data-turn");
-  rerender(<SentenceView sentence={left(8)} live />);
-  expect(live?.getAttribute("data-turn")).not.toBe(first);
-  expect(leaving()?.textContent).toBe("Chưa ghi kỳ nào.");
+test("wording that changes again keeps each one fading, then drops the old ones", () => {
+  const { rerender } = render(<SentenceView sentence={left(10)} />);
+  rerender(<SentenceView sentence={OTHER} />);
+  const second = words();
+  rerender(<SentenceView sentence={left(8)} />);
+  expect(second?.classList.contains("leaving")).toBe(true);
+  expect(document.querySelectorAll(".leaving")).toHaveLength(2);
+  const shown = words();
+  if (!shown) throw new Error("no sentence");
+  fireEvent.transitionEnd(shown);
+  expect(leaving()).toBeNull();
+  expect(words()?.textContent).toBe("Còn 8 ngày.");
 });

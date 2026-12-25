@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { type TrendChart, linePath } from "#app/derive/trends.ts";
-
-const DURATION_MS = 240;
-/** The same curve as `--ease-out`, for the parts CSS cannot move in Safari. */
-const easeOut = (share: number) => 1 - (1 - share) ** 5;
+import { isMotionReduced, tween } from "#app/ui/tween.ts";
 
 const radiusOf = (outside: boolean) => (outside ? 6.5 : 4.5);
 
@@ -59,8 +56,6 @@ type Motion = {
   readonly count: number;
 };
 
-const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /** Moves the drawing to another metric from wherever it is; new values of one metric just show. */
 export function useMorph(chart: TrendChart, metric: string): Shape {
   const [seen, setSeen] = useState(chart);
@@ -78,7 +73,7 @@ export function useMorph(chart: TrendChart, metric: string): Shape {
             metric,
             to,
             from: blend(motion.from, motion.to, motion.share),
-            share: isStill() ? 1 : 0,
+            share: isMotionReduced() ? 1 : 0,
             count: motion.count + 1,
           };
     setSeen(chart);
@@ -86,16 +81,8 @@ export function useMorph(chart: TrendChart, metric: string): Shape {
   }
   const { count } = current;
   useEffect(() => {
-    if (count === 0 || isStill()) return undefined;
-    const start = performance.now();
-    let frame = 0;
-    const step = () => {
-      const passed = Math.min(1, (performance.now() - start) / DURATION_MS);
-      setMotion((last) => ({ ...last, share: easeOut(passed) }));
-      if (passed < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    if (count === 0 || isMotionReduced()) return undefined;
+    return tween((share) => setMotion((last) => ({ ...last, share })));
   }, [count]);
   return blend(current.from, current.to, current.share);
 }

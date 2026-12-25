@@ -19,7 +19,7 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const chart = () => screen.queryByRole("img", { name: /giai đoạn ngủ từ/ });
 
 const caption = () =>
-  document.querySelector(".night-chart-head .roomy > :not(.sizer)")?.textContent;
+  document.querySelector(".night-chart-head .faces > [aria-hidden='false']")?.textContent;
 
 beforeEach(() => {
   window.scrollBy = () => {};

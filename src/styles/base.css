@@ -201,28 +201,18 @@ svg {
   font-weight: 600;
   letter-spacing: -1.2px;
 }
+.sentence {
+  transition: opacity 160ms ease-out;
+}
 .sentence.leaving {
   position: absolute;
   inset: 0 0 auto;
   opacity: 0;
   pointer-events: none;
-  animation: words-out 160ms ease-out;
 }
-/* Two names for one fade, because only a new name starts an animation again. */
-.sentence[data-turn="0"] {
-  animation: words-in 160ms ease-out;
-}
-.sentence[data-turn="1"] {
-  animation: words-in-again 160ms ease-out;
-}
-@keyframes words-in-again {
-  from {
+@starting-style {
+  .sentence.later {
     opacity: 0;
-  }
-}
-@keyframes words-out {
-  from {
-    opacity: 1;
   }
 }
 .sentence .strong {
@@ -267,16 +257,6 @@ svg {
   background: var(--move);
 }
 
-.roomy {
-  display: inline-grid;
-}
-.roomy > * {
-  grid-area: 1 / 1;
-}
-.sizer {
-  visibility: hidden;
-}
-
 /* Versions of one thing in one place: the tallest sets the height, the others wait unseen. */
 .faces {
   display: grid;
@@ -287,6 +267,9 @@ svg {
   transition:
     opacity 150ms ease-out,
     visibility 0s;
+}
+button .faces {
+  display: inline-grid;
 }
 .faces > [aria-hidden="true"] {
   opacity: 0;
@@ -303,7 +286,7 @@ svg {
 .marker {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  z-index: -1;
   pointer-events: none;
   grid-area: 1 / 1 / 2 / 2;
   transition:
@@ -317,6 +300,11 @@ svg {
     opacity 150ms ease-out,
     scale 200ms var(--ease-out),
     background-color var(--slide);
+}
+/* With the names on it, the highlight covers the plain ones. */
+.marker:has(> .marker-labels) {
+  z-index: auto;
+  overflow: hidden;
 }
 .marker-labels {
   height: 100%;

@@ -12,6 +12,7 @@ import { type WorkSlot, type Workday, readSlots, readWorkday } from "#app/derive
 import type { ScreenProps } from "#app/screens/index.ts";
 import { arcPath, arcPoint } from "#app/ui/curve.ts";
 import { Link } from "#app/ui/link.tsx";
+import { Marker } from "#app/ui/marker.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
 import { clockOf, duration } from "#shared/format.ts";
@@ -79,18 +80,26 @@ function Today({ day }: { readonly day: Workday }) {
   const selected =
     slots.find(({ id }) => id === picked) ?? slots.find(({ id }) => id === firstId) ?? slots[0];
   if (!selected) return null;
-  const columns = `repeat(${Math.min(4, slots.length)}, minmax(0, 1fr))`;
+  const columns = Math.min(4, slots.length);
+  const place = slots.indexOf(selected);
   return (
     <>
       <div className="sun-day">
         <SunArc day={day} slots={slots} selected={selected} />
-        <div className="slot-readout" aria-live="polite">
-          <span className="slot-length">{selected.length}</span>
-          {selected.detail}
+        <div className="slot-readout faces" aria-live="polite">
+          {slots.map((slot) => (
+            <div key={slot.id} aria-hidden={slot !== selected}>
+              <span className="slot-length">{slot.length}</span>
+              {slot.detail}
+            </div>
+          ))}
         </div>
       </div>
       {slots.length > 1 && (
-        <div className="slots" style={{ gridTemplateColumns: columns }}>
+        <div
+          className="slots choices"
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
           {slots.map((slot) => (
             <button
               key={slot.id}
@@ -102,6 +111,12 @@ function Today({ day }: { readonly day: Workday }) {
               {slot.name}
             </button>
           ))}
+          <Marker
+            column={place % columns}
+            row={Math.floor(place / columns)}
+            columns={columns}
+            labels={slots.map(({ name }) => name)}
+          />
         </div>
       )}
     </>
@@ -113,9 +128,9 @@ function DaysCard({ ahead }: { readonly ahead: DaysAhead }) {
   const chosen = ahead.days.some(({ date }) => date === picked) ? picked : ahead.firstDate;
   return (
     <section className="card">
-      <div className="day-words" aria-live="polite">
+      <div className="day-words faces" aria-live="polite">
         {ahead.days.map(({ date, title, text }) => (
-          <div key={date} className={date === chosen ? "" : "waiting-words"}>
+          <div key={date} aria-hidden={date !== chosen}>
             <h2>{title}</h2>
             <p className="card-note">{text}</p>
           </div>

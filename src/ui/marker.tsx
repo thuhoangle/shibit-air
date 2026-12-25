@@ -54,8 +54,9 @@ export function Marker({ column, row = 0, labels, columns = labels?.length ?? 1 
           className="marker-labels"
           style={{ gridTemplateColumns: `repeat(${columns}, 100%)`, translate: shift(place, -1) }}
         >
-          {labels.map((label) => (
-            <span key={label}>{label}</span>
+          {labels.map((label, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- two choices can share a name
+            <span key={index}>{label}</span>
           ))}
         </span>
       )}

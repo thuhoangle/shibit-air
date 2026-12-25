@@ -75,37 +75,44 @@ function Parts({ sentence }: { readonly sentence: Sentence }) {
 const wordingOf = (sentence: Sentence) =>
   sentence.map((part) => (typeof part === "string" ? part : "·")).join("");
 
-type Turn = { readonly shown: Sentence; readonly left: Sentence | null; readonly count: number };
+type Face = { readonly id: number; readonly sentence: Sentence };
 
-/** Remembers the sentence that new wording replaced, to fade the two over each other. */
-function useTurn(sentence: Sentence): Turn {
-  const [turn, setTurn] = useState<Turn>({ shown: sentence, left: null, count: 0 });
-  if (turn.shown === sentence) return turn;
-  const isNew = wordingOf(turn.shown) !== wordingOf(sentence);
-  const next = isNew
-    ? { shown: sentence, left: turn.shown, count: turn.count + 1 }
-    : { ...turn, shown: sentence };
-  setTurn(next);
-  return next;
+/** The sentence now on top, and the ones it replaced until they have faded. */
+function useFaces(sentence: Sentence) {
+  const [faces, setFaces] = useState<readonly Face[]>([{ id: 0, sentence }]);
+  const [last] = faces.slice(-1);
+  let current = faces;
+  if (last && last.sentence !== sentence) {
+    const isNew = wordingOf(last.sentence) !== wordingOf(sentence);
+    current = isNew
+      ? [...faces.slice(-2), { id: last.id + 1, sentence }]
+      : [...faces.slice(0, -1), { ...last, sentence }];
+    setFaces(current);
+  }
+  return { faces: current, dropFaded: () => setFaces((all) => all.slice(-1)) };
 }
 
 export function SentenceView({ sentence, lines = 0, live = false }: Props) {
-  const { left, count } = useTurn(sentence);
+  const { faces, dropFaded } = useFaces(sentence);
+  const shown = faces.at(-1)?.id;
   return (
-    <div className="sentence-turn">
-      <p
-        className="sentence"
-        style={{ minHeight: `${lines * 51}px` }}
-        data-turn={count === 0 ? undefined : count % 2}
-        aria-live={live ? "polite" : undefined}
-      >
-        <Parts sentence={sentence} />
-      </p>
-      {left && (
-        <p key={count} className="sentence leaving" aria-hidden="true" inert>
-          <Parts sentence={left} />
-        </p>
-      )}
+    <div className="sentence-turn" aria-live={live ? "polite" : undefined}>
+      {faces.map((face) => {
+        const isShown = face.id === shown;
+        const isLater = face.id > 0;
+        return (
+          <p
+            key={face.id}
+            className={`sentence${isLater ? " later" : ""}${isShown ? "" : " leaving"}`}
+            style={{ minHeight: `${lines * 51}px` }}
+            aria-hidden={!isShown}
+            inert={!isShown}
+            onTransitionEnd={isShown ? dropFaded : undefined}
+          >
+            <Parts sentence={face.sentence} />
+          </p>
+        );
+      })}
     </div>
   );
 }

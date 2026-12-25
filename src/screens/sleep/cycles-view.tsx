@@ -1,4 +1,5 @@
 import type { CyclePart, CycleView } from "#app/derive/sleep-night.ts";
+import { Marker } from "#app/ui/marker.tsx";
 
 const MOST_PER_MINUTE = 1.7;
 /** Space above the labels in each row; both rows share one scale so their bars compare. */
@@ -43,7 +44,8 @@ export function CyclesView({ cycles, picked, onPick }: Props) {
   const none = cycles.length > FULL_WORDS_UP_TO ? "0" : "không";
   const timeStep = cycles.length > EVERY_TIME_UP_TO ? 2 : 1;
   return (
-    <div className={timeStep > 1 ? "cycles crowded" : "cycles"}>
+    <div className={timeStep > 1 ? "cycles choices crowded" : "cycles choices"}>
+      <Marker column={picked} />
       <span className="cycle-names" aria-hidden="true">
         <span>
           Ngủ mơ,<small>phút</small>
