@@ -143,6 +143,40 @@ test("a render in the middle of a drag leaves the arc under the finger", () => {
   expect(drawing()).toBe(held);
 });
 
+test("saves a drag that ends where an event moved the handle in the meantime", () => {
+  const sample = createSample();
+  const by = 30;
+  const later = (at: number) => at + by * 60_000;
+  const busyTimes = sample.busyTimes.map((busy) => ({
+    ...busy,
+    start: later(busy.start),
+    end: later(busy.end),
+  }));
+  const actions = { saveSettings } as unknown as ScreenProps["actions"];
+  const screenOf = (snapshot: Snapshot) => (
+    <SettingsScreen health={readHealth(snapshot, 0)} actions={actions} />
+  );
+  const { container, rerender } = render(screenOf(sample));
+  const grip = container.querySelector(".sleep-grip.bed");
+  if (!grip) throw new Error("No handle");
+  const { bed } = sleepView(readHealth(sample, 0)).night;
+  fireEvent.pointerDown(grip, finger(bed));
+  rerender(screenOf({ ...sample, busyTimes }));
+  expect(sleepView(readHealth({ ...sample, busyTimes }, 0)).night.bed).toBe(bed + by);
+  fireEvent.pointerUp(grip, finger(bed + by));
+  const targetMinutes = sample.settings.targetMinutes - by;
+  expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ targetMinutes });
+});
+
+test("a tap on the handle does not undo a change that arrived while it was held", () => {
+  const { night, grip } = openArc();
+  fireEvent.pointerDown(grip("bed"), finger(night.bed));
+  fireEvent.click(screen.getByRole("button", { name: "Thêm ngủ" }));
+  saveSettings.mockClear();
+  fireEvent.pointerUp(grip("bed"), finger(night.bed));
+  expect(saveSettings).not.toHaveBeenCalled();
+});
+
 test("a second finger neither moves nor drops the handle", () => {
   const { night, grip, drawing } = openArc();
   fireEvent.pointerDown(grip("bed"), finger(night.bed));

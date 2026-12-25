@@ -116,13 +116,13 @@ export class ArcMotion {
     });
   }
 
-  /** The setting to save, or null when it stays as it was. */
+  /** The setting to save, or null when it stays as it was at the start of the drag. */
   letGo(finger: Finger): Partial<Settings> | null {
     const held = this.#take(finger);
     if (!held) return null;
     const { step, change } = dragTo(held.drag, held.minute);
     this.#settle(held, step);
-    return step === this.#view?.night[held.drag.grip] ? null : change;
+    return change[held.drag.key] === held.drag.value ? null : change;
   }
 
   cancel({ pointerId }: Finger): void {

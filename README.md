@@ -1,12 +1,14 @@
 # Shibit Air
 
-Ứng dụng sức khỏe cá nhân, đọc dữ liệu từ vòng Fitbit Air qua Google Health.
+A personal health app for iPhone. It reads a Fitbit Air band through Google Health and busy times from Google Calendar, and compares each number with your own usual range.
 
-Đây là dự án cá nhân, không do Fitbit hay Google làm ra và không liên kết với họ.
+This is a personal project. It is not made by, affiliated with or endorsed by Fitbit or Google. It does not give medical advice.
 
-## Chạy trên máy
+The app's text is in Vietnamese.
 
-Cần Node 22.19 trở lên và [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
+## Run it on your machine
+
+You need Node 22.19 or newer and [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
 
 ```bash
 npm ci
@@ -24,13 +26,43 @@ cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
-App mở ở http://localhost:8797.
+The app opens at http://localhost:8797. With `DATA_SOURCE=sample` in `.dev.vars` it shows made-up numbers, marked "Số liệu mẫu" (sample data) on every screen. No key is needed for that.
 
-Với `DATA_SOURCE=sample` trong `.dev.vars`, app dùng số bịa và hiện dấu "Số liệu mẫu" ở mọi màn.
+`npm run setup` turns on two git hooks. Run it once in every clone, because git does not turn hooks on by itself.
 
-`npm run setup` bật hai hook của git. Mỗi lần clone phải chạy lại một lần, vì git không tự bật hook.
+### Settings in `.dev.vars`
 
-## Kiểm tra
+| Name                                       | What it is                                                   |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| `DATA_SOURCE`                              | `sample` for made-up numbers, `real` for Google              |
+| `DEV_USER`                                 | who you are on your own machine, where there is no sign-in   |
+| `ALLOWED_EMAILS`                           | the people who may use the app                               |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google sign-in client                                    |
+| `TOKEN_KEY`                                | encrypts the stored Google tokens, 32 random bytes in base64 |
+| `PUSH_KEY`                                 | signs notifications, a private P-256 key as a JWK            |
+
+Git ignores `.dev.vars`. A deployed app keeps these values as Cloudflare secrets.
+
+## Structure
+
+One Cloudflare Worker serves the app and its API, with a D1 database.
+
+| Folder                   | What is inside                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `src`                    | the React app: `derive` turns records into what a screen says, `screens` draws it |
+| `worker`                 | the API: sign-in check, Google Health and Calendar, notifications                 |
+| `shared`                 | the data contract and the sample, used by both                                    |
+| `packages/tinh-toan`     | the rules for sleep, usual ranges, cycles and bedtime                             |
+| `packages/google-health` | reads Google Health's format                                                      |
+| `migrations`             | the database tables                                                               |
+
+## What is stored
+
+- Each person sees only their own data, and only invited people get in.
+- From the calendar only the start and end of busy times are stored, never a title, place or guest.
+- Logs hold no tokens, health numbers or email addresses.
+
+## Checks
 
 ```bash
 npm run check
@@ -40,16 +72,27 @@ npm run check
 npm run test:guard
 ```
 
-## Rào an toàn
+## Safety rules
 
-Coi mọi commit, tên nhánh, mô tả PR và ảnh như đã công khai.
+Treat every commit, branch name, PR description and picture as public.
 
-- **Trước khi commit và trước khi push**, `scripts/guard.sh` tìm khóa, token, địa chỉ email, đường dẫn thư mục cá nhân, file dữ liệu và file biến riêng. CI chạy lại trên toàn bộ lịch sử, cả tên nhánh và mô tả PR.
-- Commit phải dùng địa chỉ noreply của GitHub. Đặt riêng cho repo này bằng `git config user.email`, lấy địa chỉ ở GitHub, Settings, Emails.
-- Không đẩy thẳng lên `master`. Mọi thay đổi đi qua pull request.
-- Số liệu mẫu, test và ảnh trong PR là số bịa. Không dùng số thật từ vòng, lịch hay chỗ làm.
-- Khóa chỉ nằm trong Cloudflare secrets hoặc file `.dev.vars` trên máy.
+- **Before each commit and push**, `scripts/guard.sh` looks for keys, tokens, email addresses, home folder paths, data files and private settings. CI repeats this on the whole history, the branch name and the PR description.
+- Commits must use GitHub's noreply address. Set it for this repo with `git config user.email`. You find yours in GitHub under Settings, Emails.
+- Nothing is pushed straight to `master`. Every change goes through a pull request.
+- Numbers in the sample, the tests and PR pictures are made up. Never use real ones from a band, a calendar or a workplace.
+- Keys live only in Cloudflare secrets or in `.dev.vars` on your machine.
 
-Rào không đọc được nội dung ảnh, nên phải tự xem ảnh trước khi gắn vào PR.
+The guard cannot read pictures, so look at each one before attaching it to a PR.
 
-Trước khi chuyển repo sang công khai: quét lại toàn bộ lịch sử và mọi nhánh, xem lại ảnh trong các PR, rồi hỏi chủ repo.
+## Contributing
+
+- PR titles, PR descriptions, commit messages and docs are in English. The app's own text is in Vietnamese.
+- One purpose per PR. The description uses these headings: "What this PR does", "Checked", "Not checked" and "Screenshots (sample data)". When nothing on screen changes, write "No visual changes" instead of screenshots.
+- A PR with a visible change includes screenshots made with the sample data.
+- When a description quotes the app, keep the Vietnamese and add the English meaning in brackets the first time.
+- `master` takes changes only through PRs that pass the `guard` and `check` jobs.
+- Delete a branch once it is merged.
+
+## Before making the repository public
+
+Scan the whole history and every branch again, look through the pictures in the PRs, then ask the owner.

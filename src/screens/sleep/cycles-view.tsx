@@ -45,7 +45,7 @@ export function CyclesView({ cycles, picked, onPick }: Props) {
   const timeStep = cycles.length > EVERY_TIME_UP_TO ? 2 : 1;
   return (
     <div className={timeStep > 1 ? "cycles choices crowded" : "cycles choices"}>
-      <Marker column={picked} />
+      <Marker column={picked !== null && picked < cycles.length ? picked : null} />
       <span className="cycle-names" aria-hidden="true">
         <span>
           Ngủ mơ,<small>phút</small>
