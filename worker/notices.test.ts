@@ -1,0 +1,378 @@
+// @vitest-environment node
+import { base64url, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jose";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { PushDevice, PushState } from "#shared/push.ts";
+import { DEFAULT_SETTINGS } from "#shared/settings.ts";
+import { addCalendar } from "#worker/calendar-store.ts";
+import type { Config } from "#worker/config.ts";
+import {
+  ANNA,
+  BINH,
+  GOOGLE_FREE_BUSY,
+  GOOGLE_TOKEN,
+  ORIGIN,
+  type Outgoing,
+  callAs,
+  captureLogs,
+  createApp,
+  runCron,
+  stubNetwork,
+} from "#worker/test-helpers.ts";
+
+const APPLE = "https://web.push.apple.com";
+const at = (time: string) => Date.parse(`2026-12-${time}:00+07:00`);
+const pair = await generateKeyPair("ES256", { extractable: true });
+const PUSH_KEY = JSON.stringify(await exportJWK(pair.privateKey));
+const phone = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+  "deriveBits",
+])) as CryptoKeyPair;
+const phoneKey = new Uint8Array(await crypto.subtle.exportKey("raw", phone.publicKey));
+
+const device = (change: Partial<PushDevice> = {}): PushDevice => ({
+  endpoint: `${APPLE}/phone-1`,
+  p256dh: base64url.encode(phoneKey),
+  auth: base64url.encode(new Uint8Array(16).fill(5)),
+  timeZone: "Asia/Ho_Chi_Minh",
+  switches: { bedtime: true, body: true },
+  ...change,
+});
+
+const phoneOf = (number: number) => device({ endpoint: `${APPLE}/phone-${number}` });
+
+let logs: string[] = [];
+beforeEach(() => {
+  logs = captureLogs();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const accepts = { [APPLE]: () => new Response(null, { status: 201 }) };
+const put = (config: Config, body: unknown, email = ANNA) =>
+  callAs(email, config, "PUT /api/push", { body });
+/** Runs the notification cron at each of these times, one after the other. */
+async function run(config: Config, ...times: string[]): Promise<void> {
+  const [time, ...later] = times;
+  if (time === undefined) return;
+  await runCron(config, at(time), "22 * * * *");
+  await run(config, ...later);
+}
+const pushState = async (config: Config, email = ANNA) =>
+  (await (await callAs(email, config, "GET /api/push")).json()) as PushState;
+
+const derive = async (
+  secret: BufferSource,
+  from: Uint8Array<ArrayBuffer>,
+  info: Buffer,
+  size: number,
+) => {
+  const key = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveBits"]);
+  const how = { name: "HKDF", hash: "SHA-256", salt: from, info: new Uint8Array(info) };
+  return crypto.subtle.deriveBits(how, key, size * 8);
+};
+
+async function readMessage({ init }: Outgoing) {
+  const sealed = new Uint8Array(init?.body as ArrayBuffer);
+  const [salt, senderKey, text] = [
+    sealed.slice(0, 16),
+    sealed.slice(21, 86),
+    sealed.slice(86),
+  ] as const;
+  const curve = { name: "ECDH", namedCurve: "P-256" };
+  const sender = await crypto.subtle.importKey("raw", senderKey, curve, false, []);
+  const shared = await crypto.subtle.deriveBits(
+    { name: "ECDH", public: sender },
+    phone.privateKey,
+    256,
+  );
+  const info = Buffer.concat([Buffer.from("WebPush: info\0"), phoneKey, senderKey]);
+  const secret = await derive(shared, new Uint8Array(16).fill(5), info, 32);
+  const contentKey = await derive(secret, salt, Buffer.from("Content-Encoding: aes128gcm\0"), 16);
+  const iv = await derive(secret, salt, Buffer.from("Content-Encoding: nonce\0"), 12);
+  const key = await crypto.subtle.importKey("raw", contentKey, "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, text);
+  return JSON.parse(Buffer.from(plain).subarray(0, -1).toString()) as {
+    readonly web_push: number;
+    readonly notification: Readonly<Record<"title" | "body" | "navigate", string>>;
+  };
+}
+
+type App = ReturnType<typeof createApp>;
+
+/** Thirty steady days, then a last one with a high resting heart rate and a low HRV. */
+function addDays({ sqlite }: App, userId: string, last = { restingHeartRate: 66, hrvMs: 30 }) {
+  const insert = sqlite.prepare(
+    "INSERT INTO days (user_id, date, data, updated_at) VALUES (?, ?, ?, 0)",
+  );
+  for (let back = 30; back >= 0; back -= 1) {
+    const date = new Date(Date.UTC(2026, 11, 26 - back)).toISOString().slice(0, 10);
+    const usual = { restingHeartRate: 57 + (back % 3), hrvMs: 46 + (back % 3) };
+    insert.run(userId, date, JSON.stringify({ summary: back === 0 ? last : usual }));
+  }
+}
+
+test("tells the bedtime once in the evening, signed and readable only by the phone", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  expect((await put(config, device())).status).toBe(204);
+  await run(config, "26T19:22");
+  expect(calls).toHaveLength(0);
+  await run(config, "26T20:22");
+  await run(config, "26T21:22");
+  expect(calls).toHaveLength(1);
+  const [call] = calls;
+  if (!call) throw new Error("nothing was sent");
+  expect(await readMessage(call)).toEqual({
+    web_push: 8030,
+    notification: {
+      title: "Tối nay ngủ trước 23:45",
+      body: "Để dậy 7:00.",
+      navigate: `${ORIGIN}/`,
+    },
+  });
+  const headers = new Headers(call.init?.headers);
+  expect(headers.get("TTL")).toBe(String(98 * 60));
+  const [, token = "", key] =
+    /^vapid t=(.+), k=(.+)$/.exec(headers.get("Authorization") ?? "") ?? [];
+  expect(key).toBe((await pushState(config)).publicKey);
+  const verified = await jwtVerify(
+    token,
+    await importJWK(await exportJWK(pair.publicKey), "ES256"),
+    { audience: APPLE, subject: ORIGIN },
+  );
+  const { exp = 0 } = verified.payload;
+  expect(exp - Date.now() / 1000).toBeLessThan(24 * 3600);
+  await run(config, "27T20:22");
+  expect(calls).toHaveLength(2);
+});
+
+test("tells about an unusual body once by day, without a measure or a value", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA);
+  const calls = stubNetwork(accepts);
+  await put(app.config, device({ switches: { bedtime: false, body: true } }));
+  await run(app.config, "26T06:22", "26T07:22");
+  expect(calls).toHaveLength(0);
+  await run(app.config, "26T08:22", "26T09:22", "26T20:22", "27T02:22");
+  expect(calls).toHaveLength(1);
+  const [call] = calls;
+  if (!call) throw new Error("nothing was sent");
+  const { notification } = await readMessage(call);
+  expect(notification).toEqual({
+    title: "Hôm nay cơ thể hơi khác mọi ngày",
+    body: "Mở app để xem khác ở đâu.",
+    navigate: `${ORIGIN}/canh-bao`,
+  });
+});
+
+test("waits for the usual wake time of someone who sleeps late", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA);
+  const calls = stubNetwork(accepts);
+  await callAs(ANNA, app.config, "PUT /api/settings", {
+    body: { ...DEFAULT_SETTINGS, normalWakeMinute: 600 },
+  });
+  await put(app.config, device());
+  await run(app.config, "26T09:22");
+  expect(calls).toHaveLength(0);
+  await run(app.config, "26T10:22");
+  expect(calls).toHaveLength(1);
+});
+
+test("stays quiet on a usual day and never uses someone else's days", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA, { restingHeartRate: 58, hrvMs: 47 });
+  addDays(app, BINH);
+  const calls = stubNetwork(accepts);
+  await put(app.config, device());
+  await run(app.config, "26T09:22");
+  expect(calls).toHaveLength(0);
+});
+
+test("a refused message is tried again, a phone that is gone is forgotten", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  let status = 503;
+  const calls = stubNetwork({ [APPLE]: () => new Response(null, { status }) });
+  await put(config, device());
+  await run(config, "26T20:22");
+  status = 410;
+  await run(config, "26T21:22");
+  expect(calls).toHaveLength(2);
+  expect((await pushState(config)).devices).toEqual([]);
+  expect(logs.join(" ")).not.toContain("phone-1");
+});
+
+test("a lost answer does not lead to a second message", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork({
+    [APPLE]: () => {
+      throw new TypeError("connection lost");
+    },
+  });
+  await put(config, device());
+  await expect(run(config, "26T20:22")).rejects.toThrow("1 notifications");
+  await run(config, "26T21:22");
+  expect(calls).toHaveLength(1);
+});
+
+test("someone no longer invited gets nothing", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  await put(config, device());
+  await run({ ...config, ALLOWED_EMAILS: BINH }, "26T20:22");
+  expect(calls).toHaveLength(0);
+});
+
+test("follows a phone to another time zone, whatever other devices do", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  await put(config, device());
+  await callAs(ANNA, config, "GET /api/snapshot?timeZone=UTC");
+  const place = { endpoint: device().endpoint, timeZone: "Europe/Paris" };
+  const move = (email: string, body: unknown) =>
+    callAs(email, config, "PUT /api/push/time-zone", { body });
+  expect((await move(ANNA, { ...place, timeZone: "Moon/Base" })).status).toBe(400);
+  await move(BINH, { ...place, timeZone: "UTC" });
+  expect((await move(ANNA, place)).status).toBe(204);
+  await run(config, "26T20:22");
+  expect(calls).toHaveLength(0);
+  await run(config, "27T02:22");
+  expect(calls).toHaveLength(1);
+});
+
+test("switching off and on again sends nothing twice, and a silent phone is forgotten", async () => {
+  const app = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  const off = device({ switches: { bedtime: false, body: false } });
+  await put(app.config, device());
+  await run(app.config, "26T20:22");
+  await put(app.config, off);
+  await put(app.config, device());
+  await run(app.config, "26T21:22");
+  expect(calls).toHaveLength(1);
+  await put(app.config, off);
+  await run(app.config, "28T20:22");
+  expect(calls).toHaveLength(1);
+  expect((await pushState(app.config)).devices).toEqual([]);
+});
+
+test("says nothing that the Cảnh báo screen would not show", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA);
+  const calls = stubNetwork(accepts);
+  await put(app.config, device());
+  await callAs(ANNA, app.config, "PUT /api/alerts/2026-12-26/several-measures");
+  await run(app.config, "26T09:22");
+  await callAs(ANNA, app.config, "DELETE /api/alerts/2026-12-26");
+  const alerts = { ...DEFAULT_SETTINGS.alerts, "several-measures": false };
+  await callAs(ANNA, app.config, "PUT /api/settings", { body: { ...DEFAULT_SETTINGS, alerts } });
+  await run(app.config, "26T10:22");
+  expect(calls).toHaveLength(0);
+});
+
+test("one measure alone is not sent, even three days in a row", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA, { restingHeartRate: 66, hrvMs: 47 });
+  app.sqlite
+    .prepare("UPDATE days SET data = ? WHERE date IN ('2026-12-24', '2026-12-25')")
+    .run(JSON.stringify({ summary: { restingHeartRate: 66, hrvMs: 47 } }));
+  const calls = stubNetwork(accepts);
+  await put(app.config, device());
+  await run(app.config, "26T09:22");
+  expect(calls).toHaveLength(0);
+});
+
+test("a message does not outlive the bedtime it names", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  const body = { ...DEFAULT_SETTINGS, targetMinutes: 600, preparationMinutes: 0 };
+  expect((await callAs(ANNA, config, "PUT /api/settings", { body })).status).toBe(204);
+  await put(config, device());
+  await run(config, "26T20:22");
+  const [call] = calls;
+  if (!call) throw new Error("nothing was sent");
+  const { title } = (await readMessage(call)).notification;
+  expect(title).toBe("Tối nay ngủ trước 21:00");
+  expect(new Headers(call.init?.headers).get("TTL")).toBe(String(38 * 60));
+});
+
+test.each([
+  ["an early event, without its time", "ok", "Vì mai có lịch sớm."],
+  ["an ended sign-in instead of old events", "sign-in-expired", "App chưa đọc được lịch mới nhất."],
+] as const)("explains the bedtime with %s", async (_, status, reason) => {
+  const app = createApp({ PUSH_KEY });
+  await addCalendar(app.config, ANNA, "work", "token-work");
+  const early = { start: at("27T06:00"), end: at("27T07:00") };
+  const calls = stubNetwork({
+    ...accepts,
+    [GOOGLE_TOKEN]: () => ({ access_token: "access" }),
+    [GOOGLE_FREE_BUSY]: () => ({
+      calendars: {
+        "anna@example.test": {
+          busy: [
+            {
+              start: new Date(early.start).toISOString(),
+              end: new Date(early.end).toISOString(),
+            },
+          ],
+        },
+      },
+    }),
+  });
+  app.sqlite
+    .prepare("UPDATE calendars SET status = ?, last_sync_at = ?, busy_times = ?")
+    .run(status, at("21T08:00"), JSON.stringify([[early.start, early.end]]));
+  await put(app.config, device());
+  await run(app.config, "26T20:22");
+  const call = calls.find(({ url }) => url.origin === APPLE);
+  if (!call) throw new Error("nothing was sent");
+  expect((await readMessage(call)).notification.body).toBe(reason);
+});
+
+test("keeps five phones for each person, and lets those five change", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  stubNetwork();
+  const saved = await Promise.all([1, 2, 3, 4, 5, 6].map((number) => put(config, phoneOf(number))));
+  expect(saved.map(({ status }) => status)).toEqual([204, 204, 204, 204, 204, 409]);
+  expect((await put(config, phoneOf(1))).status).toBe(204);
+  expect((await put(config, phoneOf(7), BINH)).status).toBe(204);
+});
+
+test("people see and change only their own phones", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  stubNetwork();
+  await put(config, device());
+  const off = device({ switches: { bedtime: false, body: false } });
+  expect((await pushState(config, BINH)).devices).toEqual([]);
+  await put(config, off, BINH);
+  expect((await pushState(config)).devices).toEqual([
+    { endpoint: device().endpoint, switches: { bedtime: true, body: true } },
+  ]);
+  await put(config, off);
+  expect((await pushState(config)).devices).toEqual([
+    { endpoint: off.endpoint, switches: off.switches },
+  ]);
+});
+
+test.each([
+  ["another host", { endpoint: "https://evil.example.test/x" }],
+  ["a look-alike host", { endpoint: "https://web.push.apple.com.example.test/x" }],
+  ["plain http", { endpoint: "http://web.push.apple.com/x" }],
+  ["another port", { endpoint: "https://web.push.apple.com:8443/x" }],
+  ["a short key", { p256dh: "abc" }],
+  ["a key that is not on the curve", { p256dh: "A".repeat(87) }],
+  ["an unknown time zone", { timeZone: "Moon/Base" }],
+])("refuses %s", async (_, change) => {
+  const { config } = createApp({ PUSH_KEY });
+  stubNetwork();
+  expect((await put(config, device(change))).status).toBe(400);
+  expect((await pushState(config)).devices).toEqual([]);
+});
+
+test("offers no key when none is set or the app shows the sample", async () => {
+  stubNetwork();
+  expect((await pushState(createApp().config)).publicKey).toBeNull();
+  const sample = createApp({ PUSH_KEY, DATA_SOURCE: "sample" });
+  expect((await pushState(sample.config)).publicKey).toBeNull();
+});
