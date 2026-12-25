@@ -1,0 +1,226 @@
+import { useState } from "react";
+import {
+  type ActiveDay,
+  type ActiveWeek,
+  type WorkoutIcon,
+  type WorkoutWeek,
+  readActiveWeek,
+  readLateWorkouts,
+  readWorkoutWeek,
+} from "#app/derive/active.ts";
+import { type ChartPoint, type StepChart, readSteps } from "#app/derive/move.ts";
+import { STEP_GOAL } from "#app/derive/today.ts";
+import type { ScreenProps } from "#app/screens/index.ts";
+import { type Point, smoothPath } from "#app/ui/curve.ts";
+import { BikeIcon, MoveIcon, NextIcon, RunIcon } from "#app/ui/icons.tsx";
+import { Link } from "#app/ui/link.tsx";
+import { Card, Screen } from "#app/ui/screen.tsx";
+import { SentenceView } from "#app/ui/sentence.tsx";
+import { clockOf, wholeNumber } from "#shared/format.ts";
+import "#app/styles/move.css";
+
+const WIDTH = 342;
+const FLOOR = 156;
+const RISE = 136;
+const LABEL_ROOM = 56;
+const BIGGEST_DAY = 35;
+const COLUMN = 45.4;
+
+const ICONS: Record<WorkoutIcon, typeof RunIcon> = {
+  run: RunIcon,
+  bike: BikeIcon,
+  other: MoveIcon,
+};
+
+function StepLabels({ chart, endX }: { readonly chart: StepChart; readonly endX: number }) {
+  const until = chart.trail.at(-1)?.minute ?? chart.from;
+  return (
+    <>
+      <text x="0" y="180">
+        {clockOf(chart.from)}
+      </text>
+      {endX > LABEL_ROOM && endX < WIDTH - LABEL_ROOM && (
+        <text x={endX} y="180" textAnchor="middle">
+          {clockOf(until)}
+        </text>
+      )}
+      <text x="342" y="180" textAnchor="end">
+        {chart.to === 1440 ? "24:00" : clockOf(chart.to)}
+      </text>
+    </>
+  );
+}
+
+function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: ChartPoint }) {
+  const place = ({ minute, steps }: ChartPoint): Point => [
+    ((minute - chart.from) / (chart.to - chart.from)) * WIDTH,
+    FLOOR - (steps / chart.top) * RISE,
+  ];
+  const points = chart.trail.map(place);
+  const trail = smoothPath(points);
+  const [endX] = points.at(-1) ?? [0];
+  const [dotX, dotY] = place(at);
+  const [, goalY] = place({ minute: 0, steps: STEP_GOAL });
+  const goal = wholeNumber(STEP_GOAL);
+  return (
+    <svg
+      role="img"
+      aria-label={`Số bước cộng dồn từ ${clockOf(chart.from)}, so với mọi khi và mục tiêu ${goal}`}
+      viewBox="0 0 342 184"
+      className="fluid step-chart"
+    >
+      <path className="step-area" d={`${trail}V${FLOOR}H0Z`} />
+      <path className="step-goal" d={`M0 ${goalY.toFixed(1)}H342`} />
+      <text x="0" y={goalY - 8}>
+        Đủ {goal}
+      </text>
+      {chart.usual && <path className="step-usual" d={smoothPath(chart.usual.map(place))} />}
+      <path className="step-trail" d={trail} />
+      <circle className="step-dot" cx={dotX} cy={dotY} r="8" />
+      <StepLabels chart={chart} endX={endX} />
+    </svg>
+  );
+}
+
+function Steps({ chart }: { readonly chart: StepChart }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const hour = chart.hours.find((entry) => entry.hour === picked);
+  const last = chart.trail.at(-1) ?? { minute: chart.from, steps: 0 };
+  const { head, text } = hour ?? chart.summary;
+  const share = (100 * 60) / (chart.to - chart.from);
+  // The last hour takes the empty space after it, so a tap anywhere finds the nearest hour.
+  const columns = [...chart.hours.slice(1).map(() => `${share}%`), "1fr"].join(" ");
+  return (
+    <>
+      <div className="steps">
+        <StepDrawing chart={chart} at={hour ? { minute: hour.until, steps: hour.total } : last} />
+        <div className="step-hours" style={{ gridTemplateColumns: columns }}>
+          {chart.hours.map((entry) => (
+            <button
+              key={entry.hour}
+              type="button"
+              aria-label={entry.label}
+              aria-pressed={entry.hour === picked}
+              onClick={() => setPicked(entry.hour === picked ? null : entry.hour)}
+            />
+          ))}
+        </div>
+      </div>
+      <p className="step-readout" aria-live="polite">
+        <span className="step-head">{head}</span>
+        {text}
+      </p>
+    </>
+  );
+}
+
+function dotSize(minutes: number | null, most: number): string {
+  const size = minutes ? 10 + minutes * Math.min(1, BIGGEST_DAY / most) : 6;
+  return `${(100 * size) / COLUMN}%`;
+}
+
+function dotKind({ minutes, isToday }: ActiveDay): string {
+  if (!minutes) return "none";
+  return isToday ? "today" : "some";
+}
+
+function ActiveDot({ day, most }: { readonly day: ActiveDay; readonly most: number }) {
+  return (
+    <li>
+      <span className="active-space" aria-hidden="true">
+        <span
+          className={`active-dot ${dotKind(day)}`}
+          style={{ width: dotSize(day.minutes, most) }}
+        />
+      </span>
+      {day.minutes === null ? (
+        <span className="active-minutes">
+          <span aria-hidden="true">–</span>
+          <span className="visually-hidden">chưa có số</span>
+        </span>
+      ) : (
+        <span className="active-minutes">{Math.round(day.minutes)}</span>
+      )}
+      {day.name}
+    </li>
+  );
+}
+
+function ActiveCard({ week }: { readonly week: ActiveWeek }) {
+  const most = Math.max(1, ...week.days.map(({ minutes }) => minutes ?? 0));
+  return (
+    <Card title={week.title} note={week.note}>
+      <ul className="active-week">
+        {week.days.map((day) => (
+          <ActiveDot key={day.date} day={day} most={most} />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function WorkoutCard({ week }: { readonly week: WorkoutWeek }) {
+  if (week.rows.length === 0) {
+    return <Card title={week.title} note="Buổi nào vòng ghi được sẽ hiện ở đây." />;
+  }
+  return (
+    <Card title={week.title} className="workouts">
+      <ul>
+        {week.rows.map(({ id, name, icon, when, distance, duration }) => {
+          const Icon = ICONS[icon];
+          return (
+            <li key={id}>
+              <span className="workout-icon">
+                <Icon />
+              </span>
+              <span className="workout-name">
+                <strong>{name}</strong>
+                {when}
+              </span>
+              <span className="workout-amount">
+                <strong>{distance ?? duration}</strong>
+                {distance && duration}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+export function MoveScreen({ health }: ScreenProps) {
+  const { asOf, sentence, chart, note } = readSteps(health);
+  const active = readActiveWeek(health);
+  const workouts = readWorkoutWeek(health);
+  const late = readLateWorkouts(health);
+  return (
+    <Screen
+      title="Vận động"
+      theme="move"
+      health={health}
+      aside={asOf}
+      hero={
+        <>
+          <SentenceView sentence={sentence} />
+          {chart && <Steps chart={chart} />}
+          {note && <p className="step-note">{note}</p>}
+        </>
+      }
+    >
+      <div className={chart ? "cards move-cards" : "cards move-cards no-chart"}>
+        {active && <ActiveCard week={active} />}
+        {workouts && <WorkoutCard week={workouts} />}
+        {late && (
+          <Link to="/xu-huong" className="card card-link">
+            <span>
+              <span className="card-title">{late.title}</span>
+              <span className="card-note">{late.note}</span>
+            </span>
+            <NextIcon size={18} weight={2.4} />
+          </Link>
+        )}
+      </div>
+    </Screen>
+  );
+}

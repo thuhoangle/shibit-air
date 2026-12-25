@@ -1,0 +1,164 @@
+[data-theme="move"] {
+  --step-usual: #2f7d5b;
+  --active-some: #97dba7;
+  --active-none: #dfe3e1;
+  --workout-tint: #daf4dc;
+}
+
+.steps {
+  position: relative;
+  margin-top: 26px;
+}
+.step-chart {
+  fill: none;
+  font-size: 13px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.step-chart text {
+  fill: var(--sky-quiet);
+}
+.step-area {
+  fill: var(--move);
+  fill-opacity: 0.14;
+}
+.step-goal {
+  stroke: var(--sky-quiet);
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+}
+.step-usual {
+  stroke: var(--step-usual);
+  stroke-width: 2;
+  stroke-dasharray: 1 6;
+}
+.step-trail {
+  stroke: var(--move);
+  stroke-width: 4;
+}
+.step-dot {
+  fill: #ffffff;
+  stroke: var(--move);
+  stroke-width: 4;
+}
+.step-hours {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+.step-hours button {
+  border-radius: 8px;
+}
+.step-readout {
+  margin-top: 14px;
+  min-height: 72px;
+  color: var(--sky-quiet);
+  font-size: 16px;
+  line-height: 24px;
+}
+.step-head {
+  display: block;
+  color: var(--sky-ink);
+  font-weight: 600;
+}
+.step-note {
+  margin-top: 14px;
+  color: var(--sky-quiet);
+  font-size: 16px;
+  line-height: 24px;
+}
+.move-cards {
+  padding-top: 96px;
+}
+.move-cards.no-chart {
+  padding-top: 40px;
+}
+
+.active-week,
+.workouts ul {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.active-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.active-week li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+.active-space {
+  width: 100%;
+  aspect-ratio: 45.4 / 46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.active-dot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.active-dot.today {
+  background: var(--move);
+}
+.active-dot.some {
+  background: var(--active-some);
+}
+.active-dot.none {
+  background: var(--active-none);
+}
+.active-minutes {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card.workouts {
+  padding-bottom: 6px;
+}
+.workouts li {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--rule);
+}
+.workout-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: var(--workout-tint);
+  color: var(--move);
+}
+.workout-name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.workout-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+.workout-name,
+.workout-amount {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 19px;
+}
+.workouts strong {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}

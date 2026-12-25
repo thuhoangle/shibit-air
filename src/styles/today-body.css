@@ -1,0 +1,49 @@
+.body-block {
+  min-height: 124px;
+  margin: 0 16px;
+  padding: 0 20px;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+}
+.body-block.move {
+  background: #daf4dc;
+}
+.body-text {
+  flex-shrink: 0;
+}
+.body-note,
+.body-value {
+  display: block;
+  white-space: nowrap;
+}
+.body-note {
+  font-size: 14px;
+  line-height: 18px;
+}
+.move .body-note {
+  color: #3f5a4e;
+}
+.body-value {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -1.4px;
+}
+.body-value.plain {
+  font-size: 19px;
+  line-height: 26px;
+  letter-spacing: -0.4px;
+}
+.move-dots {
+  flex: 0 1 165px;
+  min-width: 0;
+  height: 39px;
+  fill: #97dba7;
+}
+.move-dots .today {
+  fill: var(--move);
+}

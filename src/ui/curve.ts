@@ -29,3 +29,23 @@ export function arcPath(from: number, to: number): string {
   const [endX, endY] = arcPoint(to);
   return `M${at(startX)} ${at(startY)}A146 146 0 0 1 ${at(endX)} ${at(endY)}`;
 }
+
+/** Height of `smoothPath` at `x`, for a mark that has to sit on the line. */
+export function smoothPathHeight(points: readonly Point[], x: number): number {
+  const index = Math.max(
+    points.findIndex(([end]) => x <= end),
+    1,
+  );
+  const [startX, startY] = points[index - 1] ?? [0, 0];
+  const [endX, endY] = points[index] ?? [startX, startY];
+  const share = (x - startX) / (endX - startX || 1);
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 20; step += 1) {
+    const t = (low + high) / 2;
+    const reached = 1.5 * t * (1 - t) + t ** 3;
+    if (reached < share) low = t;
+    else high = t;
+  }
+  return startY + (endY - startY) * low ** 2 * (3 - 2 * low);
+}
