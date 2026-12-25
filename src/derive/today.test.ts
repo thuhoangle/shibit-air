@@ -38,7 +38,7 @@ test("tells the sample night and day as the mockup does", () => {
 
 test("says nothing about a heart that has no reading, and never writes zero", () => {
   const daily = { ...sample.daily, ...withoutToday };
-  expect(night({ sleep: pastNights, daily })).toBe("Chưa có số của đêm qua.");
+  expect(night({ sleep: pastNights, daily, bandWear: null })).toBe("Chưa có số của đêm qua.");
   expect(night({ daily }, 19)).toBe(
     "Đêm qua bạn ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ. Đang ngày 19 của chu kỳ.",
   );
@@ -65,7 +65,10 @@ test("leaves out the comparison while there are too few nights", () => {
 });
 
 test("falls back to the usual wake time without an early event or a calendar", () => {
-  expect(advice({ calendars: [], busyTimes: [] })).toContain("Tối ngủ trước 1:45 để dậy 9:00.");
+  expect(advice({ busyTimes: [] })).toContain("Tối ngủ trước 1:45 để dậy 9:00.");
+  expect(advice({ calendars: [], busyTimes: [] })).toContain(
+    "Tối ngủ trước 1:45 theo giờ dậy quen, vì app chưa đọc lịch nào.",
+  );
 });
 
 test("offers the time that is left once bedtime has passed", () => {

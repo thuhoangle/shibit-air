@@ -12,6 +12,8 @@ export type WorkCard = {
   readonly headline: string;
   readonly advice: string;
   readonly problem: string | null;
+  /** What to press when nothing is known about today. */
+  readonly choose: string;
   /** Null when nothing is known about today's meetings. */
   readonly day: {
     readonly aside: string;
@@ -68,6 +70,7 @@ export function readWorkCard(health: Health): WorkCard {
   return {
     headline: day.headline,
     advice: day.sleepNote ? `${day.advice} ${day.sleepNote}` : day.advice,
+    choose: day.state === "unreadable" ? "Mở Cài đặt" : "Chọn lịch",
     problem: day.problems[0] ?? null,
     day: day.isKnown ? drawDay(day) : null,
   };

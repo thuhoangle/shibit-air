@@ -8,7 +8,7 @@ import type { CalendarLabel, CalendarSource, Connection } from "#shared/snapshot
 
 const CALENDAR_NAMES: Record<CalendarLabel, string> = {
   personal: "Lịch cá nhân",
-  work: "Lịch công việc",
+  work: "Lịch công ty",
 };
 
 const CALENDAR_NOTES: Record<Schedule["status"], readonly string[]> = {
@@ -41,8 +41,7 @@ function describe(health: Health, { name, connection }: Source): string {
   const at = connection.lastSyncAt;
   const last = at === null ? "chưa lấy được số nào" : `lấy số lần cuối lúc ${syncTime(health, at)}`;
   if (connection.status === "ok") return `${name} ${last}.`;
-  const problem =
-    connection.status === "failing" ? "bị lỗi lần gần nhất" : "đã hết phiên đăng nhập";
+  const problem = connection.status === "failing" ? "bị lỗi lần gần nhất" : "đã hết hạn đăng nhập";
   return `${name} ${problem}, ${last}.`;
 }
 
@@ -60,7 +59,7 @@ function lacksLastNight(health: Health, newest: LocalDate | null): boolean {
 }
 
 function nightText(newest: LocalDate | null): string {
-  return newest ? `Đêm mới nhất có số là ${shortDate(newest)}` : "Chưa có số của đêm nào";
+  return newest ? `Đêm gần nhất có số là sáng ${shortDate(newest)}` : "Chưa có số của đêm nào";
 }
 
 const SEND_NIGHTS = "Nếu có đeo vòng khi ngủ, mở app Google Health trên iPhone để vòng gửi số.";

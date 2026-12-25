@@ -1,4 +1,12 @@
-import type { DailyValue, LocalDate, Measure, SleepSession, Stamp, Workout } from "tinh-toan";
+import type {
+  DailyValue,
+  LocalDate,
+  Measure,
+  SleepSession,
+  Stamp,
+  Workout,
+  WornStretch,
+} from "tinh-toan";
 import type { AlertRule, Settings } from "#shared/settings.ts";
 
 export type Connection =
@@ -64,6 +72,9 @@ export type BusyTime = {
   readonly end: number;
 };
 
+/** When the band measured a heart rate, and from when that was asked. */
+export type BandWear = { readonly checkedFrom: number; readonly worn: readonly WornStretch[] };
+
 export type FeelingEntry = { readonly date: LocalDate; readonly names: readonly string[] };
 
 export type DismissedAlert = { readonly date: LocalDate; readonly rule: AlertRule };
@@ -80,6 +91,7 @@ export type Snapshot = {
   readonly healthConnection: Connection;
   /** When the band last sent its data to Google; null when Google does not say. */
   readonly bandSyncAt: number | null;
+  readonly bandWear: BandWear | null;
   readonly sleep: readonly SleepSession[];
   readonly nightDetails: readonly NightDetail[];
   readonly daily: Readonly<Record<Measure, readonly DailyValue[]>>;

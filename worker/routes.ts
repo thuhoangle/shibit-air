@@ -1,6 +1,7 @@
 import type { LocalDate } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { isLocalDate, parseFeelings } from "#shared/input.ts";
+import { type PushState, parsePhonePlace, parsePushDevice } from "#shared/push.ts";
 import { createSample } from "#shared/sample.ts";
 import { ALERT_RULES, type AlertRule, parseSettings } from "#shared/settings.ts";
 import { hasCalendar, removeCalendar, switchCalendar } from "#worker/calendar-store.ts";
@@ -8,6 +9,7 @@ import type { Config } from "#worker/config.ts";
 import { forgetHealth } from "#worker/health-connection.ts";
 import { HttpError, noContent } from "#worker/http.ts";
 import { type SignInTarget, finishSignIn, startSignIn } from "#worker/oauth.ts";
+import { listOwnDevices, movePhone, saveDevice, silencePhone } from "#worker/push-store.ts";
 import {
   addPeriodStart,
   dismissAlert,
@@ -19,6 +21,7 @@ import {
 } from "#worker/records.ts";
 import { saveSampleSwitch } from "#worker/sample-calendars.ts";
 import { readSnapshot } from "#worker/snapshot.ts";
+import { isReceiverKey, readPublicKey } from "#worker/web-push.ts";
 
 export type Call = {
   readonly request: Request;
@@ -82,8 +85,7 @@ function ruleOf({ parameters }: Call): AlertRule {
   return rule;
 }
 
-function timeZoneOf({ url }: Call): string {
-  const timeZone = url.searchParams.get("timeZone") ?? DEFAULT_TIME_ZONE;
+function checkTimeZone(timeZone: string): string {
   // Intl also accepts plain offsets, which know nothing about daylight saving time.
   if (/^[+-]/.test(timeZone)) throw badInput();
   try {
@@ -93,6 +95,9 @@ function timeZoneOf({ url }: Call): string {
     throw badInput();
   }
 }
+
+const timeZoneOf = ({ url }: Call): string =>
+  checkTimeZone(url.searchParams.get("timeZone") ?? DEFAULT_TIME_ZONE);
 
 async function calendarTargetOf({ url, config, userId }: Call): Promise<SignInTarget> {
   const calendarId = url.searchParams.get("id");
@@ -134,6 +139,34 @@ async function deleteCalendar({ config, userId, parameters }: Call): Promise<Res
   const id = parameters["id"] ?? "";
   if (config.DATA_SOURCE !== "sample") await removeCalendar(config.DB, userId, id);
   else if (isSampleCalendar(id)) await saveSampleSwitch(config.DB, userId, id, "removed");
+  return noContent();
+}
+
+async function readPush({ config, userId }: Call): Promise<Response> {
+  const state: PushState = {
+    publicKey: config.DATA_SOURCE === "real" ? readPublicKey(config) : null,
+    devices: await listOwnDevices(config.DB, userId),
+  };
+  return Response.json(state);
+}
+
+async function changePush({ request, url, config, userId }: Call): Promise<Response> {
+  const device = parsePushDevice(await readJson(request));
+  if (!device || !(await isReceiverKey(device.p256dh))) throw badInput();
+  checkTimeZone(device.timeZone);
+  const { bedtime, body } = device.switches;
+  if (!bedtime && !body) await silencePhone(config.DB, userId, device.endpoint);
+  else if (!(await saveDevice(config.DB, userId, device, url.origin))) {
+    throw new HttpError(409, "too-many-phones");
+  }
+  return noContent();
+}
+
+async function changePhoneZone({ request, config, userId }: Call): Promise<Response> {
+  const place = parsePhonePlace(await readJson(request));
+  if (!place) throw badInput();
+  checkTimeZone(place.timeZone);
+  await movePhone(config.DB, userId, place);
   return noContent();
 }
 
@@ -218,6 +251,8 @@ const ROUTES: readonly Route[] = [
         startSignIn(call.config, call.userId, await calendarTargetOf(call), call.url.origin),
     },
   },
+  { path: "push", methods: { GET: readPush, PUT: changePush } },
+  { path: "push/time-zone", methods: { PUT: changePhoneZone } },
   { path: "calendars/:id", methods: { PUT: changeCalendar, DELETE: deleteCalendar } },
 ];
 

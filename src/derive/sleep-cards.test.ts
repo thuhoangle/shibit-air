@@ -34,7 +34,10 @@ test("tells tonight's bedtime and how it sits with the usual one", () => {
 
 test("does not mention an event or a usual bedtime it does not know", () => {
   const card = readTonightCard(withChange({ busyTimes: [], sleep: sample.sleep.slice(-5) }));
-  expect(card).toEqual({ title: "Tối nay ngủ trước 1:45", note: "Để dậy 9:00." });
+  expect(card).toEqual({
+    title: "Tối nay ngủ trước 1:45",
+    note: "Để dậy 9:00. Ngủ giờ đó thì đủ 7\u00a0giờ 15\u00a0phút.",
+  });
 });
 
 test("drops the usual bedtime once it has gone by", () => {
@@ -54,6 +57,7 @@ test("offers the time left once bedtime has passed", () => {
 test("compares breathing, oxygen and skin with the user's own nights", () => {
   expect(readBreathCard(withChange({}), null)).toEqual({
     title: "Hơi thở đều, da hơi ấm",
+    note: null,
     values: [
       { name: "Oxy máu", value: "97%", usual: "94–98" },
       { name: "Nhịp thở", value: "14,4", usual: "13,7–14,7" },
@@ -90,7 +94,7 @@ test("leaves out readings that are missing and never guesses a usual", () => {
   const daily = { ...sample.daily, breathingRate: sample.daily.breathingRate.slice(-5) };
   const card = readBreathCard(withChange({ oxygen: null, daily }), null);
   expect(card?.values.map(({ name, usual }) => [name, usual])).toEqual([
-    ["Nhịp thở", "chưa đủ đêm để so"],
+    ["Nhịp thở", null],
     ["Da", "so với nền"],
   ]);
   const none = { ...sample.daily, breathingRate: [], sleepTemperature: [] };
@@ -108,7 +112,7 @@ const usualBreathing = (processed: boolean) => {
 
 test("does not compare with a night Google is still working on", () => {
   expect(usualBreathing(true)).toMatch(/–/);
-  expect(usualBreathing(false)).toBe("chưa đủ đêm để so");
+  expect(usualBreathing(false)).toBeNull();
 });
 
 test("tells when the heart slowed down against other nights", () => {
@@ -151,7 +155,7 @@ test("draws no usual heart range before there are 14 nights", () => {
   const card = readHeartCard(withChange({ nightDetails: sample.nightDetails.slice(-8) }));
   expect(card).toMatchObject({
     title: "Tim chậm nhất lúc 4:20",
-    note: "Thấp nhất 54 lúc 4:20. Chưa đủ đêm để so.",
+    note: "Thấp nhất 54 nhịp.",
   });
   expect(card?.chart?.bands).toEqual([]);
   expect(readHeartCard(withChange({ sleep: pastNights }))).toBeNull();
@@ -182,7 +186,7 @@ test("leaves a gap for a missing night and starts on the newest one", () => {
   const rhythm = readRhythm(withChange({ sleep: pastNights }));
   expect(rhythm?.nights.at(-1)).toBeNull();
   expect(rhythm?.newest).toBe("2026-12-24");
-  expect(rhythm?.nights.at(-2)?.title).toBe("Đêm 24/12 ngủ sớm 6\u00a0phút");
+  expect(rhythm?.nights.at(-2)?.title).toBe("Sáng 24/12, ngủ sớm 6\u00a0phút");
   expect(readRhythm(withChange({ sleep: [] }))).toBeNull();
 });
 

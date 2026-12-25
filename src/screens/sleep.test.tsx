@@ -66,16 +66,18 @@ test("walks through the nights with the arrow keys", () => {
   const last = within(nights).getByRole("button", { name: /^Đêm qua/ });
   fireEvent.keyDown(last, { key: "ArrowLeft" });
   expect(document.activeElement?.getAttribute("aria-label")).toBe(
-    "Đêm 24/12, ngủ 6\u00a0giờ 45\u00a0phút",
+    "Sáng 24/12, ngủ 6\u00a0giờ 45\u00a0phút",
   );
-  expect(screen.getByRole("heading", { name: "Đêm 24/12 ngủ sớm 6\u00a0phút" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Sáng 24/12, ngủ sớm 6\u00a0phút" })).toBeDefined();
   fireEvent.keyDown(document.activeElement ?? nights, { key: "Home" });
-  expect(screen.getByRole("heading", { name: /^Đêm 12\/12/ })).toBeDefined();
+  expect(screen.getByRole("heading", { name: /^Sáng 12\/12/ })).toBeDefined();
 });
 
 test("shows one sentence and hides what it cannot fill without last night", () => {
   show({ sleep: sample.sleep.slice(0, -2) });
-  expect(screen.getByText("Chưa có số của đêm qua.")).toBeDefined();
+  expect(screen.getByText("Vòng có đo đêm qua, nhưng Google chưa có giấc ngủ.")).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Chờ giấc ngủ từ Google" })).toBeDefined();
+  expect(screen.getByText("Sáng thứ Năm 24/12")).toBeDefined();
   expect(screen.queryByRole("heading", { name: /^Tim/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Tách ra" })).toBeNull();
   expect(screen.getByRole("heading", { name: /^Tối nay ngủ trước/ })).toBeDefined();

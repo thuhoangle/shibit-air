@@ -1,6 +1,7 @@
 import type { SleepSession } from "tinh-toan";
 import { expect, test } from "vitest";
-import { readHealth, sleptLittle } from "#app/derive/health.ts";
+import { readHealth } from "#app/derive/health.ts";
+import { sleptLittle } from "#app/derive/learning.ts";
 import { plainText } from "#app/derive/sentence.ts";
 import { readSleepNight } from "#app/derive/sleep-night.ts";
 import { nightSentence } from "#app/derive/today.ts";

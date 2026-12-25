@@ -141,8 +141,8 @@ function usualLowest(health: Health): Lowest {
 }
 
 function comparison(bpm: number | null, at: string, usual: Lowest): string {
+  if (usual.minute === null) return bpm === null ? "" : `Thấp nhất ${Math.round(bpm)} nhịp.`;
   const now = bpm === null ? `Thấp nhất lúc ${at}` : `Thấp nhất ${Math.round(bpm)} lúc ${at}`;
-  if (usual.minute === null) return `${now}. Chưa đủ đêm để so.`;
   const often = bpm === null || usual.bpm === null ? "" : `${Math.round(usual.bpm)} `;
   return `${now}, thường là ${often}lúc ${clockOf(usual.minute + NOON)}.`;
 }

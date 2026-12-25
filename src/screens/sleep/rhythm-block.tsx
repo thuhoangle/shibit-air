@@ -60,6 +60,7 @@ type StripProps = {
 function NightStrip({ rhythm, picked, onPick }: StripProps) {
   const strip = useRef<HTMLFieldSetElement>(null);
   const { isDragged, handlers } = useNearestNight(onPick);
+  const first = rhythm.nights.findIndex((night) => night !== null);
   const dates = rhythm.nights.flatMap((night) => (night ? [night.date] : []));
   const move = (event: KeyboardEvent) => {
     const next = stepTo(event.key, dates.indexOf(picked.date), dates.length - 1);
@@ -91,7 +92,7 @@ function NightStrip({ rhythm, picked, onPick }: StripProps) {
           </button>
         ) : (
           // oxlint-disable-next-line react/no-array-index-key -- an empty slot is its place
-          <span key={index} className="no-night" />
+          <span key={index} className={index > first ? "no-night" : undefined} />
         ),
       )}
     </fieldset>

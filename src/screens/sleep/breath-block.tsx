@@ -4,9 +4,9 @@ import { Link } from "#app/ui/link.tsx";
 import { Card } from "#app/ui/screen.tsx";
 
 export function BreathBlock({ card }: { readonly card: BreathCard }) {
-  const { title, values, cycle } = card;
+  const { title, note, values, cycle } = card;
   return (
-    <Card title={title}>
+    <Card title={title} note={note}>
       <div className="breath-values">
         {values.map(({ name, value, usual }) => (
           <div key={name}>

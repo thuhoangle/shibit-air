@@ -41,14 +41,14 @@ test("keeps to the night in progress after waking up in the middle of it", () =>
 
 test("calls an event later the same day today", () => {
   const { advice, card } = bothScreens("26T00:05");
-  expect(advice).toContain("Tối ngủ trước 0:15 vì hôm nay 8:00 có lịch.");
+  expect(advice).toContain("Tối nay ngủ trước 0:15 vì hôm nay 8:00 có lịch.");
   expect(card.note).toBe("Hôm nay 8:00 có lịch.");
 });
 
 test("says it is time to wake up when no time is left to sleep", () => {
   const event = { sourceId: "mau-ca-nhan", start: at("26T06:00"), end: at("26T07:00") };
   const { advice, card } = bothScreens("26T05:40", { busyTimes: [event] });
-  expect(advice).toContain(" Đã tới giờ dậy 5:30.");
+  expect(advice).toContain("Đã tới giờ dậy 5:30.");
   expect(advice).not.toContain("0\u00a0phút");
   expect(card.title).toBe("Đã tới giờ dậy 5:30");
 });

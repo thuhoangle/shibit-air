@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ALERT_SWITCHES, type Alert, readAlertsView } from "#app/derive/alerts.ts";
 import { readDataFreshness } from "#app/derive/data-freshness.ts";
+import { PhoneCard } from "#app/screens/alerts/phone-card.tsx";
 import type { ScreenProps } from "#app/screens/index.ts";
 import "#app/styles/alerts.css";
 import { CloseIcon, NextIcon } from "#app/ui/icons.tsx";
@@ -127,6 +128,7 @@ export function AlertsScreen({ health, actions }: ScreenProps) {
     >
       <div className="cards alert-cards">
         <RuleSwitches health={health} actions={actions} />
+        <PhoneCard isBodyRuleOn={health.snapshot.settings.alerts["several-measures"]} />
         <DataCard health={health} />
       </div>
     </Screen>

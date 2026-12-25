@@ -1,5 +1,4 @@
 .today-message {
-  min-height: 560px;
   padding-bottom: 24px;
 }
 .today-message .sentence + .sentence {
@@ -61,6 +60,25 @@
   line-height: 23px;
   font-weight: 600;
   letter-spacing: -0.2px;
+}
+
+.night-block.latest {
+  display: block;
+  padding-bottom: 74px;
+}
+.latest .block-title {
+  display: block;
+}
+.latest-time {
+  display: block;
+  margin: 14px 0 2px;
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: 600;
+  letter-spacing: -1.8px;
+}
+.card-block {
+  padding: 0 16px;
 }
 
 .vitals {
@@ -141,4 +159,15 @@
 .vital-usual {
   position: relative;
   color: var(--quiet);
+}
+
+.connection-card {
+  margin: 6px -8px 16px;
+}
+.connection-card .button {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 16px;
+  background: var(--accent);
+  color: #ffffff;
 }

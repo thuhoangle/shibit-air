@@ -132,6 +132,46 @@
   line-height: 18px;
 }
 
+.text-panel,
+.latest-panel {
+  padding: 18px 20px;
+  color: var(--night-line);
+  font-size: 15px;
+  line-height: 21px;
+}
+.text-panel h2,
+.latest-panel h2 {
+  color: #ffffff;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+.text-panel p {
+  margin-top: 4px;
+}
+.latest-panel .latest-time {
+  margin: 10px 0 2px;
+  color: #ffffff;
+  font-size: 38px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -1.6px;
+}
+.latest-stage {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.latest-stage .stage-name {
+  color: var(--night-soft);
+}
+.latest-stage .stage-time {
+  color: #ffffff;
+}
+
 .night-chart {
   padding: 16px 20px 14px;
 }
@@ -417,6 +457,18 @@
   flex: 1 1 0;
   min-width: 0;
   height: 120px;
+}
+.night-strip .no-night {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.night-strip .no-night::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background: #9a9bb0;
 }
 .night-strip button {
   display: flex;

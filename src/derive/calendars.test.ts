@@ -23,7 +23,7 @@ test("offers both calendars when none is connected", () => {
   expect(view.summary).toContain("Chưa nối lịch nào");
   expect(view.connect).toEqual([
     { label: "Nối lịch cá nhân", href: "/api/connect/calendar?label=personal" },
-    { label: "Nối lịch công việc", href: "/api/connect/calendar?label=work" },
+    { label: "Nối lịch công ty", href: "/api/connect/calendar?label=work" },
   ]);
 });
 
@@ -31,7 +31,7 @@ test("numbers calendars only when they share a label", () => {
   const view = viewOf(calendar(), calendar({ id: "b", label: "work" }), calendar({ id: "c" }));
   expect(view.rows.map(({ name }) => name)).toEqual([
     "Lịch cá nhân 1",
-    "Lịch công việc",
+    "Lịch công ty",
     "Lịch cá nhân 2",
   ]);
   expect(view.summary).toBe("Đang đọc 3 lịch, gộp thành một lịch chung.");
@@ -40,7 +40,7 @@ test("numbers calendars only when they share a label", () => {
 test("sums up which calendars are read", () => {
   const work = calendar({ id: "b", label: "work" });
   expect(viewOf(calendar(), work).summary).toContain("cả hai");
-  expect(viewOf(calendar({ isOn: false }), work).summary).toContain("Chỉ đọc lịch công việc");
+  expect(viewOf(calendar({ isOn: false }), work).summary).toContain("Chỉ đọc lịch công ty");
   expect(viewOf(calendar(), { ...work, isOn: false }).summary).toContain("Chỉ đọc lịch cá nhân");
   expect(viewOf(calendar({ isOn: false })).summary).toContain("giờ dậy quen");
 });
@@ -51,7 +51,7 @@ test("shows a blocked calendar as off, with nothing to reconnect", () => {
     isOn: false,
     isBlocked: true,
     reconnect: null,
-    state: "Công ty không cho app này xem lịch. Các phần khác vẫn chạy.",
+    state: "Công ty chưa cho phép",
   });
   expect(view.summary).toContain("Chưa đọc lịch nào");
 });

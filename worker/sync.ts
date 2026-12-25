@@ -1,27 +1,16 @@
-import { type Request as GoogleRequest, createRequest } from "google-health/api.ts";
-import { newestSync, readTrackers } from "google-health/devices.ts";
+import { createRequest } from "google-health/api.ts";
 import { countHeartRate, saveDays } from "google-health/worker/store.ts";
 import { readDays } from "google-health/worker/sync.ts";
+import { readBand } from "#worker/band.ts";
 import { type Config, isInvited } from "#worker/config.ts";
 import { logFailure, requestAccessToken, statusAfter } from "#worker/google-access.ts";
 import {
   type HealthConnection,
   type SyncOutcome,
+  UNKNOWN_BAND,
   listSyncable,
   recordHealthStatus,
 } from "#worker/health-connection.ts";
-
-/** The person may refuse this one permission, so nothing else depends on the answer. */
-async function readBandSync(request: GoogleRequest): Promise<number | null> {
-  try {
-    const { items } = await readTrackers(request);
-    const at = Date.parse(newestSync(items) ?? "");
-    return Number.isNaN(at) ? null : at;
-  } catch (error) {
-    logFailure("band-sync-unread", error);
-    return null;
-  }
-}
 
 async function copyDays(
   config: Config,
@@ -34,13 +23,13 @@ async function copyDays(
     countHeartRate(config.DB, userId),
   ]);
   const request = createRequest(accessToken);
-  const [{ failures, hasReadSleep, ...read }, bandSyncAt] = await Promise.all([
+  const [{ failures, hasReadSleep, ...read }, band] = await Promise.all([
     readDays(request, now, stored),
-    readBandSync(request),
+    readBand(request, now.getTime()),
   ]);
   await saveDays(config.DB, connection, read, now);
   if (failures.length > 0) console.warn("health-read-incomplete", failures.length);
-  return { status: failures.length > 0 ? "failing" : "ok", hasReadSleep, bandSyncAt };
+  return { status: failures.length > 0 ? "failing" : "ok", hasReadSleep, ...band };
 }
 
 export async function syncHealth(
@@ -52,7 +41,7 @@ export async function syncHealth(
     logFailure("health-read-failed", error);
     const isExpired = statusAfter(error) === "sign-in-expired";
     const status = isExpired ? "sign-in-expired" : "failing";
-    return { status, hasReadSleep: false, bandSyncAt: null };
+    return { status, hasReadSleep: false, ...UNKNOWN_BAND };
   });
   await recordHealthStatus(config.DB, connection, outcome, now.getTime());
 }

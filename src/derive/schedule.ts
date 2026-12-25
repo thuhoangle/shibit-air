@@ -2,7 +2,7 @@ import { type LocalDate, localDate } from "tinh-toan";
 import { DAY_MINUTES, MINUTE_MS } from "tinh-toan/time.ts";
 import type { Health } from "#app/derive/health.ts";
 import { CALENDAR_DAYS_AHEAD } from "#shared/calendar-window.ts";
-import type { CalendarSource } from "#shared/snapshot.ts";
+import type { CalendarSource, Snapshot } from "#shared/snapshot.ts";
 
 const WHOLE_DAY_MS = 20 * 3_600_000;
 
@@ -31,6 +31,15 @@ export function unreadFrom({ connection }: CalendarSource, { zone }: Clock): Loc
 export const isCovered = (schedule: Schedule, date: LocalDate): boolean =>
   schedule.unreadFrom !== null && date < schedule.unreadFrom;
 
+/** Null when the calendars can answer for the whole of `date`. */
+export function scheduleGap(
+  schedule: Schedule,
+  date: LocalDate,
+): "not-connected" | "all-off" | "unreadable" | null {
+  if (schedule.status !== "ok") return schedule.status;
+  return isCovered(schedule, date) ? null : "unreadable";
+}
+
 /** Overlapping times become one; back-to-back times stay apart. */
 export function mergeSpans(spans: readonly Span[]): Span[] {
   const merged: Span[] = [];
@@ -43,7 +52,9 @@ export function mergeSpans(spans: readonly Span[]): Span[] {
   return merged;
 }
 
-export function readSchedule({ snapshot, zone }: Pick<Health, "snapshot" | "zone">): Schedule {
+type Sources = Clock & { readonly snapshot: Pick<Snapshot, "calendars" | "busyTimes"> };
+
+export function readSchedule({ snapshot, zone }: Sources): Schedule {
   const { calendars, busyTimes } = snapshot;
   const active = calendars.filter(({ isOn }) => isOn);
   if (active.length === 0) {
