@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
@@ -8,7 +8,7 @@ import type { ScreenProps } from "#app/screens/index.ts";
 import { SettingsScreen } from "#app/screens/settings.tsx";
 import { arcPoint } from "#app/ui/curve.ts";
 import { createSample } from "#shared/sample.ts";
-import type { Settings } from "#shared/settings.ts";
+import { LIMITS, type Settings } from "#shared/settings.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
 
 const saveSettings = vi.fn<(change: Partial<Settings>) => void>();
@@ -221,6 +221,20 @@ test("the steppers change the sentence at once and glide the arc", () => {
   fireEvent.click(screen.getByRole("button", { name: "Bớt ngủ" }));
   act(() => vi.advanceTimersByTime(300));
   expect(drawing()).toBe(start);
+});
+
+test.each([
+  ["Ngủ", "targetMinutes", "Bớt ngủ", "Thêm ngủ"],
+  ["Chuẩn bị", "preparationMinutes", "Bớt chuẩn bị", "Thêm chuẩn bị"],
+  ["Giờ dậy khi không có lịch sớm", "normalWakeMinute", "Dậy sớm hơn", "Dậy muộn hơn"],
+] as const)("the %s stepper goes down and up by one step", (group, key, less, more) => {
+  openArc();
+  const { [key]: before } = createSample().settings;
+  const stepper = within(screen.getByRole("group", { name: group }));
+  fireEvent.click(stepper.getByRole("button", { name: less }));
+  expect(saveSettings).toHaveBeenLastCalledWith({ [key]: before - LIMITS[key].step });
+  fireEvent.click(stepper.getByRole("button", { name: more }));
+  expect(saveSettings).toHaveBeenLastCalledWith({ [key]: before });
 });
 
 /** Length of the drawn night, which only depends on how far apart its two ends are. */
