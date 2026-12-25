@@ -35,13 +35,28 @@ type Route = {
 };
 
 const DEFAULT_TIME_ZONE = "Asia/Ho_Chi_Minh";
+const MAX_BODY_BYTES = 16 * 1024;
 
 const badInput = () => new HttpError(400, "bad-input");
 const notFound = () => new HttpError(404, "not-found");
 
+/** Stops at the limit instead of trusting Content-Length, which a request may leave out. */
+async function readText(request: Request): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  for await (const chunk of request.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_BODY_BYTES) throw new HttpError(413, "too-large");
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 async function readJson(request: Request): Promise<unknown> {
+  const text = await readText(request);
   try {
-    return await request.json();
+    return JSON.parse(text);
   } catch {
     throw badInput();
   }

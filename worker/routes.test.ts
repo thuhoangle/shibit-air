@@ -176,3 +176,13 @@ test("a mistyped data source is an error, never the sample", async () => {
   expect(response.status).toBe(500);
   expect(await response.json()).toEqual({ error: "internal" });
 });
+
+const padded = (bytes: number) => JSON.stringify(settings).padEnd(bytes);
+
+test("refuses a body over 16 KB and keeps what was there", async () => {
+  const { config } = createApp();
+  const put = (body: string) => callAs(ANNA, config, "PUT /api/settings", { body });
+  expect((await put(padded(16 * 1024 + 1))).status).toBe(413);
+  expect(await snapshotOf(ANNA, config)).toMatchObject({ settings: DEFAULT_SETTINGS });
+  expect((await put(padded(16 * 1024))).status).toBe(204);
+});
