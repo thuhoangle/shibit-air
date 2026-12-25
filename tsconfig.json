@@ -21,8 +21,10 @@
     "paths": {
       "#app/*": ["./src/*"],
       "#shared/*": ["./shared/*"],
-      "#worker/*": ["./worker/*"]
+      "#worker/*": ["./worker/*"],
+      "tinh-toan": ["./packages/tinh-toan/src/index.ts"],
+      "tinh-toan/*": ["./packages/tinh-toan/src/*"]
     }
   },
-  "include": ["src", "shared", "vite.config.ts"]
+  "include": ["src", "shared", "packages/tinh-toan", "vite.config.ts"]
 }

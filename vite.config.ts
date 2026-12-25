@@ -25,6 +25,8 @@ export default defineConfig({
       { find: /^#app\//, replacement: path("./src/") },
       { find: /^#shared\//, replacement: path("./shared/") },
       { find: /^#worker\//, replacement: path("./worker/") },
+      { find: /^tinh-toan$/, replacement: path("./packages/tinh-toan/src/index.ts") },
+      { find: /^tinh-toan\//, replacement: path("./packages/tinh-toan/src/") },
     ],
   },
   server: {
@@ -36,5 +38,5 @@ export default defineConfig({
       deny: [".env*", ".dev.vars*", "*.{pem,key,p12,crt}", "**/.git/**", ...PRIVATE_FILES],
     },
   },
-  test: { include: ["{src,shared,worker}/**/*.test.{ts,tsx}"] },
+  test: { include: ["{src,shared,worker,packages}/**/*.test.{ts,tsx}"] },
 });
