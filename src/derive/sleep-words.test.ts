@@ -25,27 +25,27 @@ const sleepWith = (extra: SleepSession[], processed = true) => [
 const healthOf = (sleep: SleepSession[]) => readHealth({ ...sample, sleep }, 0);
 
 test.each<[string, SleepSession[], string]>([
-  ["no nap", sleepWith([]), "ngủ 6g 15p, thiếu 1 giờ."],
-  ["a nap", sleepWith([nap({})]), "ngủ 6g 15p, thêm giấc ngày thì đủ giấc."],
+  ["no nap", sleepWith([]), "ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ."],
+  ["a nap", sleepWith([nap({})]), "ngủ 6\u00a0giờ 15\u00a0phút, thêm giấc ngày thì đủ giấc."],
   [
     "a nap of unknown length",
     sleepWith([nap({ minutesAsleep: null })]),
-    "ngủ 6g 15p. Chưa rõ giấc ngày bạn ngủ bao lâu.",
+    "ngủ 6\u00a0giờ 15\u00a0phút. Chưa rõ giấc ngày bạn ngủ bao lâu.",
   ],
   [
     "a nap still being processed",
     sleepWith([nap({ processed: false })]),
-    "ngủ 6g 15p. Chưa rõ giấc ngày bạn ngủ bao lâu.",
+    "ngủ 6\u00a0giờ 15\u00a0phút. Chưa rõ giấc ngày bạn ngủ bao lâu.",
   ],
   [
     "a nap after an unfinished night",
     sleepWith([nap({})], false),
-    "ngủ chừng 6g 15p, Google còn đang tính.",
+    "ngủ chừng 6\u00a0giờ 15\u00a0phút, Google còn đang tính.",
   ],
   [
     "an unknown nap after an unfinished night",
     sleepWith([nap({ minutesAsleep: null })], false),
-    "ngủ chừng 6g 15p, Google còn đang tính.",
+    "ngủ chừng 6\u00a0giờ 15\u00a0phút, Google còn đang tính.",
   ],
 ])("says the length of the night alone with %s", (_, sleep, words) => {
   expect(plainText(nightSentence(healthOf(sleep), null))).toContain(`Đêm qua bạn ${words}`);

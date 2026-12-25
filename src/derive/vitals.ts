@@ -11,7 +11,7 @@ import {
   usualRange,
 } from "tinh-toan";
 import type { Health } from "#app/derive/health.ts";
-import { compactDuration } from "#shared/format.ts";
+import { duration } from "#shared/format.ts";
 
 export type HeartMeasure = "restingHeartRate" | "hrv";
 
@@ -91,7 +91,7 @@ export function printVital(measure: Measure, judged: Judged): Printed {
 
 export function printSleep(judged: Judged): Printed {
   return {
-    value: compactDuration(judged.value),
-    band: nearestEdges(judged).map(compactDuration).join("–"),
+    value: duration(judged.value),
+    band: nearestEdges(judged).map(duration).join("–"),
   };
 }

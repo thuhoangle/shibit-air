@@ -8,7 +8,7 @@ import {
 } from "tinh-toan";
 import type { Health } from "#app/derive/health.ts";
 import { readSchedule } from "#app/derive/schedule.ts";
-import { clockTime, spokenDuration } from "#shared/format.ts";
+import { clockTime, duration } from "#shared/format.ts";
 
 /** Before dawn a recorded sleep may be only the first part of the night. */
 function hasSlept({ now, today, nightOn }: Health): boolean {
@@ -48,6 +48,6 @@ export function lateWords({ possibleMinutes, wake }: BedtimePlan): {
   readonly time: string;
 } {
   return possibleMinutes > 0
-    ? { lead: "Ngủ ngay thì còn được", time: spokenDuration(possibleMinutes) }
+    ? { lead: "Ngủ ngay thì còn được", time: duration(possibleMinutes) }
     : { lead: "Đã tới giờ dậy", time: clockTime(wake) };
 }

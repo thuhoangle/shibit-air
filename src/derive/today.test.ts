@@ -29,7 +29,7 @@ const withoutToday = {
 
 test("tells the sample night and day as the mockup does", () => {
   expect(night({}, 19)).toBe(
-    "Đêm qua bạn ngủ 6g 15p, thiếu 1 giờ. Tim 61 hơi cao, HRV 38 hơi thấp, lại đang ngày 19 của chu kỳ.",
+    "Đêm qua bạn ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ. Tim 61 hơi cao, HRV 38 hơi thấp, lại đang ngày 19 của chu kỳ.",
   );
   expect(advice({})).toBe(
     "Hôm nay đi nhẹ thôi, thêm 3.788 bước là đủ. Tối ngủ trước 0:15 vì mai 8:00 có lịch.",
@@ -40,13 +40,13 @@ test("says nothing about a heart that has no reading, and never writes zero", ()
   const daily = { ...sample.daily, ...withoutToday };
   expect(night({ sleep: pastNights, daily })).toBe("Chưa có số của đêm qua.");
   expect(night({ daily }, 19)).toBe(
-    "Đêm qua bạn ngủ 6g 15p, thiếu 1 giờ. Đang ngày 19 của chu kỳ.",
+    "Đêm qua bạn ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ. Đang ngày 19 của chu kỳ.",
   );
 });
 
 test("marks a night Google is still working on", () => {
   expect(night({ sleep: replaceLastNight({ processed: false }) })).toContain(
-    "ngủ chừng 6g 15p, Google còn đang tính.",
+    "ngủ chừng 6\u00a0giờ 15\u00a0phút, Google còn đang tính.",
   );
   expect(night({ sleep: replaceLastNight({ minutesAsleep: null }) })).toContain("chưa rõ");
 });
@@ -70,7 +70,7 @@ test("falls back to the usual wake time without an early event or a calendar", (
 
 test("offers the time that is left once bedtime has passed", () => {
   expect(advice({ sampleNow: at("2026-12-26T01:30:00") })).toContain(
-    "Ngủ ngay thì còn được 6 giờ.",
+    "Ngủ ngay thì còn được 6\u00a0giờ.",
   );
 });
 
@@ -83,9 +83,9 @@ test("lists what was unlike other nights", () => {
   expect(readLastNight(withChange({}))).toEqual({
     status: "ok",
     differences: [
-      { time: "23:48", title: "Đi ngủ muộn 20 phút", usual: "Thường 23:28" },
-      { time: "2:46", title: "Tỉnh 8 phút", usual: "Thường ngủ liền một mạch" },
-      { time: "4:20", title: "Tim chậm nhất, trễ 50 phút", usual: "Thường 3:30" },
+      { time: "23:48", title: "Đi ngủ muộn 20\u00a0phút", usual: "Thường 23:28" },
+      { time: "2:46", title: "Tỉnh 8\u00a0phút", usual: "Thường ngủ liền một mạch" },
+      { time: "4:20", title: "Tim chậm nhất, trễ 50\u00a0phút", usual: "Thường 3:30" },
     ],
   });
 });

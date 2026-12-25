@@ -25,8 +25,8 @@ describe("a printed value agrees with the printed band", () => {
 
   test("sleep length in whole minutes", () => {
     expect(printSleep(judged(390, 390.4, 440, "below"))).toEqual({
-      value: "6g 30p",
-      band: "6g 31p–7g 20p",
+      value: "6\u00a0giờ 30\u00a0phút",
+      band: "6\u00a0giờ 31\u00a0phút–7\u00a0giờ 20\u00a0phút",
     });
   });
 

@@ -22,20 +22,16 @@ export function shortDate(date: LocalDate): string {
   return `${day}/${month}`;
 }
 
-/** `6g 15p`, `2g`, `45p` */
-export function compactDuration(minutes: number): string {
+/** `6 giờ 15 phút`, `2 giờ`, `45 phút`. A number never wraps away from its unit. */
+export function duration(minutes: number): string {
   const total = Math.round(minutes);
   const hours = Math.floor(total / 60);
   const rest = total % 60;
-  if (hours === 0) return `${rest}p`;
-  return rest === 0 ? `${hours}g` : `${hours}g ${rest}p`;
-}
-
-/** `15 phút`, `1 giờ`, `1g 18p` */
-export function spokenDuration(minutes: number): string {
-  const total = Math.round(minutes);
-  if (total < 60) return `${total} phút`;
-  return total % 60 === 0 ? `${total / 60} giờ` : compactDuration(total);
+  const parts = [
+    hours > 0 && `${hours}\u00a0giờ`,
+    (rest > 0 || hours === 0) && `${rest}\u00a0phút`,
+  ];
+  return parts.filter(Boolean).join(" ");
 }
 
 export function clockOf(minuteOfDay: number): string {

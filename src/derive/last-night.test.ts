@@ -19,14 +19,14 @@ const pastDetails = (change: (detail: NightDetail, index: number) => Partial<Nig
 
 test("does not claim a habit from nights without stages", () => {
   const unknown = { stages: null, stageMinutes: null, longestAwake: null };
-  expect(titles({ nightDetails: pastDetails(() => unknown) })).not.toContain("Tỉnh 8 phút");
+  expect(titles({ nightDetails: pastDetails(() => unknown) })).not.toContain("Tỉnh 8\u00a0phút");
   const mostlyUnknown = pastDetails((_, index) => (index < 17 ? unknown : {}));
-  expect(titles({ nightDetails: mostlyUnknown })).not.toContain("Tỉnh 8 phút");
+  expect(titles({ nightDetails: mostlyUnknown })).not.toContain("Tỉnh 8\u00a0phút");
 });
 
 test("counts a measured night without a waking as unbroken", () => {
   const nightDetails = pastDetails(() => ({ longestAwake: null }));
-  expect(titles({ nightDetails })).toContain("Tỉnh 8 phút");
+  expect(titles({ nightDetails })).toContain("Tỉnh 8\u00a0phút");
 });
 
 test("needs enough recent nights after a break", () => {
