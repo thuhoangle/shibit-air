@@ -8,6 +8,7 @@ import {
   ANNA,
   BINH,
   GOOGLE_DEVICES,
+  GOOGLE_FREE_BUSY,
   GOOGLE_HEALTH,
   GOOGLE_IDENTITY,
   GOOGLE_TOKEN,
@@ -28,16 +29,18 @@ const HEALTH_SCOPES = [
   "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
 ];
 const BAND_SCOPE = "https://www.googleapis.com/auth/googlehealth.settings.readonly";
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
 const REFRESH_TOKEN = "invented-refresh-token";
 const granted = {
   access_token: "access",
   refresh_token: REFRESH_TOKEN,
-  scope: [...HEALTH_SCOPES, BAND_SCOPE].join(" "),
+  scope: [...HEALTH_SCOPES, BAND_SCOPE, CALENDAR_SCOPE].join(" "),
 };
 const google = (token: unknown, healthUserId: unknown = "invented-user-1") => ({
   [GOOGLE_IDENTITY]: () => ({ healthUserId }),
   [GOOGLE_HEALTH]: () => ({}),
   [GOOGLE_DEVICES]: () => ({}),
+  [GOOGLE_FREE_BUSY]: () => ({ calendars: { primary: { busy: [] } } }),
   [GOOGLE_TOKEN]: () => token,
 });
 
@@ -260,4 +263,39 @@ test("connects without the permission for the band's sync time", async () => {
   expect(await finish(config, { state, code: "x" })).toBe("/cai-dat");
   expect(await healthOf(config)).toBe("ok");
   expect((await snapshotOf(ANNA, config)).bandSyncAt).toBeNull();
+});
+
+test("each calendar sign-in adds a source with a random id and asks for busy times only", async () => {
+  const { config, sqlite } = createApp();
+  expect((await start(config, "calendar?label=work")).get("scope")).toBe(CALENDAR_SCOPE);
+  expect(await connect(config, "calendar?label=work")).toBe("/cai-dat");
+  expect(await connect(config, "calendar?label=work")).toBe("/cai-dat");
+  expect(await connect(config, "calendar?label=personal")).toBe("/cai-dat");
+  const { calendars } = await snapshotOf(ANNA, config);
+  expect(calendars.map(({ label }) => label)).toEqual(["personal", "work", "work"]);
+  expect(new Set(calendars.map(({ id }) => id)).size).toBe(3);
+  for (const { id } of calendars) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
+  const stored = JSON.stringify(sqlite.prepare("SELECT * FROM calendars").all());
+  expect(stored).not.toContain(REFRESH_TOKEN);
+});
+
+test("signing in again to a calendar keeps its id, and only its owner can", async () => {
+  const { config } = createApp();
+  await connect(config, "calendar?label=work");
+  const [before] = (await snapshotOf(ANNA, config)).calendars;
+  const target = `calendar?id=${before?.id}`;
+  expect((await callAs(BINH, config, `GET /api/connect/${target}`)).status).toBe(404);
+  expect(await connect(config, target)).toBe("/cai-dat");
+  expect((await snapshotOf(ANNA, config)).calendars.map(({ id }) => id)).toEqual([before?.id]);
+
+  const state = stateOf(await start(config, target));
+  await callAs(ANNA, config, `DELETE /api/calendars/${before?.id}`);
+  expect(await finish(config, { state, code: "x" })).toBe("/cai-dat?loi=removed");
+  expect((await snapshotOf(ANNA, config)).calendars).toEqual([]);
+});
+
+test("a calendar needs a known label", async () => {
+  const { config } = createApp();
+  expect((await callAs(ANNA, config, "GET /api/connect/calendar")).status).toBe(400);
+  expect((await callAs(ANNA, config, "GET /api/connect/calendar?label=club")).status).toBe(400);
 });

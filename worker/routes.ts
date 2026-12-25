@@ -3,10 +3,11 @@ import { addDays } from "tinh-toan/time.ts";
 import { isLocalDate, parseFeelings } from "#shared/input.ts";
 import { createSample } from "#shared/sample.ts";
 import { ALERT_RULES, type AlertRule, parseSettings } from "#shared/settings.ts";
+import { hasCalendar, removeCalendar, switchCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
 import { forgetHealth } from "#worker/health-connection.ts";
 import { HttpError, noContent } from "#worker/http.ts";
-import { finishSignIn, startSignIn } from "#worker/oauth.ts";
+import { type SignInTarget, finishSignIn, startSignIn } from "#worker/oauth.ts";
 import {
   addPeriodStart,
   dismissAlert,
@@ -93,6 +94,17 @@ function timeZoneOf({ url }: Call): string {
   }
 }
 
+async function calendarTargetOf({ url, config, userId }: Call): Promise<SignInTarget> {
+  const calendarId = url.searchParams.get("id");
+  if (calendarId !== null) {
+    if (!(await hasCalendar(config.DB, userId, calendarId))) throw notFound();
+    return { provider: "calendar", calendarId };
+  }
+  const label = url.searchParams.get("label");
+  if (label !== "personal" && label !== "work") throw badInput();
+  return { provider: "calendar", label };
+}
+
 function isSwitch(input: unknown): input is { readonly isOn: boolean } {
   return (
     typeof input === "object" &&
@@ -109,16 +121,19 @@ async function changeCalendar({ request, config, userId, parameters }: Call): Pr
   const input = await readJson(request);
   if (!isSwitch(input)) throw badInput();
   const id = parameters["id"] ?? "";
-  if (config.DATA_SOURCE !== "sample" || !isSampleCalendar(id)) throw notFound();
-  await saveSampleSwitch(config.DB, userId, id, input.isOn ? "on" : "off");
+  if (config.DATA_SOURCE === "sample") {
+    if (!isSampleCalendar(id)) throw notFound();
+    await saveSampleSwitch(config.DB, userId, id, input.isOn ? "on" : "off");
+  } else if (!(await switchCalendar(config.DB, userId, id, input.isOn))) {
+    throw notFound();
+  }
   return noContent();
 }
 
 async function deleteCalendar({ config, userId, parameters }: Call): Promise<Response> {
   const id = parameters["id"] ?? "";
-  if (config.DATA_SOURCE === "sample" && isSampleCalendar(id)) {
-    await saveSampleSwitch(config.DB, userId, id, "removed");
-  }
+  if (config.DATA_SOURCE !== "sample") await removeCalendar(config.DB, userId, id);
+  else if (isSampleCalendar(id)) await saveSampleSwitch(config.DB, userId, id, "removed");
   return noContent();
 }
 
@@ -188,11 +203,19 @@ const ROUTES: readonly Route[] = [
   {
     path: "connect/health",
     methods: {
-      GET: ({ config, userId, url }) => startSignIn(config, userId, url.origin),
+      GET: ({ config, userId, url }) =>
+        startSignIn(config, userId, { provider: "health" }, url.origin),
       DELETE: async ({ config, userId }) => {
         if (config.DATA_SOURCE !== "sample") await forgetHealth(config.DB, userId);
         return noContent();
       },
+    },
+  },
+  {
+    path: "connect/calendar",
+    methods: {
+      GET: async (call) =>
+        startSignIn(call.config, call.userId, await calendarTargetOf(call), call.url.origin),
     },
   },
   { path: "calendars/:id", methods: { PUT: changeCalendar, DELETE: deleteCalendar } },

@@ -74,6 +74,7 @@ test.each([
   "PUT /api/alerts/2026-12-20/bedtime",
   "DELETE /api/alerts/2026-12-20",
   "GET /api/connect/health",
+  "GET /api/connect/calendar?label=work",
   "GET /api/connect/callback?state=x&code=y",
   "DELETE /api/connect/health",
   "PUT /api/calendars/some-id",

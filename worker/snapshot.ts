@@ -1,6 +1,7 @@
 import { createSample } from "#shared/sample.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
+import { readCalendars } from "#worker/calendars.ts";
 import type { Config } from "#worker/config.ts";
 import { readHealth } from "#worker/days.ts";
 import { readHealthConnection, toConnection } from "#worker/health-connection.ts";
@@ -18,9 +19,10 @@ async function readReal(
   config: Config,
   { userId, now, timeZone }: SnapshotQuery,
 ): Promise<Snapshot> {
-  const [health, connection, records] = await Promise.all([
+  const [health, connection, calendars, records] = await Promise.all([
     readHealth(config.DB, userId, now),
     readHealthConnection(config.DB, userId),
+    readCalendars(config, userId, now),
     readRecords(config.DB, userId),
   ]);
   return {
@@ -33,8 +35,7 @@ async function readReal(
     hourlySteps: null,
     activeMinutes: null,
     workouts: null,
-    calendars: [],
-    busyTimes: [],
+    ...calendars,
     ...records,
     settings: records.settings ?? DEFAULT_SETTINGS,
   };
