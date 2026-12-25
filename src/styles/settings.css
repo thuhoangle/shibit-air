@@ -1,0 +1,374 @@
+[data-theme="settings"] {
+  --wake: #f0806f;
+  --preparation: #ffab9c;
+}
+.settings-logo {
+  display: block;
+  border-radius: 10px;
+}
+
+.sleep-arc {
+  position: relative;
+  margin-top: 20px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sleep-arc text {
+  fill: var(--sky-quiet);
+  font-size: 13px;
+}
+.sleep-arc .arc-event {
+  fill: var(--sky-ink);
+  font-weight: 600;
+}
+.sleep-arc path {
+  fill: none;
+  stroke-width: 24;
+}
+.sleep-arc .arc-base {
+  stroke: #ffffff;
+  stroke-opacity: 0.7;
+  stroke-linecap: round;
+}
+.sleep-arc .arc-sleep {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.sleep-arc .arc-preparation {
+  stroke: var(--preparation);
+}
+.sleep-arc-centre {
+  position: absolute;
+  top: 36.9%;
+  left: 60px;
+  right: 60px;
+  color: var(--sky-quiet);
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+  pointer-events: none;
+}
+.sleep-arc-centre > * {
+  display: block;
+}
+.sleep-arc-centre strong {
+  color: var(--sky-ink);
+  font-size: 50px;
+  line-height: 56px;
+  font-weight: 600;
+  letter-spacing: -2.3px;
+}
+.sleep-grip {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+.sleep-grip:active {
+  cursor: grabbing;
+}
+.sleep-grip > span {
+  width: 24px;
+  height: 24px;
+  border: 5px solid var(--accent);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(40, 44, 110, 0.25);
+}
+.sleep-grip.wake > span {
+  border-color: var(--wake);
+}
+
+.sleep-steppers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.sleep-stepper {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.7);
+  position: relative;
+}
+.sleep-stepper.normalWakeMinute {
+  grid-column: 1 / -1;
+}
+.sleep-stepper button {
+  height: 48px;
+  flex: 0 0 48px;
+  padding: 0 clamp(12px, calc(10vw - 23px), 16px);
+  text-align: left;
+  color: var(--accent-deep);
+  font-size: 24px;
+  line-height: 48px;
+}
+.sleep-stepper button:last-child {
+  text-align: right;
+}
+.sleep-stepper > span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sleep-stepper .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--accent);
+}
+.sleep-stepper.preparationMinutes .dot {
+  background: var(--wake);
+}
+.sleep-stepper.normalWakeMinute .dot {
+  background: #9aa1ec;
+}
+.sleep-remark {
+  min-height: 20px;
+  margin-top: 8px;
+  color: var(--sky-quiet);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.settings-cards {
+  padding-top: 8px;
+}
+.settings-name,
+.settings-state,
+.settings-alerts {
+  display: block;
+}
+.settings-name {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.settings-state {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 19px;
+}
+.settings-alerts {
+  margin-top: 2px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.settings-cycle {
+  padding-bottom: 14px;
+}
+.preview-switches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.preview-switch {
+  padding: 8px 8px 12px;
+  border-radius: 24px;
+  background: #f5f5fa;
+  text-align: left;
+}
+.preview {
+  height: 92px;
+  display: block;
+  padding: 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #dcdffb, #fdf1ea);
+  overflow: hidden;
+}
+.preview-message {
+  display: block;
+  color: #4f5270;
+  font-size: 14px;
+  line-height: 25px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.preview-message > span {
+  padding: 2px 8px;
+  border-radius: 11px;
+  background: #d93078;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.preview-block {
+  height: 26px;
+  display: block;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.75);
+}
+.preview-cycle {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: #ffc9de;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+.preview-cycle svg {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.preview-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 10px 4px 0;
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+}
+.settings-arrange {
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 14px 4px 0;
+  border-top: 1px solid var(--rule);
+}
+.settings-arrange .settings-state {
+  margin-top: 2px;
+}
+
+.settings-calendars {
+  padding-bottom: 16px;
+}
+.settings-calendars > .card-note {
+  margin-bottom: 14px;
+}
+.calendar-row,
+.calendar-confirm {
+  border-top: 1px solid var(--rule);
+}
+.calendar-switch {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  text-align: left;
+}
+.calendar-switch.blocked {
+  cursor: default;
+}
+.calendar-switch.blocked .switch {
+  background: #e4e4ea;
+}
+.calendar-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: -2px;
+  padding-bottom: 10px;
+}
+.settings-calendars a.button,
+.settings-data a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.calendar-ask {
+  min-height: 44px;
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: #c9cad6;
+  text-underline-offset: 4px;
+}
+.calendar-confirm {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  border-width: 1px 0 0;
+}
+.calendar-confirm > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.button.disconnect {
+  background: #fde8e9;
+  color: #b3262e;
+}
+.calendar-summary {
+  min-height: 40px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  line-height: 20px;
+}
+.calendar-connect {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.settings-data {
+  padding-bottom: 8px;
+}
+.data-row {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.data-row.first {
+  margin-top: 12px;
+}
+.data-row .button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.data-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Keeps the sentence on its reserved lines on phones narrower than the design. */
+@media (max-width: 389px) {
+  .screen[data-theme="settings"] .sentence {
+    font-size: 26px;
+    letter-spacing: -1.1px;
+  }
+}

@@ -4,6 +4,7 @@ import { AlertsScreen } from "#app/screens/alerts.tsx";
 import { CycleScreen } from "#app/screens/cycle.tsx";
 import { MoveScreen } from "#app/screens/move.tsx";
 import { pendingScreen } from "#app/screens/pending.tsx";
+import { SettingsScreen } from "#app/screens/settings.tsx";
 import { TodayScreen } from "#app/screens/today.tsx";
 import { TrendsScreen } from "#app/screens/trends.tsx";
 import { WorkScreen } from "#app/screens/work.tsx";
@@ -18,7 +19,7 @@ export const SCREENS: Record<Path, ComponentType<ScreenProps>> = {
   "/van-dong": MoveScreen,
   "/xu-huong": TrendsScreen,
   "/cong-viec": WorkScreen,
-  "/cai-dat": pendingScreen("Cài đặt", "settings"),
+  "/cai-dat": SettingsScreen,
   "/chu-ky": CycleScreen,
   "/canh-bao": AlertsScreen,
 };
