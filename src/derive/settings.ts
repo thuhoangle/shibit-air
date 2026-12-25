@@ -1,0 +1,155 @@
+import { type LocalDate, type Stamp, localDate, localMinuteOfDay } from "tinh-toan";
+import { readableCalendars } from "#app/derive/calendars.ts";
+import { daysBetween } from "#app/derive/cycle.ts";
+import type { Health } from "#app/derive/health.ts";
+import type { Pill, Sentence } from "#app/derive/sentence.ts";
+import { planTonight } from "#app/derive/tonight.ts";
+import { clockOf, clockTime, duration } from "#shared/format.ts";
+import { LIMITS, type Settings, clampSetting } from "#shared/settings.ts";
+
+/** The arc runs from 20:00 to 12:00 the next day; minutes on it count from 20:00. */
+const ARC_MINUTES = 960;
+const MIDNIGHT = 240;
+const CENTRE = { x: 171, y: 176 } as const;
+
+export type SleepKey = keyof typeof LIMITS;
+
+export type Night = {
+  /** Minutes after 20:00; they may lie outside the arc. */
+  readonly bed: number;
+  readonly wake: number;
+  /** Set only when an early event decides the wake time. */
+  readonly event: number | null;
+};
+
+export type SleepView = {
+  readonly night: Night;
+  readonly sentence: Sentence;
+  readonly wakeTime: string;
+  readonly reason: string;
+  readonly eventTime: string | null;
+  readonly normalWake: string;
+  /** A calm remark under the controls, when the plan needs one. */
+  readonly remark: string | null;
+};
+
+const pill = (text: string): Pill => ({ pill: text, tone: "screen" });
+
+export function arcShare(minute: number): number {
+  return Math.max(0, Math.min(1, minute / ARC_MINUTES));
+}
+
+/** The minute on the arc closest to a point of the 342×206 drawing. */
+export function arcMinuteAt(x: number, y: number): number {
+  const across = x - CENTRE.x;
+  const up = CENTRE.y - y;
+  if (up <= 0) return across < 0 ? 0 : ARC_MINUTES;
+  return (1 - Math.atan2(up, across) / Math.PI) * ARC_MINUTES;
+}
+
+function arcMinute(stamp: Stamp, wakeDate: LocalDate): number {
+  return daysBetween(wakeDate, localDate(stamp)) * 1440 + localMinuteOfDay(stamp) + MIDNIGHT;
+}
+
+type Plan = ReturnType<typeof planTonight>;
+
+function closingWords({ bedtimePassed, possibleMinutes, bedtime, wake }: Plan): Sentence {
+  if (!bedtimePassed) return ["Tối ngủ trước ", pill(clockTime(bedtime)), "."];
+  if (possibleMinutes === 0) return ["Đã tới giờ dậy ", pill(clockTime(wake)), "."];
+  return ["Ngủ luôn được ", pill(duration(possibleMinutes)), "."];
+}
+
+function reasonFor(health: Health, plan: Plan): string {
+  if (plan.wakeSetBy === "event" && plan.firstEvent)
+    return `Lịch đầu ${clockTime(plan.firstEvent)}`;
+  return readableCalendars(health).length === 0 ? "Giờ dậy quen" : "Không có lịch sớm";
+}
+
+function remarkFor({ bedtimePassed, bedtime, beforeDawn }: Plan): string | null {
+  if (bedtimePassed) return `Đã qua ${clockTime(bedtime)}, ngủ được thì ngủ nhé.`;
+  return beforeDawn ? "Dậy trước 5:00, bạn xem lại lịch đầu nhé." : null;
+}
+
+export function sleepView(health: Health): SleepView {
+  const plan = planTonight(health);
+  const { targetMinutes, preparationMinutes, normalWakeMinute } = health.snapshot.settings;
+  const wakeDate = localDate(plan.wake);
+  const event = plan.wakeSetBy === "event" ? plan.firstEvent : null;
+  return {
+    night: {
+      bed: arcMinute(plan.bedtime, wakeDate),
+      wake: arcMinute(plan.wake, wakeDate),
+      event: event && arcMinute(event, wakeDate),
+    },
+    sentence: [
+      "Bạn muốn ngủ ",
+      pill(duration(targetMinutes)),
+      " và có ",
+      pill(duration(preparationMinutes)),
+      " chuẩn bị. ",
+      ...closingWords(plan),
+    ],
+    wakeTime: clockTime(plan.wake),
+    reason: reasonFor(health, plan),
+    eventTime: event && clockTime(event),
+    normalWake: clockOf(normalWakeMinute),
+    remark: remarkFor(plan),
+  };
+}
+
+export type Grip = "bed" | "wake";
+
+/** What a handle changes, fixed when it is picked up so its meaning cannot flip mid-drag. */
+export type Drag = {
+  readonly grip: Grip;
+  readonly key: SleepKey;
+  /** Arc minutes the handle may reach. */
+  readonly from: number;
+  readonly to: number;
+  /** Value of the setting at arc minute zero, and whether it grows along the arc. */
+  readonly base: number;
+  readonly direction: 1 | -1;
+};
+
+export function startDrag(health: Health, grip: Grip): Drag {
+  const { night } = sleepView(health);
+  if (grip === "bed") {
+    const { min, max } = LIMITS.targetMinutes;
+    const [from, to] = [night.wake - max, night.wake - min];
+    return { grip, key: "targetMinutes", from, to, base: night.wake, direction: -1 };
+  }
+  const { normalWakeMinute, preparationMinutes } = health.snapshot.settings;
+  if (night.event !== null) {
+    const { min, max, step } = LIMITS.preparationMinutes;
+    const usualWake = normalWakeMinute + MIDNIGHT;
+    const least = Math.max(min, (Math.floor((night.event - usualWake) / step) + 1) * step);
+    const [from, to] = [night.event - max, night.event - least];
+    return { grip, key: "preparationMinutes", from, to, base: night.event, direction: -1 };
+  }
+  const { min, max, step } = LIMITS.normalWakeMinute;
+  const { firstEvent, wake } = planTonight(health);
+  const eventWake = firstEvent
+    ? arcMinute(firstEvent, localDate(wake)) - MIDNIGHT - preparationMinutes
+    : max;
+  const latest = Math.max(min, Math.min(max, Math.floor(eventWake / step) * step));
+  const [from, to] = [min + MIDNIGHT, latest + MIDNIGHT];
+  return { grip, key: "normalWakeMinute", from, to, base: -MIDNIGHT, direction: 1 };
+}
+
+/** Keeps the handle under the finger, within what the setting allows. */
+export function dragTo(drag: Drag, minute: number): { minute: number; change: Partial<Settings> } {
+  const held = Math.max(drag.from, Math.min(drag.to, minute));
+  const value = clampSetting(drag.key, drag.base + drag.direction * held);
+  return { minute: held, change: { [drag.key]: value } };
+}
+
+/** The night to draw while a handle is held: the other times follow it. */
+export function heldNight(night: Night, grip: Grip, minute: number): Night {
+  return grip === "bed"
+    ? { ...night, bed: minute }
+    : { ...night, wake: minute, bed: night.bed + minute - night.wake };
+}
+
+export function stepped(settings: Settings, key: SleepKey, by: 1 | -1): Partial<Settings> {
+  return { [key]: clampSetting(key, settings[key] + by * LIMITS[key].step) };
+}
