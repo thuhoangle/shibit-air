@@ -139,16 +139,21 @@ svg {
   color: var(--sky-ink);
 }
 .pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  display: inline-block;
   height: 42px;
   padding: 0 13px;
   border-radius: 21px;
-  vertical-align: -5px;
   background: var(--pill);
   color: var(--pill-ink, #ffffff);
+  line-height: 42px;
   white-space: nowrap;
+}
+/* 0.36em is half the height of a digit, so the icon is centred on the numbers. */
+.pill svg {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: 0.36em;
+  transform: translateY(50%);
 }
 .pill-sleep {
   background: var(--sleep);
