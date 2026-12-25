@@ -12,6 +12,12 @@ const appName = {
   transformIndexHtml: (html: string) => html.replaceAll("%APP_NAME%", APP_NAME),
 };
 
+const PRIVATE_FILES = [
+  "**/{.data,.wrangler,exports}/**",
+  "*.{sqlite,sqlite3,db,csv,ics,fit,tcx,gpx}",
+  "{*token*,credentials*,client_secret*}.json",
+];
+
 export default defineConfig({
   plugins: [react(), appName, ...(isTest ? [] : [cloudflare()])],
   resolve: {
@@ -25,7 +31,10 @@ export default defineConfig({
     host: "127.0.0.1",
     port: Number(process.env["PORT"] ?? 8797),
     strictPort: true,
-    fs: { allow: [path(".")] },
+    fs: {
+      allow: [path(".")],
+      deny: [".env*", ".dev.vars*", "*.{pem,key,p12,crt}", "**/.git/**", ...PRIVATE_FILES],
+    },
   },
   test: { include: ["{src,shared,worker}/**/*.test.{ts,tsx}"] },
 });

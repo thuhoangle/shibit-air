@@ -6,7 +6,7 @@
 
 ## Chạy trên máy
 
-Cần Node 22.18 trở lên và [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
+Cần Node 22.19 trở lên và [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
 
 ```bash
 npm ci
