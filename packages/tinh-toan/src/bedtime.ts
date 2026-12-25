@@ -43,7 +43,7 @@ export type BedtimeOptions = {
 export const BEDTIME_DEFAULTS: BedtimeOptions = {
   targetMinutes: 7 * 60 + 15,
   preparationMinutes: 30,
-  normalWakeMinute: 10 * 60,
+  normalWakeMinute: 7 * 60,
   newDayLeadMinutes: 3 * 60,
   dawnMinute: 5 * 60,
 };

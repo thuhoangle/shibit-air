@@ -1,4 +1,11 @@
-import { compareToUsual, earlySignal, sleepBalance, stitchNights, usualRange } from "tinh-toan";
+import {
+  compareToUsual,
+  earlySignal,
+  planBedtime,
+  sleepBalance,
+  stitchNights,
+  usualRange,
+} from "tinh-toan";
 import { createZone } from "tinh-toan/zone.ts";
 import { expect, test } from "vitest";
 import { createSample } from "#shared/sample.ts";
@@ -25,4 +32,12 @@ test("puts both heart measures outside usual today and on 18/12, as the mockup s
 test("owes 7g 24p over 14 nights once small differences are ignored", () => {
   const balance = sleepBalance(stitchNights(sample.sleep), now);
   expect(balance).toMatchObject({ status: "ok", balanceMinutes: -444, missingDates: [] });
+});
+
+test("sets tonight's bedtime by the 8:00 event, not by the usual wake time", () => {
+  const { settings, busyTimes, timeZone } = sample;
+  const eventStarts = busyTimes.map((time) => time.start);
+  const plan = planBedtime({ now: now.at, timeZone, eventStarts }, settings);
+  expect(plan.wakeSetBy).toBe("event");
+  expect(plan.bedtime.at).toBe(Date.parse("2026-12-26T00:15:00+07:00"));
 });

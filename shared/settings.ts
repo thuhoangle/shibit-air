@@ -18,7 +18,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   targetMinutes: 435,
   preparationMinutes: 30,
-  normalWakeMinute: 600,
+  normalWakeMinute: 420,
   cycleInMessage: true,
   blockOrder: BLOCKS,
   hiddenBlocks: [],

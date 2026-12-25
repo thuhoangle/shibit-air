@@ -21,3 +21,7 @@ test("keeps a dragged value on the step and inside the limits", () => {
   expect(clampSetting("targetMinutes", 9999)).toBe(600);
   expect(clampSetting("preparationMinutes", -4)).toBe(0);
 });
+
+test("starts a new person at a 7:00 wake time", () => {
+  expect(DEFAULT_SETTINGS.normalWakeMinute).toBe(420);
+});
