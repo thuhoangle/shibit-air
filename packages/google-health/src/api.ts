@@ -1,6 +1,8 @@
 const BASE_URL = "https://health.googleapis.com/v4/users/me";
 const RETRYABLE = new Set([429, 503, 504]);
 const MAX_ATTEMPTS = 4;
+/** Shared by all reads of one sync, because a free Worker may send 50 requests per run. */
+const MAX_RETRIES = 8;
 
 export interface Page {
   body: Record<string, unknown>;
@@ -42,6 +44,9 @@ export function createRequest(
   fetchImpl: typeof fetch = fetch,
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
 ): Request {
+  let retriesLeft = MAX_RETRIES;
+  const canRetry = (status: number, attempt: number): boolean =>
+    RETRYABLE.has(status) && attempt < MAX_ATTEMPTS && retriesLeft > 0;
   return async (path, body) => {
     for (let attempt = 1; ; attempt += 1) {
       // oxlint-disable-next-line no-await-in-loop -- each attempt depends on the one before
@@ -55,9 +60,8 @@ export function createRequest(
       if (response.ok) {
         return { body: JSON.parse(text || "{}"), bytes: new TextEncoder().encode(text).byteLength };
       }
-      if (!RETRYABLE.has(response.status) || attempt === MAX_ATTEMPTS) {
-        throw toApiError(response.status, text);
-      }
+      if (!canRetry(response.status, attempt)) throw toApiError(response.status, text);
+      retriesLeft -= 1;
       // oxlint-disable-next-line no-await-in-loop -- the pause comes before the next attempt
       await sleep(2 ** attempt * 250 * (1 + Math.random()));
     }

@@ -107,10 +107,16 @@ function createStore() {
   const { db, sqlite } = createFakeD1();
   const signedIn = { userId: USER, sealedToken: "sealed" };
   sqlite
-    .prepare("INSERT INTO health_connections (user_id, sealed_token, status) VALUES (?, ?, 'ok')")
+    .prepare(
+      "INSERT INTO health_connections (user_id, account, sealed_token, status) VALUES (?, 'account', ?, 'ok')",
+    )
     .run(signedIn.userId, signedIn.sealedToken);
   const run = async (request: GoogleRequest): Promise<string[]> => {
-    const { failures, ...read } = await readDays(request, NOW, await countHeartRate(db, USER));
+    const {
+      failures,
+      hasReadSleep: _,
+      ...read
+    } = await readDays(request, NOW, await countHeartRate(db, USER));
     await saveDays(db, signedIn, read, NOW);
     return failures;
   };
@@ -180,6 +186,21 @@ test("a refused sleep read leaves stored blood oxygen on its own nights", async 
   expect(before).toContainEqual(["2026-03-09", 97.2]);
   expect(await run(createGoogle({ ...google, [SLEEP]: REFUSED }).request)).toHaveLength(1);
   expect(values()).toEqual(before);
+});
+
+test("leaves out blood oxygen when two nights ended on the same UTC date", async () => {
+  const { run, datesWith } = createStore();
+  const lateThenEarly = [
+    sleepPoint("2026-03-07T17:00:00Z", "2026-03-08T00:20:00Z"),
+    sleepPoint("2026-03-08T16:00:00Z", "2026-03-08T23:40:00Z"),
+    sleepPoint("2026-03-09T16:00:00Z", "2026-03-09T23:40:00Z"),
+  ];
+  const dataPoints = [oxygen(8, 91), oxygen(9, 96.4)];
+  await run(
+    createGoogle({ [SLEEP]: { dataPoints: lateThenEarly }, [OXYGEN]: { dataPoints } }).request,
+  );
+  expect(datesWith("sleep")).toEqual(["2026-03-08", "2026-03-09", "2026-03-10"]);
+  expect(datesWith("spo2Percent")).toEqual(["2026-03-10"]);
 });
 
 test("skips blood oxygen that no sleep session explains", async () => {

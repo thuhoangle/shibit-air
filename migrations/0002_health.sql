@@ -9,6 +9,8 @@ CREATE TABLE days (
 CREATE TABLE health_connections (
   user_id TEXT PRIMARY KEY,
   sealed_token TEXT NOT NULL,
+  -- A digest of Google's id, only to notice a sign-in with a different account.
+  account TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('ok', 'failing', 'sign-in-expired')),
   last_sync_at INTEGER,
   band_sync_at INTEGER
