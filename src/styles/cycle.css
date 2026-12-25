@@ -51,7 +51,7 @@
 }
 .cycle-dot {
   fill: #ffffff;
-  stroke: var(--phase);
+  stroke: var(--phase, var(--pill));
   stroke-width: 5;
 }
 .cycle-phases {
@@ -69,6 +69,52 @@
   text-align: center;
 }
 .cycle-phases > .current {
+  font-weight: 600;
+}
+.cycle-due {
+  fill: none;
+  stroke: #8a2f5b;
+  stroke-width: 2;
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+}
+.cycle-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: #3a1a2c;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cycle-ends strong {
+  font-weight: 600;
+}
+.cycle-range {
+  margin-top: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  fill: #3a1a2c;
+}
+.cycle-range .band {
+  fill: #ffffff;
+  fill-opacity: 0.72;
+}
+.cycle-range .past {
+  fill: var(--pill);
+}
+.cycle-range path {
+  stroke: var(--pill);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.cycle-range-note {
+  margin-top: 14px;
+  color: #4a2038;
+  font-size: 16px;
+  line-height: 24px;
+}
+.cycle-range-note strong {
+  color: #2b1220;
   font-weight: 600;
 }
 .cycle-caption {
@@ -146,6 +192,58 @@
   box-shadow:
     0 0 0 2px #ffffff,
     0 0 0 4px var(--phase);
+}
+.cycle-log-head {
+  display: flex;
+  align-items: center;
+  margin: -8px -12px -8px 0;
+}
+.cycle-log-head h2 {
+  flex: 1;
+}
+.cycle-log-head .icon-button {
+  color: var(--cycle-quiet);
+}
+.cycle-log-head .icon-button:disabled {
+  color: #d9b8c4;
+  cursor: default;
+}
+.cycle-log .cycle-days {
+  margin-top: 12px;
+}
+.cycle-log-day {
+  height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.cycle-log-day .weekday {
+  color: var(--cycle-quiet);
+  font-size: 13px;
+  line-height: 16px;
+}
+.cycle-log-day .number {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: #fdeaf2;
+  color: #4a1029;
+  font-size: 16px;
+  line-height: 40px;
+  font-weight: 600;
+}
+.cycle-log-day[aria-pressed="true"] .number {
+  background: var(--pill);
+  color: #ffffff;
+}
+.cycle-log-day:disabled {
+  cursor: default;
+}
+.cycle-log-day:disabled .number {
+  background: transparent;
+  color: #6d6d78;
 }
 .cycle-legend {
   display: flex;

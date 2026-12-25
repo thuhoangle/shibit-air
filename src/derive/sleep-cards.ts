@@ -22,7 +22,7 @@ export type TextCard = { readonly title: string; readonly note: string };
 
 /** The part of `readCycle` that this screen needs. */
 export type CyclePhase = {
-  readonly phase: string;
+  readonly phase: string | null;
   readonly lateDays: number;
   readonly isFirstGuess: boolean;
 };
