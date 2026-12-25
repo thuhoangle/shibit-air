@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ALERT_SWITCHES, type Alert, readAlertsView } from "#app/derive/alerts.ts";
+import { type Alert, readAlertsView } from "#app/derive/alerts.ts";
 import { readDataFreshness } from "#app/derive/data-freshness.ts";
 import { PhoneCard } from "#app/screens/alerts/phone-card.tsx";
 import type { ScreenProps } from "#app/screens/index.ts";
@@ -8,8 +8,7 @@ import { CloseIcon, NextIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
-import { useGlide, useSteady } from "#app/ui/steady.ts";
-import { SwitchMark } from "#app/ui/switch.tsx";
+import { useGlide } from "#app/ui/steady.ts";
 
 type ListProps = Pick<ScreenProps, "actions"> & {
   readonly alerts: readonly Alert[];
@@ -70,37 +69,6 @@ function AlertList({ alerts, dismissedDates, actions }: ListProps) {
   );
 }
 
-function RuleSwitches({ health, actions }: ScreenProps) {
-  const { alerts } = health.snapshot.settings;
-  const hold = useSteady();
-  return (
-    <Card
-      title="Khi nào thì báo"
-      note="Điều nào đang bật thì hiện ở màn này."
-      className="alert-rules"
-    >
-      {ALERT_SWITCHES.map(({ rule, name, when }) => (
-        <button
-          key={rule}
-          type="button"
-          role="switch"
-          aria-checked={alerts[rule]}
-          onClick={({ currentTarget }) => {
-            hold(currentTarget.parentElement);
-            actions.saveSettings({ alerts: { ...alerts, [rule]: !alerts[rule] } });
-          }}
-        >
-          <span>
-            <span className="rule-name">{name}</span>
-            <span className="rule-when">{when}</span>
-          </span>
-          <SwitchMark on={alerts[rule]} />
-        </button>
-      ))}
-    </Card>
-  );
-}
-
 function DataCard({ health }: Pick<ScreenProps, "health">) {
   const { title, note, needsSettings } = readDataFreshness(health);
   if (!needsSettings) return <Card title={title} note={note} />;
@@ -140,8 +108,7 @@ export function AlertsScreen({ health, actions }: ScreenProps) {
       }
     >
       <div className="cards alert-cards">
-        <RuleSwitches health={health} actions={actions} />
-        <PhoneCard isBodyRuleOn={health.snapshot.settings.alerts["several-measures"]} />
+        <PhoneCard />
         <DataCard health={health} />
       </div>
     </Screen>

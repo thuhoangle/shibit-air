@@ -67,7 +67,7 @@ const whenReady = () =>
   waitFor(() => expect(bedtime().getAttribute("aria-disabled")).toBe("false"));
 
 test("asks for permission only when a switch is turned on, and saves only that one", async () => {
-  render(<PhoneCard isBodyRuleOn />);
+  render(<PhoneCard />);
   await whenReady();
   expect(requestPermission).not.toHaveBeenCalled();
   fireEvent.click(bedtime());
@@ -79,7 +79,7 @@ test("turning the last switch off tells the server", async () => {
   permission = "granted";
   subscription = address;
   state = { ...state, devices: [{ endpoint: ENDPOINT, switches: { bedtime: true, body: false } }] };
-  render(<PhoneCard isBodyRuleOn />);
+  render(<PhoneCard />);
   await waitFor(() => expect(checked()).toBe("true"));
   fireEvent.click(bedtime());
   await waitFor(() => expect(checked()).toBe("false"));
@@ -88,18 +88,12 @@ test("turning the last switch off tells the server", async () => {
 
 test("a tap reads the switches again after they could not be read", async () => {
   isOffline = true;
-  render(<PhoneCard isBodyRuleOn />);
+  render(<PhoneCard />);
   expect(await screen.findByText(/Chưa xem được/)).toBeTruthy();
   isOffline = false;
   fireEvent.click(bedtime());
   await waitFor(() => expect(screen.queryByText(/Chưa xem được/)).toBeNull());
   expect(requestPermission).not.toHaveBeenCalled();
-});
-
-test("says that nothing is sent while the alert itself is off", async () => {
-  render(<PhoneCard isBodyRuleOn={false} />);
-  await whenReady();
-  expect(screen.getByRole("switch", { name: /Không gửi khi mục này/ })).toBeTruthy();
 });
 
 test("tells the server where the phone is each time the app opens", async () => {
@@ -114,7 +108,7 @@ test("tells the server where the phone is each time the app opens", async () => 
 
 test("stays off and says why when iPhone blocks it", async () => {
   requestPermission.mockImplementation(async () => (permission = "denied"));
-  render(<PhoneCard isBodyRuleOn />);
+  render(<PhoneCard />);
   await whenReady();
   fireEvent.click(bedtime());
   expect(await screen.findByText(/iPhone đang chặn/)).toBeTruthy();
@@ -124,7 +118,7 @@ test("stays off and says why when iPhone blocks it", async () => {
 
 test("stays off when the server does not save it", async () => {
   isRefused = true;
-  render(<PhoneCard isBodyRuleOn />);
+  render(<PhoneCard />);
   await whenReady();
   fireEvent.click(bedtime());
   expect(await screen.findByText(/Chưa đổi được/)).toBeTruthy();
@@ -133,7 +127,7 @@ test("stays off when the server does not save it", async () => {
 
 test("explains how to install the app where notifications do not exist", async () => {
   Reflect.deleteProperty(navigator, "serviceWorker");
-  render(<PhoneCard isBodyRuleOn />);
+  render(<PhoneCard />);
   expect(await screen.findByText(/thêm app ra màn hình chính/)).toBeTruthy();
   fireEvent.click(bedtime());
   expect(requestPermission).not.toHaveBeenCalled();
