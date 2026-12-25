@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createSample } from "#shared/sample.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
@@ -31,6 +32,24 @@ test("keeps what a person enters and shows it in their snapshot", async () => {
     feelings: [{ date: "2026-12-21", names: ["Mệt", "Đau đầu"] }],
     dismissedAlerts: [{ date: "2026-12-25", rule: "bedtime" }],
   });
+});
+
+test("settings saved with the old alert switches keep everything else", async () => {
+  const { config, sqlite } = createApp();
+  const migration = new URL("../migrations/0006_remove_alert_switches.sql", import.meta.url);
+  const own = {
+    ...settings,
+    preparationMinutes: 45,
+    blockOrder: ["cycle", "work", "diff", "vitals", "move"],
+    hiddenBlocks: ["move"],
+  };
+  const save = sqlite.prepare("INSERT INTO settings (user_id, data) VALUES (?, ?)");
+  save.run(ANNA, JSON.stringify({ ...own, alerts: { bedtime: true, "low-hrv": false } }));
+  save.run(BINH, JSON.stringify(settings));
+  expect((await snapshotOf(ANNA, config)).settings).toEqual(DEFAULT_SETTINGS);
+  sqlite.exec(readFileSync(migration, "utf8"));
+  expect((await snapshotOf(ANNA, config)).settings).toEqual(own);
+  expect((await snapshotOf(BINH, config)).settings).toEqual(settings);
 });
 
 test("undoes entries, and doing either twice is harmless", async () => {
