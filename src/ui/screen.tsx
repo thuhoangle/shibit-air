@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { connectionNotice } from "#app/derive/connection.ts";
 import type { Health } from "#app/derive/health.ts";
 import { Link } from "#app/ui/link.tsx";
@@ -32,7 +32,7 @@ type Props = {
 };
 
 function useTheme(theme: Theme) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset["theme"] = theme;
     const top = getComputedStyle(root).getPropertyValue("--sky-top").trim();
