@@ -7,6 +7,7 @@ import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
 import { WorkBlock } from "#app/screens/today/work-block.tsx";
+import { MoveBlock } from "#app/screens/today/move-block.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
 import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
 import { BellIcon } from "#app/ui/icons.tsx";
@@ -20,7 +21,7 @@ const BLOCK_VIEWS: Record<Block, (props: { readonly health: Health }) => ReactNo
   work: WorkBlock,
   diff: LastNightBlock,
   vitals: VitalsBlock,
-  move: () => null,
+  move: MoveBlock,
   cycle: () => null,
 };
 
