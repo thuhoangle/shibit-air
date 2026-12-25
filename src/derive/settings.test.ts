@@ -43,6 +43,19 @@ function night({ settings, event, now = "2026-12-25T14:12", snapshot }: Case = {
 }
 const early = "2026-12-26T08:00";
 
+test("keeps the same lines at every length of sleep and preparation", () => {
+  const breaks = new Set<string>();
+  for (let targetMinutes = 360; targetMinutes <= 600; targetMinutes += 15) {
+    for (let preparationMinutes = 0; preparationMinutes <= 120; preparationMinutes += 5) {
+      const snapshot = createSample();
+      const settings = { ...snapshot.settings, targetMinutes, preparationMinutes };
+      const { sentence } = sleepView(readHealth({ ...snapshot, settings }, 0));
+      breaks.add(sentence.map((part) => (typeof part === "string" ? part : "·")).join(""));
+    }
+  }
+  expect([...breaks]).toEqual(["Bạn muốn ngủ\n· và có\n· chuẩn bị.\nTối ngủ trước ·."]);
+});
+
 test("plans around an early event", () => {
   const view = sleepView(night({ event: early }));
   expect(plainText(view.sentence)).toBe(

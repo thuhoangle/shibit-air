@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Pill, PillIcon, Sentence, SentencePart } from "#app/derive/sentence.ts";
 import { Link } from "#app/ui/link.tsx";
 
@@ -63,17 +64,48 @@ type Props = {
   readonly live?: boolean;
 };
 
+function Parts({ sentence }: { readonly sentence: Sentence }) {
+  return sentence.map((part, index) => (
+    // oxlint-disable-next-line react/no-array-index-key -- a part is identified by its place
+    <PartView key={index} part={part} />
+  ));
+}
+
+/** The sentence without its values: the same words around other numbers are the same wording. */
+const wordingOf = (sentence: Sentence) =>
+  sentence.map((part) => (typeof part === "string" ? part : "·")).join("");
+
+type Turn = { readonly shown: Sentence; readonly left: Sentence | null; readonly count: number };
+
+/** Remembers the sentence that new wording replaced, to fade the two over each other. */
+function useTurn(sentence: Sentence): Turn {
+  const [turn, setTurn] = useState<Turn>({ shown: sentence, left: null, count: 0 });
+  if (turn.shown === sentence) return turn;
+  const isNew = wordingOf(turn.shown) !== wordingOf(sentence);
+  const next = isNew
+    ? { shown: sentence, left: turn.shown, count: turn.count + 1 }
+    : { ...turn, shown: sentence };
+  setTurn(next);
+  return next;
+}
+
 export function SentenceView({ sentence, lines = 0, live = false }: Props) {
+  const { left, count } = useTurn(sentence);
   return (
-    <p
-      className="sentence"
-      style={{ minHeight: `${lines * 51}px` }}
-      aria-live={live ? "polite" : undefined}
-    >
-      {sentence.map((part, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- a part is identified by its place
-        <PartView key={index} part={part} />
-      ))}
-    </p>
+    <div className="sentence-turn">
+      <p
+        className="sentence"
+        style={{ minHeight: `${lines * 51}px` }}
+        data-turn={count === 0 ? undefined : count % 2}
+        aria-live={live ? "polite" : undefined}
+      >
+        <Parts sentence={sentence} />
+      </p>
+      {left && (
+        <p key={count} className="sentence leaving" aria-hidden="true" inert>
+          <Parts sentence={left} />
+        </p>
+      )}
+    </div>
   );
 }

@@ -18,6 +18,9 @@ function show(change: Partial<Snapshot> = {}) {
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const chart = () => screen.queryByRole("img", { name: /giai đoạn ngủ từ/ });
 
+const caption = () =>
+  document.querySelector(".night-chart-head .roomy > :not(.sizer)")?.textContent;
+
 beforeEach(() => {
   window.scrollBy = () => {};
 });
@@ -38,7 +41,7 @@ test("a stage opens the whole night, and a second tap closes it", () => {
   show();
   fireEvent.click(button(/^Ngủ sâu, 58\u00a0phút/));
   expect(button(/^Ngủ sâu, 58\u00a0phút/).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByText("lâu nhất 26 phút")).toBeDefined();
+  expect(caption()).toMatch(/^Ngủ sâu 3\slần lâu\snhất\s26\sphút$/);
   fireEvent.click(button(/^Ngủ sâu, 58\u00a0phút/));
   expect(chart()).toBeNull();
 });
@@ -46,9 +49,9 @@ test("a stage opens the whole night, and a second tap closes it", () => {
 test("a cycle tells when it ended and lets go on a second tap", () => {
   show();
   fireEvent.click(button(/^Chặng 3/));
-  expect(screen.getByText(/Chặng 3, đến 4:55/)).toBeDefined();
+  expect(caption()).toContain("Chặng 3, đến 4:55");
   fireEvent.click(button(/^Chặng 3/));
-  expect(screen.queryByText(/Chặng 3, đến/)).toBeNull();
+  expect(caption()).not.toContain("Chặng 3");
 });
 
 test("splits the night into its longest part and joins it again", () => {

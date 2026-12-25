@@ -53,9 +53,9 @@ function arcMinute(stamp: Stamp, wakeDate: LocalDate): number {
 type Plan = ReturnType<typeof planTonight>;
 
 function closingWords({ bedtimePassed, possibleMinutes, bedtime, wake }: Plan): Sentence {
-  if (!bedtimePassed) return ["Tối ngủ trước ", pill(clockTime(bedtime)), "."];
-  if (possibleMinutes === 0) return ["Đã tới giờ dậy ", pill(clockTime(wake)), "."];
-  return ["Ngủ luôn được ", pill(duration(possibleMinutes)), "."];
+  if (!bedtimePassed) return ["\nTối ngủ trước ", pill(clockTime(bedtime)), "."];
+  if (possibleMinutes === 0) return ["\nĐã tới giờ dậy ", pill(clockTime(wake)), "."];
+  return ["\nNgủ luôn được ", pill(duration(possibleMinutes)), "."];
 }
 
 function reasonFor(health: Health, plan: Plan): string {
@@ -81,11 +81,11 @@ export function sleepView(health: Health): SleepView {
       event: event && arcMinute(event, wakeDate),
     },
     sentence: [
-      "Bạn muốn ngủ ",
+      "Bạn muốn ngủ\n",
       pill(duration(targetMinutes)),
-      " và có ",
+      " và có\n",
       pill(duration(preparationMinutes)),
-      " chuẩn bị. ",
+      " chuẩn bị.",
       ...closingWords(plan),
     ],
     wakeTime: clockTime(plan.wake),

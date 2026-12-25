@@ -371,6 +371,16 @@ export type PickText = {
   readonly isPicked: boolean;
 };
 
+/** Every wording `describePick` can give for a night. */
+export function pickTexts(timeline: Timeline): PickText[] {
+  const stages = Object.keys(STAGE_NAMES) as StageName[];
+  const picks: NightPick[] = [
+    ...[null, ...timeline.cycles.keys()].map((cycle) => ({ view: "cycles", cycle }) as const),
+    ...[null, ...stages].map((stage) => ({ view: "whole", stage }) as const),
+  ];
+  return picks.map((pick) => describePick(timeline, pick));
+}
+
 /** The two lines above the chart. */
 export function describePick(timeline: Timeline, pick: NightPick): PickText {
   if (pick.view === "cycles") {

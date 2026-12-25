@@ -157,8 +157,13 @@ svg {
   margin-right: -10px;
 }
 
-.sentence {
+.sentence-turn {
+  position: relative;
   margin-top: 8px;
+}
+.sentence {
+  /* A new line in the wording is a line break, so other values keep the lines as they are. */
+  white-space: pre-line;
   /* New wording must not make the browser scroll to keep its old words in place. */
   overflow-anchor: none;
   color: var(--sky-quiet);
@@ -166,6 +171,30 @@ svg {
   line-height: 51px;
   font-weight: 600;
   letter-spacing: -1.2px;
+}
+.sentence.leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+  animation: words-out 160ms ease-out;
+}
+/* Two names for one fade, because only a new name starts an animation again. */
+.sentence[data-turn="0"] {
+  animation: words-in 160ms ease-out;
+}
+.sentence[data-turn="1"] {
+  animation: words-in-again 160ms ease-out;
+}
+@keyframes words-in-again {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes words-out {
+  from {
+    opacity: 1;
+  }
 }
 .sentence .strong {
   color: var(--sky-ink);
@@ -207,6 +236,16 @@ svg {
 }
 .pill-move {
   background: var(--move);
+}
+
+.roomy {
+  display: inline-grid;
+}
+.roomy > * {
+  grid-area: 1 / 1;
+}
+.sizer {
+  visibility: hidden;
 }
 
 .cards {

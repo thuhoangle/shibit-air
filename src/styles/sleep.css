@@ -188,10 +188,13 @@
   font-weight: 600;
   letter-spacing: -0.3px;
 }
-.night-chart-head p span {
+.night-chart-head p .roomy {
+  display: grid;
+}
+.night-chart-head p .roomy span {
   display: block;
 }
-.night-chart-head .picked span {
+.night-chart-head .picked > span {
   color: var(--night-soft);
   font-size: 15px;
   font-weight: 400;
@@ -200,12 +203,15 @@
   height: 44px;
   margin: -10px -4px 0 0;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
   color: var(--night-soft);
   font-size: 15px;
   white-space: nowrap;
+}
+.night-chart-head button .roomy > * {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 .night-views {
   margin-top: 4px;

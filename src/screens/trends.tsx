@@ -19,7 +19,28 @@ import { replaceSearch, useSearch } from "#app/ui/router.ts";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
 
-function ChartSection({ chart }: { readonly chart: TrendChart }) {
+function Legend({ bandText }: { readonly bandText: string }) {
+  return (
+    <span className="trend-legend">
+      <span>
+        <span className="band-key" />
+        Hiện quen {bandText}
+      </span>
+      <span>
+        <span className="outside-key" />
+        Lệch
+      </span>
+    </span>
+  );
+}
+
+type SectionProps = {
+  readonly chart: TrendChart;
+  /** The band of every tab, so the tallest legend sets the height. */
+  readonly bandTexts: readonly string[];
+};
+
+function ChartSection({ chart, bandTexts }: SectionProps) {
   const [chosen, setChosen] = useState<LocalDate | null>(null);
   const night = chart.nights.find(({ date }) => date === chosen);
   const longest = chart.nights.reduce(
@@ -37,15 +58,13 @@ function ChartSection({ chart }: { readonly chart: TrendChart }) {
           </p>
         </div>
         {chart.band && (
-          <p className="trend-legend">
-            <span>
-              <span className="band-key" />
-              Hiện quen {chart.band.text}
-            </span>
-            <span>
-              <span className="outside-key" />
-              Lệch
-            </span>
+          <p className="trend-legends">
+            <Legend bandText={chart.band.text} />
+            {bandTexts.map((text) => (
+              <span key={text} className="sizer" aria-hidden="true">
+                <Legend bandText={text} />
+              </span>
+            ))}
           </p>
         )}
       </div>
@@ -80,7 +99,10 @@ function LateNights({ title, note, late, rest, isShorter }: LateNightsCard) {
 
 export function TrendsScreen({ health }: ScreenProps) {
   const metric = toTrendMetric(useSearch());
-  const { sentence, chart } = readTrend(health, metric);
+  const views = TREND_TABS.map((tab) => ({ ...tab, ...readTrend(health, tab.metric) }));
+  const { sentence, chart } =
+    views.find((view) => view.metric === metric) ?? readTrend(health, metric);
+  const bandTexts = views.flatMap((view) => view.chart?.band?.text ?? []);
   const lateNights = readLateNights(health);
   const cycleNote = readCycleNote(health);
   return (
@@ -93,9 +115,9 @@ export function TrendsScreen({ health }: ScreenProps) {
         <>
           <div className="trend-sentence">
             <SentenceView sentence={sentence} lines={4} live />
-            {TREND_TABS.map((tab) => (
-              <div key={tab.metric} className="sizer" aria-hidden="true">
-                <SentenceView sentence={readTrend(health, tab.metric).sentence} />
+            {views.map((view) => (
+              <div key={view.metric} className="sizer" aria-hidden="true">
+                <SentenceView sentence={view.sentence} />
               </div>
             ))}
           </div>
@@ -111,7 +133,7 @@ export function TrendsScreen({ health }: ScreenProps) {
               </button>
             ))}
           </fieldset>
-          {chart && <ChartSection chart={chart} />}
+          {chart && <ChartSection chart={chart} bandTexts={bandTexts} />}
         </>
       }
     >

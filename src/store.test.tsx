@@ -203,7 +203,7 @@ test("offline keeps the numbers, says how old they are and updates when back", a
   act(() => window.dispatchEvent(new Event("online")));
   await load();
   expect(problem(offline)).toBeNull();
-  expect(screen.queryByText(/tới 14:12 còn/)).toBeNull();
+  expect(screen.queryByText(/tới 14:12 còn/, { ignore: "[aria-hidden=true]" })).toBeNull();
 });
 
 test("offline tries again by itself, and stops once it has numbers", async () => {

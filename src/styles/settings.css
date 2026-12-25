@@ -326,7 +326,8 @@
   color: #b3262e;
 }
 .calendar-summary {
-  min-height: 40px;
+  /* Two lines, the most any of its wordings takes on a phone. */
+  min-height: 53px;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
   font-size: 14px;

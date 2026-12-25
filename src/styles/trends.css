@@ -1,14 +1,13 @@
 /* Hidden copies of the other wordings share the cell, so nothing below moves when it changes. */
 .trend-sentence,
-.trend-headline {
+.trend-headline,
+.trend-legends {
   display: grid;
 }
 .trend-sentence > *,
-.trend-headline > * {
+.trend-headline > *,
+.trend-legends > * {
   grid-area: 1 / 1;
-}
-.sizer {
-  visibility: hidden;
 }
 .trend-tabs {
   --track: rgba(255, 255, 255, 0.5);

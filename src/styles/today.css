@@ -1,7 +1,7 @@
 .today-message {
   padding-bottom: 24px;
 }
-.today-message .sentence + .sentence {
+.today-message .sentence-turn + .sentence-turn {
   margin-top: 14px;
 }
 .today-blocks {
