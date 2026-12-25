@@ -5,10 +5,12 @@ import { visibleBlocks } from "#app/derive/blocks.ts";
 import type { Health } from "#app/derive/health.ts";
 import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
+import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
 import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
 import { BellIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
+import { closeSearch, navigate, useSearch } from "#app/ui/router.ts";
 import { Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
 import type { Block } from "#shared/settings.ts";
@@ -21,7 +23,8 @@ const BLOCK_VIEWS: Record<Block, (props: { readonly health: Health }) => ReactNo
   cycle: () => null,
 };
 
-export function TodayScreen({ health }: ScreenProps) {
+export function TodayScreen({ health, actions }: ScreenProps) {
+  const isArranging = useSearch().get("sua") === "1";
   const { settings } = health.snapshot;
   return (
     <Screen
@@ -46,6 +49,14 @@ export function TodayScreen({ health }: ScreenProps) {
           return <View key={block} health={health} />;
         })}
       </div>
+      <div className="today-arrange">
+        <button type="button" className="button" onClick={() => navigate("/", "?sua=1")}>
+          Sửa Hôm nay
+        </button>
+      </div>
+      {isArranging && (
+        <ArrangeSheet settings={settings} onSave={actions.saveSettings} onClose={closeSearch} />
+      )}
     </Screen>
   );
 }
