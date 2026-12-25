@@ -13,8 +13,12 @@ import { type Zone, createZone } from "tinh-toan/zone.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
 
 /** The snapshot plus the few results that several screens need. */
+/** Why the last read from this app's own server failed while older numbers stay on screen. */
+export type MissedRead = "offline" | "signed-out" | "failed";
+
 export type Health = {
   readonly snapshot: Snapshot;
+  readonly missedRead: MissedRead | null;
   readonly now: Stamp;
   readonly today: LocalDate;
   readonly zone: Zone;
@@ -36,13 +40,18 @@ export type LastSleep =
   | { readonly status: "no-minutes" }
   | { readonly status: "missing" };
 
-export function readHealth(snapshot: Snapshot, clock: number): Health {
+export function readHealth(
+  snapshot: Snapshot,
+  clock: number,
+  missedRead: MissedRead | null = null,
+): Health {
   const zone = createZone(snapshot.timeZone);
   const now = zone.stampAt(snapshot.sampleNow ?? clock);
   const stitched = stitchNights(snapshot.sleep);
   const byDate = new Map(stitched.nights.map((night) => [night.date, night]));
   return {
     snapshot,
+    missedRead,
     now,
     today: localDate(now),
     zone,

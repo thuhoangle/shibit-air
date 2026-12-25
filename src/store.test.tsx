@@ -40,6 +40,7 @@ const returnToApp = () => act(() => document.dispatchEvent(new Event("visibility
 beforeEach(() => {
   window.scrollTo = () => {};
   requests = [];
+  window.history.replaceState(null, "", "/");
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     const { promise, resolve, reject } = Promise.withResolvers<Response>();
     requests.push({
@@ -186,4 +187,58 @@ test("the screen stays and says so when a save and the reload after it both fail
   await read().fail();
   expect(tired().getAttribute("aria-pressed")).toBe("false");
   expect(screen.getByRole("alert").textContent).toContain("Chưa lưu được.");
+});
+
+const offline = "Đang mất mạng";
+const problem = (name: string) => screen.queryByRole("heading", { name });
+
+test("offline keeps the numbers, says how old they are and updates when back", async () => {
+  render(<App />);
+  await load();
+  returnToApp();
+  await read().fail();
+  expect(problem(offline)).toBeTruthy();
+  expect(screen.getByText(/^Bạn đang xem số lưu lúc 14:12 hôm nay\./)).toBeTruthy();
+  expect(screen.getByText(/tới 14:12 còn/)).toBeTruthy();
+  act(() => window.dispatchEvent(new Event("online")));
+  await load();
+  expect(problem(offline)).toBeNull();
+  expect(screen.queryByText(/tới 14:12 còn/)).toBeNull();
+});
+
+test("offline tries again by itself, and stops once it has numbers", async () => {
+  vi.useFakeTimers();
+  render(<App />);
+  await read().fail();
+  expect(screen.getByText(/^Đang mất mạng\./)).toBeTruthy();
+  act(() => vi.advanceTimersByTime(30_000));
+  await load();
+  act(() => vi.advanceTimersByTime(120_000));
+  expect(requests).toHaveLength(0);
+});
+
+test("a server error is not called a lost network", async () => {
+  render(<App />);
+  await load();
+  returnToApp();
+  await read().answer(new Response(null, { status: 500 }));
+  expect(problem("Chưa lấy được số mới")).toBeTruthy();
+  expect(problem(offline)).toBeNull();
+});
+
+test("a sign-in the server cannot check is not taken as losing access", async () => {
+  render(<App />);
+  await read().answer(new Response(null, { status: 401 }));
+  expect(screen.queryByText(/chưa được mời/)).toBeNull();
+  expect(screen.getByText("App đã hết hạn đăng nhập.")).toBeTruthy();
+});
+
+test("an expired app sign-in asks to sign in again", async () => {
+  render(<App />);
+  await load();
+  returnToApp();
+  const redirect = Object.defineProperty(new Response(null), "type", { value: "opaqueredirect" });
+  await read().answer(redirect);
+  expect(problem("App đã hết hạn đăng nhập")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Đăng nhập lại" }).getAttribute("href")).toBe("/");
 });

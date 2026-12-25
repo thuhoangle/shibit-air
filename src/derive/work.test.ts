@@ -128,7 +128,7 @@ test("tells not connected, all off and never read apart", () => {
       freeSlot: null,
       sleepNote: null,
     });
-    expect(day.advice).toContain("Cài đặt");
+    expect(day.advice).toMatch(/lịch/);
   }
 });
 

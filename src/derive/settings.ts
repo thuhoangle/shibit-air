@@ -1,9 +1,8 @@
 import { type LocalDate, type Stamp, localDate, localMinuteOfDay } from "tinh-toan";
-import { readableCalendars } from "#app/derive/calendars.ts";
 import { daysBetween } from "#app/derive/cycle.ts";
 import type { Health } from "#app/derive/health.ts";
 import type { Pill, Sentence } from "#app/derive/sentence.ts";
-import { planTonight } from "#app/derive/tonight.ts";
+import { planTonight, wakeGap } from "#app/derive/tonight.ts";
 import { clockOf, clockTime, duration } from "#shared/format.ts";
 import { LIMITS, type Settings, clampSetting } from "#shared/settings.ts";
 
@@ -62,7 +61,7 @@ function closingWords({ bedtimePassed, possibleMinutes, bedtime, wake }: Plan): 
 function reasonFor(health: Health, plan: Plan): string {
   if (plan.wakeSetBy === "event" && plan.firstEvent)
     return `Lịch đầu ${clockTime(plan.firstEvent)}`;
-  return readableCalendars(health).length === 0 ? "Giờ dậy quen" : "Không có lịch sớm";
+  return wakeGap(health, plan) ? "Giờ dậy quen" : "Không có lịch sớm";
 }
 
 function remarkFor({ bedtimePassed, bedtime, beforeDawn }: Plan): string | null {

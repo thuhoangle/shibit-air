@@ -1,4 +1,5 @@
 import { type ActiveWeek, readActiveWeek } from "#app/derive/active.ts";
+import { outdatedSince } from "#app/derive/connection.ts";
 import type { Health } from "#app/derive/health.ts";
 
 export type MoveCard = {
@@ -14,19 +15,21 @@ const DOT_GAP = 1.3;
 /** The area of a dot follows the minutes; a day without any still gets a small one. */
 const dotRadius = (minutes: number) => Math.max(2.5, 1.86 * Math.sqrt(minutes));
 
-function progress({ total, goal }: ActiveWeek, isNew: boolean): string {
+function progress({ total, goal }: ActiveWeek, isNew: boolean, since: string | null): string {
   if (total >= goal) return `Đã đủ ${goal} phút`;
-  return isNew ? `Mỗi tuần nên đủ ${goal}` : `Còn ${goal - total} phút là đủ ${goal}`;
+  if (isNew) return `Mỗi tuần nên đủ ${goal}`;
+  const left = `${goal - total} phút`;
+  return since ? `Tới ${since}, còn ${left}` : `Còn ${left} là đủ ${goal}`;
 }
 
 /** Days before the first record ever are not gaps: the band was not in use yet. */
-function describe(week: ActiveWeek, { snapshot }: Health): { title: string; note: string } {
-  const [first = ""] = (snapshot.activeMinutes ?? []).map(({ date }) => date).toSorted();
+function describe(week: ActiveWeek, health: Health): { title: string; note: string } {
+  const [first = ""] = (health.snapshot.activeMinutes ?? []).map(({ date }) => date).toSorted();
   const inUse = week.days.filter(({ date }) => date >= first);
   const missing = inUse.filter(({ minutes }) => minutes === null);
   const isNew = inUse.length < week.days.length;
   const title = isNew ? `Vận động, ${inUse.length} ngày đầu` : "Vận động 7 ngày";
-  if (missing.length === 0) return { title, note: progress(week, isNew) };
+  if (missing.length === 0) return { title, note: progress(week, isNew, outdatedSince(health)) };
   return missing.every(({ isToday }) => isToday)
     ? { title: "Vận động, tới hôm qua", note: "Hôm nay chưa có số" }
     : { title, note: `Có ${missing.length} ngày chưa có số` };

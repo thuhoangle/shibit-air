@@ -205,14 +205,8 @@ function WorkCards({ health }: Pick<ScreenProps, "health">) {
   );
 }
 
-const SETTINGS_LINK = {
-  "not-connected": "Chọn lịch trong Cài đặt",
-  "all-off": "Bật lịch trong Cài đặt",
-} as const;
-
-function settingsLabel({ state }: Workday): string {
-  return state === "not-connected" || state === "all-off" ? SETTINGS_LINK[state] : "Mở Cài đặt";
-}
+const settingsLabel = ({ state }: Workday): string =>
+  state === "unreadable" ? "Mở Cài đặt" : "Chọn lịch trong Cài đặt";
 
 export function WorkScreen({ health }: ScreenProps) {
   const day = readWorkday(health);

@@ -52,7 +52,7 @@ function DayStrip({ day }: { readonly day: NonNullable<WorkCard["day"]> }) {
 }
 
 export function WorkBlock({ health }: { readonly health: Health }) {
-  const { headline, advice, problem, day } = readWorkCard(health);
+  const { headline, advice, problem, choose, day } = readWorkCard(health);
   return (
     <Link to={day ? "/cong-viec" : "/cai-dat"} className="work-block">
       <span className="work-head">
@@ -63,7 +63,7 @@ export function WorkBlock({ health }: { readonly health: Health }) {
       <span className="work-headline">{headline}</span>
       <span className="block-note">{advice}</span>
       {problem && <span className="block-note work-problem">{problem}</span>}
-      {!day && <span className="work-choose">Mở Cài đặt</span>}
+      {!day && <span className="work-choose">{choose}</span>}
     </Link>
   );
 }

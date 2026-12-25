@@ -65,7 +65,10 @@ test("leaves out the comparison while there are too few nights", () => {
 });
 
 test("falls back to the usual wake time without an early event or a calendar", () => {
-  expect(advice({ calendars: [], busyTimes: [] })).toContain("Tối ngủ trước 1:45 để dậy 9:00.");
+  expect(advice({ busyTimes: [] })).toContain("Tối ngủ trước 1:45 để dậy 9:00.");
+  expect(advice({ calendars: [], busyTimes: [] })).toContain(
+    "Tối ngủ trước 1:45 theo giờ dậy quen, vì app chưa đọc lịch nào.",
+  );
 });
 
 test("offers the time that is left once bedtime has passed", () => {

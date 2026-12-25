@@ -47,7 +47,13 @@ function PillView({ pill, tone, icon, to, search }: Pill) {
 
 function PartView({ part }: { readonly part: SentencePart }) {
   if (typeof part === "string") return part;
-  return "strong" in part ? <span className="strong">{part.strong}</span> : <PillView {...part} />;
+  if ("strong" in part) return <span className="strong">{part.strong}</span>;
+  if ("pill" in part) return <PillView {...part} />;
+  return (
+    <Link to={part.to} className="sentence-link">
+      {part.link}
+    </Link>
+  );
 }
 
 type Props = {
