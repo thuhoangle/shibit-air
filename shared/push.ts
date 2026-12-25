@@ -49,9 +49,18 @@ const CHECKS: { readonly [Key in keyof PushDevice]: (value: unknown) => boolean 
   switches: isSwitches,
 };
 
-export function parsePushDevice(input: unknown): PushDevice | null {
-  if (typeof input !== "object" || input === null) return null;
+function hasValid(input: unknown, keys: readonly (keyof PushDevice)[]): boolean {
+  if (typeof input !== "object" || input === null) return false;
   const fields = new Map(Object.entries(input));
-  const isValid = Object.entries(CHECKS).every(([key, check]) => check(fields.get(key)));
-  return isValid ? (input as PushDevice) : null;
+  return keys.every((key) => CHECKS[key](fields.get(key)));
 }
+
+export const parsePushDevice = (input: unknown): PushDevice | null =>
+  hasValid(input, ["endpoint", "p256dh", "auth", "timeZone", "switches"])
+    ? (input as PushDevice)
+    : null;
+
+export type PhonePlace = Pick<PushDevice, "endpoint" | "timeZone">;
+
+export const parsePhonePlace = (input: unknown): PhonePlace | null =>
+  hasValid(input, ["endpoint", "timeZone"]) ? (input as PhonePlace) : null;

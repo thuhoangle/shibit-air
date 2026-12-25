@@ -128,7 +128,7 @@ export function AlertsScreen({ health, actions }: ScreenProps) {
     >
       <div className="cards alert-cards">
         <RuleSwitches health={health} actions={actions} />
-        <PhoneCard />
+        <PhoneCard isBodyRuleOn={health.snapshot.settings.alerts["several-measures"]} />
         <DataCard health={health} />
       </div>
     </Screen>

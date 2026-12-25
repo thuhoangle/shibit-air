@@ -34,6 +34,8 @@ const device = (change: Partial<PushDevice> = {}): PushDevice => ({
   ...change,
 });
 
+const phoneOf = (number: number) => device({ endpoint: `${APPLE}/phone-${number}` });
+
 let logs: string[] = [];
 beforeEach(() => {
   logs = captureLogs();
@@ -230,6 +232,24 @@ test("follows the phone to another time zone", async () => {
   expect(calls).toHaveLength(1);
 });
 
+test("a link on another site cannot move the phone to another time zone", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  await put(config, device());
+  await callAs(ANNA, config, "GET /api/snapshot?timeZone=Europe/Paris", { origin: null });
+  await run(config, "26T20:22");
+  expect(calls).toHaveLength(1);
+});
+
+test("keeps five phones for each person, and lets those five change", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  stubNetwork();
+  const saved = await Promise.all([1, 2, 3, 4, 5, 6].map((number) => put(config, phoneOf(number))));
+  expect(saved.map(({ status }) => status)).toEqual([204, 204, 204, 204, 204, 409]);
+  expect((await put(config, phoneOf(1))).status).toBe(204);
+  expect((await put(config, phoneOf(7), BINH)).status).toBe(204);
+});
+
 test("people see and change only their own phones", async () => {
   const { config } = createApp({ PUSH_KEY });
   stubNetwork();
@@ -250,6 +270,7 @@ test.each([
   ["plain http", { endpoint: "http://web.push.apple.com/x" }],
   ["another port", { endpoint: "https://web.push.apple.com:8443/x" }],
   ["a short key", { p256dh: "abc" }],
+  ["a key that is not on the curve", { p256dh: "A".repeat(87) }],
   ["an unknown time zone", { timeZone: "Moon/Base" }],
 ])("refuses %s", async (_, change) => {
   const { config } = createApp({ PUSH_KEY });

@@ -8,20 +8,25 @@ const NOTICES: readonly { kind: NoticeKind; name: string; when: string }[] = [
   {
     kind: "body",
     name: "Cơ thể khác thường",
-    when: "Khi từ 2 chỉ số, hoặc một chỉ số ba ngày liền, ra ngoài mức quen",
+    when: "Khi từ 2 chỉ số ra ngoài mức quen",
   },
 ];
 
+const BODY_RULE_OFF = "Không gửi khi mục này ở trên đang tắt";
+
 const PROBLEMS: Record<PushProblem, string> = {
   "not-installed": "Trên iPhone, thêm app ra màn hình chính rồi mở từ đó để bật.",
+  "not-loaded": "Chưa xem được đang bật hay tắt. Kiểm tra mạng rồi bấm lại nhé.",
   "not-ready": "App chưa được cài để gửi thông báo.",
   denied: "iPhone đang chặn thông báo của app. Mở Cài đặt của iPhone để cho phép.",
   failed: "Chưa đổi được. Kiểm tra mạng rồi thử lại nhé.",
 };
 
-export function PhoneCard() {
+type Props = { readonly isBodyRuleOn: boolean };
+
+export function PhoneCard({ isBodyRuleOn }: Props) {
   const { status, switches, problem, isBusy, flip } = usePush();
-  const isLocked = status !== "ready" || isBusy;
+  const isLocked = status === "loading" || status === "unavailable" || isBusy;
   return (
     <Card
       title="Gửi tới điện thoại"
@@ -42,7 +47,7 @@ export function PhoneCard() {
         >
           <span>
             <span className="rule-name">{name}</span>
-            <span className="rule-when">{when}</span>
+            <span className="rule-when">{kind === "body" && !isBodyRuleOn ? BODY_RULE_OFF : when}</span>
           </span>
           <SwitchMark on={switches[kind]} />
         </button>

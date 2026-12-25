@@ -46,6 +46,18 @@ async function freshRandomness(): Promise<Randomness> {
   return { salt: crypto.getRandomValues(new Uint8Array(16)), sender };
 }
 
+const importReceiver = (raw: BufferSource) => crypto.subtle.importKey("raw", raw, CURVE, false, []);
+
+/** False for text of the right length that is no point on the curve. */
+export async function isReceiverKey(p256dh: string): Promise<boolean> {
+  try {
+    await importReceiver(join(base64url.decode(p256dh)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Message encryption for Web Push, RFC 8291 with a single `aes128gcm` record. */
 export async function encrypt(
   text: string,
@@ -54,7 +66,7 @@ export async function encrypt(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { salt, sender } = randomness ?? (await freshRandomness());
   const receiverRaw = join(base64url.decode(p256dh));
-  const receiver = await crypto.subtle.importKey("raw", receiverRaw, CURVE, false, []);
+  const receiver = await importReceiver(receiverRaw);
   const senderRaw = new Uint8Array(
     (await crypto.subtle.exportKey("raw", sender.publicKey)) as ArrayBuffer,
   );

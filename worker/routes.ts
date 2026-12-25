@@ -1,7 +1,7 @@
 import type { LocalDate } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { isLocalDate, parseFeelings } from "#shared/input.ts";
-import { type PushState, parsePushDevice } from "#shared/push.ts";
+import { type PushState, parsePhonePlace, parsePushDevice } from "#shared/push.ts";
 import { createSample } from "#shared/sample.ts";
 import { ALERT_RULES, type AlertRule, parseSettings } from "#shared/settings.ts";
 import { hasCalendar, removeCalendar, switchCalendar } from "#worker/calendar-store.ts";
@@ -9,7 +9,7 @@ import type { Config } from "#worker/config.ts";
 import { forgetHealth } from "#worker/health-connection.ts";
 import { HttpError, noContent } from "#worker/http.ts";
 import { type SignInTarget, finishSignIn, startSignIn } from "#worker/oauth.ts";
-import { listOwnDevices, moveDevices, removeOwnDevice, saveDevice } from "#worker/push-store.ts";
+import { listOwnDevices, movePhone, saveDevice, silencePhone } from "#worker/push-store.ts";
 import {
   addPeriodStart,
   dismissAlert,
@@ -21,7 +21,7 @@ import {
 } from "#worker/records.ts";
 import { saveSampleSwitch } from "#worker/sample-calendars.ts";
 import { readSnapshot } from "#worker/snapshot.ts";
-import { readPublicKey } from "#worker/web-push.ts";
+import { isReceiverKey, readPublicKey } from "#worker/web-push.ts";
 
 export type Call = {
   readonly request: Request;
@@ -152,11 +152,21 @@ async function readPush({ config, userId }: Call): Promise<Response> {
 
 async function changePush({ request, url, config, userId }: Call): Promise<Response> {
   const device = parsePushDevice(await readJson(request));
-  if (!device) throw badInput();
+  if (!device || !(await isReceiverKey(device.p256dh))) throw badInput();
   checkTimeZone(device.timeZone);
   const { bedtime, body } = device.switches;
-  if (bedtime || body) await saveDevice(config.DB, userId, device, url.origin);
-  else await removeOwnDevice(config.DB, userId, device.endpoint);
+  if (!bedtime && !body) await silencePhone(config.DB, userId, device.endpoint);
+  else if (!(await saveDevice(config.DB, userId, device, url.origin))) {
+    throw new HttpError(409, "too-many-phones");
+  }
+  return noContent();
+}
+
+async function changePhoneZone({ request, config, userId }: Call): Promise<Response> {
+  const place = parsePhonePlace(await readJson(request));
+  if (!place) throw badInput();
+  checkTimeZone(place.timeZone);
+  await movePhone(config.DB, userId, place);
   return noContent();
 }
 
@@ -175,7 +185,6 @@ const ROUTES: readonly Route[] = [
       GET: async (call) => {
         const { config, userId } = call;
         const query = { userId, now: Date.now(), timeZone: timeZoneOf(call) };
-        await moveDevices(config.DB, userId, query.timeZone);
         return Response.json(await readSnapshot(config, query));
       },
     },
@@ -243,6 +252,7 @@ const ROUTES: readonly Route[] = [
     },
   },
   { path: "push", methods: { GET: readPush, PUT: changePush } },
+  { path: "push/time-zone", methods: { PUT: changePhoneZone } },
   { path: "calendars/:id", methods: { PUT: changeCalendar, DELETE: deleteCalendar } },
 ];
 

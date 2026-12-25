@@ -1,4 +1,5 @@
 import {
+  type BedtimePlan,
   type DailyValue,
   type LocalDate,
   type Measure,
@@ -10,7 +11,7 @@ import {
 } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { createZone } from "tinh-toan/zone.ts";
-import { readSchedule, scheduleGap } from "#app/derive/schedule.ts";
+import { readSchedule } from "#app/derive/schedule.ts";
 import { clockTime } from "#shared/format.ts";
 import type { NoticeKind } from "#shared/push.ts";
 import { DEFAULT_SETTINGS, type Settings, parseSettings } from "#shared/settings.ts";
@@ -20,6 +21,7 @@ import {
   type StoredDevice,
   claimSend,
   forgetDevice,
+  forgetSilentPhones,
   listListening,
   releaseSend,
 } from "#worker/push-store.ts";
@@ -29,6 +31,7 @@ const EVENING = { from: 20 * 60, to: 22 * 60 } as const;
 const DAYTIME = { from: 8 * 60, to: 20 * 60 } as const;
 const HISTORY_DAYS = 45;
 
+/** Others can read the lock screen: no measure, value or time from the calendar in here. */
 type Notice = Pick<PushMessage, "title" | "body" | "secondsToLive"> & { readonly path: string };
 type Moment = { readonly now: Stamp; readonly today: LocalDate; readonly minute: number };
 
@@ -40,6 +43,12 @@ async function readSettings({ DB }: Config, userId: string): Promise<Settings> {
 }
 
 const secondsUntil = (minute: number, limit: number) => (limit - minute) * 60;
+
+/** Times of an earlier read may have changed since, so they are not given as a fact. */
+function reasonFor({ wakeSetBy, wake }: BedtimePlan, isUnread: boolean): string {
+  if (isUnread) return "App chưa đọc được lịch mới nhất.";
+  return wakeSetBy === "event" ? "Vì mai có lịch sớm." : `Để dậy ${clockTime(wake)}.`;
+}
 
 async function bedtimeNotice(
   config: Config,
@@ -59,17 +68,14 @@ async function bedtimeNotice(
     { targetMinutes, preparationMinutes, normalWakeMinute },
   );
   if (plan.bedtimePassed) return null;
-  const usual = scheduleGap(schedule, localDate(plan.wake))
-    ? "Theo giờ dậy quen, vì app chưa đọc được lịch."
-    : `Để dậy ${clockTime(plan.wake)}.`;
   return {
     title: `Tối nay ngủ trước ${clockTime(plan.bedtime)}`,
-    body:
-      plan.wakeSetBy === "event" && plan.firstEvent
-        ? `Mai ${clockTime(plan.firstEvent)} có lịch.`
-        : usual,
+    body: reasonFor(plan, schedule.problems.length > 0),
     path: "/",
-    secondsToLive: secondsUntil(minute, EVENING.to),
+    secondsToLive: Math.min(
+      secondsUntil(minute, EVENING.to),
+      Math.max(60, Math.floor((plan.bedtime.at - now.at) / 1000)),
+    ),
   };
 }
 
@@ -100,17 +106,27 @@ async function readDaily({ DB }: Config, userId: string, today: LocalDate) {
   };
 }
 
-/** The lock screen can be read by others, so the text names no measure and no value. */
+async function isDismissed({ DB }: Config, userId: string, date: LocalDate): Promise<boolean> {
+  const row = await DB.prepare(
+    "SELECT date FROM dismissed_alerts WHERE user_id = ? AND date = ? AND rule = 'several-measures'",
+  )
+    .bind(userId, date)
+    .first();
+  return row !== null;
+}
+
 async function bodyNotice(
   config: Config,
   { userId }: StoredDevice,
   { today, minute }: Moment,
 ): Promise<Notice | null> {
   if (minute < DAYTIME.from || minute >= DAYTIME.to) return null;
-  const { normalWakeMinute } = await readSettings(config, userId);
-  if (minute < normalWakeMinute) return null;
+  const { normalWakeMinute, alerts } = await readSettings(config, userId);
+  if (minute < normalWakeMinute || !alerts["several-measures"]) return null;
   const signal = earlySignal(await readDaily(config, userId, today), today);
-  if (signal.status !== "different-from-usual") return null;
+  // Only what the Cảnh báo screen would show when it opens.
+  if (signal.status !== "different-from-usual" || !signal.severalTogether) return null;
+  if (await isDismissed(config, userId, today)) return null;
   return {
     title: "Hôm nay cơ thể hơi khác mọi ngày",
     body: "Mở app để xem khác ở đâu.",
@@ -157,6 +173,9 @@ async function deliver(
 
 export async function sendNotices(config: Config, now: number): Promise<void> {
   if (config.DATA_SOURCE !== "real" || !config.PUSH_KEY) return;
+  // Dates before yesterday in UTC are over in every time zone.
+  const yesterday = addDays(localDate(createZone("UTC").stampAt(now)), -1);
+  await forgetSilentPhones(config.DB, yesterday);
   const devices = await listListening(config.DB);
   const sends = devices
     .filter(({ userId }) => isInvited(config, userId))

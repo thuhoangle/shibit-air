@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  NOTICE_KINDS,
   type NoticeKind,
   type NoticeSwitches,
   type PushDevice,
@@ -9,10 +8,10 @@ import {
 
 const ALL_OFF: NoticeSwitches = { bedtime: false, body: false };
 
-export type PushProblem = "not-installed" | "not-ready" | "denied" | "failed";
+export type PushProblem = "not-installed" | "not-ready" | "not-loaded" | "denied" | "failed";
 
 export type Push = {
-  readonly status: "loading" | "ready" | "unavailable";
+  readonly status: "loading" | "ready" | "unavailable" | "failed";
   readonly switches: NoticeSwitches;
   readonly problem: PushProblem | null;
   readonly isBusy: boolean;
@@ -34,7 +33,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 async function readView(): Promise<View> {
   if (!canReceive()) return { ...START, status: "unavailable", problem: "not-installed" };
-  const [response, subscription] = await Promise.all([fetch("/api/push"), currentSubscription()]);
+  const [response, subscription] = await Promise.all([fetch("/api/push", { redirect: "manual" }), currentSubscription()]);
   if (!response.ok) throw new Error(`push settings ${response.status}`);
   const { publicKey, devices } = (await response.json()) as PushState;
   if (publicKey === null) return { ...START, status: "unavailable", problem: "not-ready" };
@@ -42,6 +41,14 @@ async function readView(): Promise<View> {
   const problem = Notification.permission === "denied" ? "denied" : null;
   return { status: "ready", switches: own?.switches ?? ALL_OFF, problem, publicKey };
 }
+
+const put = (path: string, body: unknown) =>
+  fetch(`/api/${path}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    redirect: "manual",
+  });
 
 async function subscribe(publicKey: string): Promise<PushSubscription> {
   await navigator.serviceWorker.register("/sw.js");
@@ -62,13 +69,29 @@ function describe(subscription: PushSubscription, switches: NoticeSwitches): Pus
 
 async function save(publicKey: string, switches: NoticeSwitches): Promise<void> {
   const subscription = (await currentSubscription()) ?? (await subscribe(publicKey));
-  const response = await fetch("/api/push", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(describe(subscription, switches)),
-  });
+  const response = await put("push", describe(subscription, switches));
   if (!response.ok) throw new Error(`push settings ${response.status}`);
-  if (NOTICE_KINDS.every((kind) => !switches[kind])) await subscription.unsubscribe();
+}
+
+async function tellTimeZone(): Promise<void> {
+  if (!canReceive()) return;
+  const subscription = await currentSubscription();
+  if (!subscription) return;
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  await put("push/time-zone", { endpoint: subscription.endpoint, timeZone });
+}
+
+/** Tells the server where this phone is each time the app opens, so notices follow its clock. */
+export function usePhoneTimeZone(): void {
+  useEffect(() => {
+    const tell = () => {
+      // Without a network the next opening tries again.
+      if (document.visibilityState === "visible") tellTimeZone().catch(() => undefined);
+    };
+    tell();
+    document.addEventListener("visibilitychange", tell);
+    return () => document.removeEventListener("visibilitychange", tell);
+  }, []);
 }
 
 /** The notification switches of this phone. */
@@ -76,19 +99,21 @@ export function usePush(): Push {
   const [view, setView] = useState(START);
   const [isBusy, setIsBusy] = useState(false);
 
-  useEffect(() => {
-    let isShown = true;
-    const show = (next: View) => {
-      if (isShown) setView(next);
-    };
-    readView().then(show, () => show({ ...START, status: "unavailable", problem: "failed" }));
-    return () => {
-      isShown = false;
-    };
+  const load = useCallback(async () => {
+    setView(await readView().catch((): View => ({ ...START, status: "failed", problem: "not-loaded" })));
   }, []);
+  const isFailed = view.status === "failed";
+  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (!isFailed) return;
+    const again = () => void load();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [isFailed, load]);
 
   const flip = useCallback(
     async (kind: NoticeKind) => {
+      if (isFailed) return load();
       const { publicKey, switches } = view;
       if (publicKey === null || isBusy) return;
       setIsBusy(true);
@@ -108,7 +133,7 @@ export function usePush(): Push {
         setIsBusy(false);
       }
     },
-    [view, isBusy],
+    [view, isBusy, isFailed, load],
   );
   return { ...view, isBusy, flip: (kind) => void flip(kind) };
 }
