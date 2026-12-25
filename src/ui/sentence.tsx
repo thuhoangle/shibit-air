@@ -1,5 +1,11 @@
-import { useState } from "react";
-import type { Pill, PillIcon, Sentence, SentencePart } from "#app/derive/sentence.ts";
+import { useEffect, useState } from "react";
+import {
+  type Pill,
+  type PillIcon,
+  type Sentence,
+  type SentencePart,
+  plainText,
+} from "#app/derive/sentence.ts";
 import { Link } from "#app/ui/link.tsx";
 
 const PILL_ART: Record<PillIcon, React.ReactNode> = {
@@ -61,6 +67,8 @@ type Props = {
   readonly sentence: Sentence;
   /** Lines to reserve, so the content below stays still when the wording changes. */
   readonly lines?: number;
+  /** Never gets shorter while it is being looked at, so new numbers do not pull the page up. */
+  readonly keepsHeight?: boolean;
   readonly live?: boolean;
 };
 
@@ -92,7 +100,33 @@ function useFaces(sentence: Sentence) {
   return { faces: current, dropFaded: () => setFaces((all) => all.slice(-1)) };
 }
 
-export function SentenceView({ sentence, lines = 0, live = false }: Props) {
+/** Every sentence shown since the app came to the front. */
+function useSeen(sentence: Sentence): readonly Sentence[] {
+  const [seen, setSeen] = useState<readonly Sentence[]>([sentence]);
+  const text = plainText(sentence);
+  const isNew = seen.every((other) => plainText(other) !== text);
+  if (isNew) setSeen([...seen, sentence]);
+  useEffect(() => {
+    const forget = () => {
+      if (document.visibilityState === "hidden") setSeen([]);
+    };
+    document.addEventListener("visibilitychange", forget);
+    return () => document.removeEventListener("visibilitychange", forget);
+  }, []);
+  return seen.filter((other) => plainText(other) !== text);
+}
+
+/** Earlier sentences, unseen in the same place, so the tallest sets the height. */
+function HeldHeight({ sentence }: { readonly sentence: Sentence }) {
+  return useSeen(sentence).map((earlier) => (
+    <p key={plainText(earlier)} className="sentence held" aria-hidden inert>
+      <Parts sentence={earlier} />
+    </p>
+  ));
+}
+
+export function SentenceView(props: Props) {
+  const { sentence, lines = 0, keepsHeight = false, live = false } = props;
   const { faces, dropFaded } = useFaces(sentence);
   const shown = faces.at(-1)?.id;
   return (
@@ -113,6 +147,7 @@ export function SentenceView({ sentence, lines = 0, live = false }: Props) {
           </p>
         );
       })}
+      {keepsHeight && <HeldHeight sentence={sentence} />}
     </div>
   );
 }

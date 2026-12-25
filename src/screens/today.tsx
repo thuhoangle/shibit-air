@@ -96,8 +96,11 @@ export function TodayScreen({ health, actions }: ScreenProps) {
       notice={connection && <ConnectionCardView {...connection} />}
       hero={
         <div className="today-message">
-          <SentenceView sentence={nightSentence(health, readCycle(health)?.day ?? null)} />
-          <SentenceView sentence={adviceSentence(health)} />
+          <SentenceView
+            sentence={nightSentence(health, readCycle(health)?.day ?? null)}
+            keepsHeight
+          />
+          <SentenceView sentence={adviceSentence(health)} keepsHeight />
         </div>
       }
     >
