@@ -9,6 +9,7 @@
 
 .sleep-arc {
   position: relative;
+  container-type: inline-size;
   margin-top: 20px;
   user-select: none;
   -webkit-user-select: none;
@@ -33,9 +34,22 @@
 .sleep-arc .arc-sleep {
   stroke: var(--accent);
   stroke-linecap: round;
+  transition: stroke 150ms var(--ease-out);
+}
+.sleep-arc[data-held="night"] .arc-sleep {
+  stroke: var(--accent-deep);
 }
 .sleep-arc .arc-preparation {
   stroke: var(--preparation);
+}
+.sleep-arc .arc-hold {
+  stroke: transparent;
+  stroke-width: 44;
+  pointer-events: stroke;
+  cursor: grab;
+}
+.sleep-arc .arc-hold:active {
+  cursor: grabbing;
 }
 .sleep-arc-centre {
   position: absolute;
@@ -58,8 +72,25 @@
   font-weight: 600;
   letter-spacing: -2.3px;
 }
+.sleep-arc[data-held="night"] .sleep-arc-centre > :not(.centre-night) {
+  visibility: hidden;
+}
+.centre-night {
+  position: absolute;
+  inset: 0;
+  color: var(--sky-ink);
+  font-size: 32px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+.centre-night > span {
+  display: block;
+}
 .sleep-grip {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 44px;
   height: 44px;
   margin: -22px 0 0 -22px;
@@ -323,7 +354,8 @@
   color: #b3262e;
 }
 .calendar-summary {
-  min-height: 40px;
+  /* Two lines, the most any of its wordings takes on a phone. */
+  min-height: 53px;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
   font-size: 14px;

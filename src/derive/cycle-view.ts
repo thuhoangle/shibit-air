@@ -127,7 +127,7 @@ function plainSentence(cycle: CycleOnDate, date: LocalDate): Sentence {
   if (cycle.ovulation === date) {
     return ["Rụng trứng ước tính ", pill(shortDate(date)), ", kỳ sau ", next, "."];
   }
-  const joint = nextIsEstimate ? " nữa tới kỳ, khoảng " : " nữa tới kỳ, vào ";
+  const joint = nextIsEstimate ? " nữa tới\nkỳ, khoảng " : " nữa tới\nkỳ, vào ";
   return ["Còn ", pill(`${daysBetween(date, nextStart)} ngày`), joint, next, "."];
 }
 

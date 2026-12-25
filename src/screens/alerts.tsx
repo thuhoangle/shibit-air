@@ -8,6 +8,7 @@ import { CloseIcon, NextIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
+import { useGlide, useSteady } from "#app/ui/steady.ts";
 import { SwitchMark } from "#app/ui/switch.tsx";
 
 type ListProps = Pick<ScreenProps, "actions"> & {
@@ -18,6 +19,12 @@ type ListProps = Pick<ScreenProps, "actions"> & {
 function AlertList({ alerts, dismissedDates, actions }: ListProps) {
   const list = useRef<HTMLDivElement>(null);
   const focusNext = useRef<number | null>(null);
+  const glide = useGlide();
+  const glideRest = () =>
+    glide([
+      ...(list.current?.children ?? []),
+      ...(list.current?.closest(".screen")?.querySelectorAll(":scope > .cards") ?? []),
+    ]);
 
   useEffect(() => {
     if (focusNext.current === null) return;
@@ -28,10 +35,12 @@ function AlertList({ alerts, dismissedDates, actions }: ListProps) {
 
   const dismiss = ({ date, rule }: Alert, index: number) => {
     focusNext.current = index;
+    glideRest();
     actions.dismissAlert(date, rule);
   };
   const restore = () => {
     focusNext.current = 0;
+    glideRest();
     for (const date of dismissedDates) actions.restoreAlerts(date);
   };
   return (
@@ -63,6 +72,7 @@ function AlertList({ alerts, dismissedDates, actions }: ListProps) {
 
 function RuleSwitches({ health, actions }: ScreenProps) {
   const { alerts } = health.snapshot.settings;
+  const hold = useSteady();
   return (
     <Card
       title="Khi nào thì báo"
@@ -75,7 +85,10 @@ function RuleSwitches({ health, actions }: ScreenProps) {
           type="button"
           role="switch"
           aria-checked={alerts[rule]}
-          onClick={() => actions.saveSettings({ alerts: { ...alerts, [rule]: !alerts[rule] } })}
+          onClick={({ currentTarget }) => {
+            hold(currentTarget.parentElement);
+            actions.saveSettings({ alerts: { ...alerts, [rule]: !alerts[rule] } });
+          }}
         >
           <span>
             <span className="rule-name">{name}</span>

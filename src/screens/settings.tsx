@@ -23,7 +23,7 @@ function Hero({ health, actions }: ScreenProps) {
           {error}
         </p>
       )}
-      <SentenceView sentence={view.sentence} lines={3} live />
+      <SentenceView sentence={view.sentence} lines={4} live />
       <SleepArc health={health} actions={actions} view={view} />
       <SleepSteppers health={health} actions={actions} view={view} />
       <p className="sleep-remark">{view.remark}</p>

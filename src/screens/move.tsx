@@ -16,6 +16,7 @@ import { BikeIcon, MoveIcon, NextIcon, RunIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
+import { useTween } from "#app/ui/tween.ts";
 import { clockOf, wholeNumber } from "#shared/format.ts";
 import "#app/styles/move.css";
 
@@ -51,6 +52,17 @@ function StepLabels({ chart, endX }: { readonly chart: StepChart; readonly endX:
   );
 }
 
+/** Steps at any minute, so the dot can travel along the trail. */
+function stepsAt(trail: readonly ChartPoint[], minute: number): number {
+  const next = trail.findIndex((point) => point.minute >= minute);
+  const after = trail[next] ?? trail.at(-1);
+  const before = trail[next - 1] ?? after;
+  if (!before || !after) return 0;
+  const length = after.minute - before.minute;
+  const share = length === 0 ? 1 : (minute - before.minute) / length;
+  return before.steps + (after.steps - before.steps) * share;
+}
+
 function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: ChartPoint }) {
   const place = ({ minute, steps }: ChartPoint): Point => [
     ((minute - chart.from) / (chart.to - chart.from)) * WIDTH,
@@ -59,7 +71,10 @@ function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: Ch
   const points = chart.trail.map(place);
   const trail = smoothPath(points);
   const [endX] = points.at(-1) ?? [0];
-  const [dotX, dotY] = place(at);
+  const minute = useTween(at.minute);
+  const [dotX, dotY] = place(
+    minute === at.minute ? at : { minute, steps: stepsAt(chart.trail, minute) },
+  );
   const [, goalY] = place({ minute: 0, steps: STEP_GOAL });
   const goal = wholeNumber(STEP_GOAL);
   return (
@@ -86,7 +101,7 @@ function Steps({ chart }: { readonly chart: StepChart }) {
   const [picked, setPicked] = useState<number | null>(null);
   const hour = chart.hours.find((entry) => entry.hour === picked);
   const last = chart.trail.at(-1) ?? { minute: chart.from, steps: 0 };
-  const { head, text } = hour ?? chart.summary;
+  const readouts = [{ hour: null, ...chart.summary }, ...chart.hours];
   const share = (100 * 60) / (chart.to - chart.from);
   // The last hour takes the empty space after it, so a tap anywhere finds the nearest hour.
   const columns = [...chart.hours.slice(1).map(() => `${share}%`), "1fr"].join(" ");
@@ -106,10 +121,14 @@ function Steps({ chart }: { readonly chart: StepChart }) {
           ))}
         </div>
       </div>
-      <p className="step-readout" aria-live="polite">
-        <span className="step-head">{head}</span>
-        {text}
-      </p>
+      <div className="step-readout faces" aria-live="polite">
+        {readouts.map((readout) => (
+          <p key={readout.hour} aria-hidden={readout.hour !== (hour?.hour ?? null)}>
+            <span className="step-head">{readout.head}</span>
+            {readout.text}
+          </p>
+        ))}
+      </div>
     </>
   );
 }

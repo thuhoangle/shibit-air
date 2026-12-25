@@ -1,6 +1,7 @@
 import type { CurveView } from "#app/derive/cycle-view.ts";
 import type { PhaseId } from "#app/derive/cycle.ts";
 import { type Point, smoothPath } from "#app/ui/curve.ts";
+import { useTween } from "#app/ui/tween.ts";
 
 const WIDTH = 390;
 const HEIGHT = 176;
@@ -64,7 +65,12 @@ export function CycleCurve({ curve, phase }: Props) {
   const { heights, day, ovulationDay, ovulationDate, nextDate, labels } = curve;
   const step = WIDTH / heights.length;
   const pointOn = (place: number): Point => [(place - 0.5) * step, heights[place - 1] ?? 0];
-  const [x, y] = pointOn(day);
+  const seenDay = useTween(day);
+  const [fromX, fromY] = pointOn(Math.floor(seenDay));
+  const [toX, toY] = pointOn(Math.ceil(seenDay));
+  const share = seenDay % 1;
+  const x = fromX + (toX - fromX) * share;
+  const y = fromY + (toY - fromY) * share;
   const [ovulationX, ovulationY] = pointOn(ovulationDay);
   const [, startY] = pointOn(1);
   const [endX, endY] = pointOn(heights.length);

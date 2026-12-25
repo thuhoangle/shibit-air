@@ -1,16 +1,21 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   type NightFace,
   type NightPick,
   type NightView,
+  type PickText,
   type StageTile,
   type Timeline,
   describePick,
+  pickTexts,
 } from "#app/derive/sleep-night.ts";
 import { CyclesView } from "#app/screens/sleep/cycles-view.tsx";
 import { WholeNight } from "#app/screens/sleep/whole-night.tsx";
+import { Faces } from "#app/ui/faces.tsx";
 import { NextIcon, PreviousIcon } from "#app/ui/icons.tsx";
+import { Marker } from "#app/ui/marker.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
+import { useSteady } from "#app/ui/steady.ts";
 import type { StageName } from "#shared/snapshot.ts";
 
 const NOTHING_PICKED: NightPick = { view: "cycles", cycle: null };
@@ -30,7 +35,11 @@ type TilesProps = {
 
 function StageTiles({ tiles, picked, onPick }: TilesProps) {
   return (
-    <div className="sleep-panel stage-rows">
+    <div className="sleep-panel stage-rows choices">
+      <Marker
+        column={picked === null ? null : 0}
+        row={tiles.findIndex(({ id }) => id === picked)}
+      />
       {tiles.map(({ id, name, time, compared }) => {
         const content = (
           <>
@@ -74,25 +83,44 @@ type ChartProps = {
   readonly onPick: (pick: NightPick) => void;
 };
 
+const CLOSER = (
+  <>
+    <PreviousIcon size={16} weight={2.6} />
+    Từng chặng
+  </>
+);
+const WIDER = (
+  <>
+    Xem cả đêm
+    <NextIcon size={16} weight={2.6} />
+  </>
+);
+
+const captionOf = ({ title, detail, isPicked }: PickText) => (
+  <span className={isPicked ? "picked" : undefined}>
+    {title} <span>{detail}</span>
+  </span>
+);
+
 function NightChart({ timeline, pick, onPick }: ChartProps) {
-  const { title, detail, isPicked } = describePick(timeline, pick);
   const isWhole = pick.view === "whole";
+  const texts = pickTexts(timeline);
+  const { title, detail } = describePick(timeline, pick);
+  const shown = texts.findIndex((text) => text.title === title && text.detail === detail);
   return (
     <div className="sleep-panel night-chart">
       <div className="night-chart-head">
-        <p className={isPicked ? "picked" : undefined} aria-live="polite">
-          {title} <span>{detail}</span>
+        <p aria-live="polite">
+          <Faces items={texts.map(captionOf)} shown={shown} />
         </p>
         <button
           type="button"
           onClick={() => onPick(isWhole ? NOTHING_PICKED : { view: "whole", stage: null })}
         >
-          {isWhole && <PreviousIcon size={16} weight={2.6} />}
-          {isWhole ? "Từng chặng" : "Xem cả đêm"}
-          {!isWhole && <NextIcon size={16} weight={2.6} />}
+          <Faces items={[WIDER, CLOSER]} shown={isWhole ? 1 : 0} />
         </button>
       </div>
-      <div className="night-views">
+      <div className="night-views faces">
         <div aria-hidden={!isWhole} inert={!isWhole}>
           <WholeNight timeline={timeline} stage={pickedStage(pick)} />
         </div>
@@ -115,18 +143,11 @@ type JoinProps = {
   readonly onFlip: (() => void) | undefined;
 };
 
-/** Keeps its button under the finger when the sentence above takes more or fewer lines. */
 function JoinRow({ text, isSplit, onFlip }: JoinProps) {
   const row = useRef<HTMLDivElement>(null);
-  const topBefore = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (!row.current || topBefore.current === null) return;
-    const moved = row.current.getBoundingClientRect().top - topBefore.current;
-    topBefore.current = null;
-    if (moved !== 0) window.scrollBy(0, moved);
-  });
+  const hold = useSteady();
   const flip = () => {
-    topBefore.current = row.current?.getBoundingClientRect().top ?? null;
+    hold(row.current);
     onFlip?.();
   };
   return (
@@ -134,7 +155,7 @@ function JoinRow({ text, isSplit, onFlip }: JoinProps) {
       <span aria-live="polite">{text}</span>
       {onFlip && (
         <button type="button" onClick={flip}>
-          {isSplit ? "Nối lại" : "Tách ra"}
+          <Faces items={["Tách ra", "Nối lại"]} shown={isSplit ? 1 : 0} />
         </button>
       )}
     </div>

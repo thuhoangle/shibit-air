@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { plainText } from "#app/derive/sentence.ts";
 import {
+  arcClock,
   arcMinuteAt,
   arcShare,
   dragTo,
@@ -41,6 +42,19 @@ function night({ settings, event, now = "2026-12-25T14:12", snapshot }: Case = {
   );
 }
 const early = "2026-12-26T08:00";
+
+test("keeps the same lines at every length of sleep and preparation", () => {
+  const breaks = new Set<string>();
+  for (let targetMinutes = 360; targetMinutes <= 600; targetMinutes += 15) {
+    for (let preparationMinutes = 0; preparationMinutes <= 120; preparationMinutes += 5) {
+      const snapshot = createSample();
+      const settings = { ...snapshot.settings, targetMinutes, preparationMinutes };
+      const { sentence } = sleepView(readHealth({ ...snapshot, settings }, 0));
+      breaks.add(sentence.map((part) => (typeof part === "string" ? part : "·")).join(""));
+    }
+  }
+  expect([...breaks]).toEqual(["Bạn muốn ngủ\n· và có\n· chuẩn bị.\nTối ngủ trước ·."]);
+});
 
 test("plans around an early event", () => {
   const view = sleepView(night({ event: early }));
@@ -104,10 +118,10 @@ test("finds the arc minute under a point, on and off the arc", () => {
 
 test("changes the target from the bedtime handle, in steps and within limits", () => {
   const drag = startDrag(night({ event: early }), "bed");
-  expect(dragTo(drag, 262)).toEqual({ minute: 262, change: { targetMinutes: 435 } });
-  expect(dragTo(drag, 263)).toEqual({ minute: 263, change: { targetMinutes: 420 } });
-  expect(dragTo(drag, 0)).toEqual({ minute: 90, change: { targetMinutes: 600 } });
-  expect(dragTo(drag, 900)).toEqual({ minute: 330, change: { targetMinutes: 360 } });
+  expect(dragTo(drag, 262)).toEqual({ minute: 262, step: 255, change: { targetMinutes: 435 } });
+  expect(dragTo(drag, 263)).toEqual({ minute: 263, step: 270, change: { targetMinutes: 420 } });
+  expect(dragTo(drag, 0)).toEqual({ minute: 90, step: 90, change: { targetMinutes: 600 } });
+  expect(dragTo(drag, 900)).toEqual({ minute: 330, step: 330, change: { targetMinutes: 360 } });
 });
 
 test("changes the preparation from the wake handle before an early event", () => {
@@ -132,6 +146,24 @@ test("changes the usual wake time from the wake handle on a free day", () => {
   expect(dragTo(drag, 812).change).toEqual({ normalWakeMinute: 570 });
   expect(dragTo(drag, 0).change).toEqual({ normalWakeMinute: 300 });
   expect(dragTo(drag, 960).change).toEqual({ normalWakeMinute: 720 });
+});
+
+test("rests on the minute that the saved setting is then drawn at", () => {
+  const cases = [
+    { event: early, grip: "bed", minute: 301 },
+    { event: early, grip: "wake", minute: 676 },
+    { event: undefined, grip: "bed", minute: 377 },
+    { event: undefined, grip: "wake", minute: 812 },
+  ] as const;
+  for (const { event, grip, minute } of cases) {
+    const at = event ? { event } : {};
+    const { step, change } = dragTo(startDrag(night(at), grip), minute);
+    expect(sleepView(night({ ...at, settings: change })).night[grip]).toBe(step);
+  }
+});
+
+test("reads the clock at a minute of the arc, before and after midnight", () => {
+  expect([-60, 0, 240, 270, 690].map(arcClock)).toEqual(["19:00", "20:00", "0:00", "0:30", "7:30"]);
 });
 
 test("moves the whole night with the wake handle but only the start with the other", () => {

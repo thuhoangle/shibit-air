@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Pill, PillIcon, Sentence, SentencePart } from "#app/derive/sentence.ts";
 import { Link } from "#app/ui/link.tsx";
 
@@ -63,17 +64,55 @@ type Props = {
   readonly live?: boolean;
 };
 
+function Parts({ sentence }: { readonly sentence: Sentence }) {
+  return sentence.map((part, index) => (
+    // oxlint-disable-next-line react/no-array-index-key -- a part is identified by its place
+    <PartView key={index} part={part} />
+  ));
+}
+
+/** The sentence without its values: the same words around other numbers are the same wording. */
+const wordingOf = (sentence: Sentence) =>
+  sentence.map((part) => (typeof part === "string" ? part : "·")).join("");
+
+type Face = { readonly id: number; readonly sentence: Sentence };
+
+/** The sentence now on top, and the ones it replaced until they have faded. */
+function useFaces(sentence: Sentence) {
+  const [faces, setFaces] = useState<readonly Face[]>([{ id: 0, sentence }]);
+  const [last] = faces.slice(-1);
+  let current = faces;
+  if (last && last.sentence !== sentence) {
+    const isNew = wordingOf(last.sentence) !== wordingOf(sentence);
+    current = isNew
+      ? [...faces.slice(-2), { id: last.id + 1, sentence }]
+      : [...faces.slice(0, -1), { ...last, sentence }];
+    setFaces(current);
+  }
+  return { faces: current, dropFaded: () => setFaces((all) => all.slice(-1)) };
+}
+
 export function SentenceView({ sentence, lines = 0, live = false }: Props) {
+  const { faces, dropFaded } = useFaces(sentence);
+  const shown = faces.at(-1)?.id;
   return (
-    <p
-      className="sentence"
-      style={{ minHeight: `${lines * 51}px` }}
-      aria-live={live ? "polite" : undefined}
-    >
-      {sentence.map((part, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- a part is identified by its place
-        <PartView key={index} part={part} />
-      ))}
-    </p>
+    <div className="sentence-turn" aria-live={live ? "polite" : undefined}>
+      {faces.map((face) => {
+        const isShown = face.id === shown;
+        const isLater = face.id > 0;
+        return (
+          <p
+            key={face.id}
+            className={`sentence${isLater ? " later" : ""}${isShown ? "" : " leaving"}`}
+            style={{ minHeight: `${lines * 51}px` }}
+            aria-hidden={!isShown}
+            inert={!isShown}
+            onTransitionEnd={isShown ? dropFaded : undefined}
+          >
+            <Parts sentence={face.sentence} />
+          </p>
+        );
+      })}
+    </div>
   );
 }

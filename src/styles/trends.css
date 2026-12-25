@@ -1,34 +1,23 @@
-/* Hidden copies of the other wordings share the cell, so nothing below moves when it changes. */
-.trend-sentence,
-.trend-headline {
-  display: grid;
-}
-.trend-sentence > *,
-.trend-headline > * {
-  grid-area: 1 / 1;
-}
-.sizer {
-  visibility: hidden;
-}
 .trend-tabs {
-  --track: rgba(255, 255, 255, 0.5);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
   min-width: 0;
   margin: 18px 0 0;
   border: 0;
   padding: 4px;
   border-radius: 26px;
-  background: var(--track);
+  background: rgba(255, 255, 255, 0.5);
+}
+.trend-tabs .choices {
+  --gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  font-size: 15px;
+  font-weight: 600;
 }
 .trend-tabs button {
   height: 44px;
   border-radius: 22px;
-  font-size: 15px;
-  font-weight: 600;
 }
-.trend-tabs button[aria-pressed="true"] {
+.trend-tabs .marker {
+  border-radius: 22px;
   background: var(--pill);
   color: #ffffff;
 }
@@ -57,18 +46,22 @@
 }
 .trend-band {
   fill: var(--band);
+  transition: fill var(--slide);
 }
 .trend-line {
   fill: none;
   stroke: var(--line);
   stroke-width: 2.5;
   stroke-linejoin: round;
+  transition: stroke var(--slide);
 }
 .trend-chart .inside {
   fill: var(--inside);
+  transition: fill var(--slide);
 }
 .trend-chart .outside {
   fill: var(--outside);
+  transition: fill var(--slide);
 }
 
 .trend-reading {
@@ -77,7 +70,8 @@
   font-size: 16px;
   line-height: 24px;
 }
-.trend-headline {
+.trend-headline > p {
+  color: var(--sky-ink);
   font-weight: 600;
 }
 .trend-legend {

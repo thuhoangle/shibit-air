@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { CycleScreen } from "#app/screens/cycle.tsx";
 import type { Actions } from "#app/store.ts";
@@ -9,6 +9,12 @@ import { idleActions, screenProps } from "#app/test/screen-props.ts";
 import { createSample } from "#shared/sample.ts";
 import type { LocalDate } from "tinh-toan";
 
+const animate = vi.fn();
+beforeEach(() => {
+  animate.mockClear();
+  Element.prototype.animate = animate;
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+});
 afterEach(cleanup);
 
 function LoggingScreen() {
@@ -23,6 +29,7 @@ function LoggingScreen() {
   );
 }
 
+const phaseOf = (day: Element) => day.className.match(/phase-\w+/)?.[0];
 const button = (name: string) => screen.getByRole("button", { name });
 function press(name: string) {
   button(name).focus();
@@ -44,6 +51,21 @@ test("says why a cycle has no curve when its two starts are close", () => {
   fireEvent.click(button("16/12, Kỳ kinh"));
   expect(screen.getByText(/^Hai kỳ này cách nhau 11 ngày/)).toBeTruthy();
   expect(screen.queryByText(/Cần một chu kỳ trọn vẹn/)).toBeNull();
+});
+
+test("the cards ease in for another phase, not on opening or within one phase", () => {
+  render(<CycleScreen {...screenProps()} />);
+  expect(animate).not.toHaveBeenCalled();
+  const days = [...document.querySelectorAll(".cycle-day")];
+  const shown = days.find((day) => day.getAttribute("aria-pressed") === "true");
+  if (!shown) throw new Error("no day shown");
+  const same = days.find((day) => day !== shown && phaseOf(day) === phaseOf(shown));
+  const other = days.find((day) => phaseOf(day) !== phaseOf(shown));
+  if (!same || !other) throw new Error("the sample week has one phase");
+  fireEvent.click(same);
+  expect(animate).not.toHaveBeenCalled();
+  fireEvent.click(other);
+  expect(animate).toHaveBeenCalled();
 });
 
 test("the connection notice leads to Settings", () => {
