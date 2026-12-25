@@ -95,3 +95,18 @@ test("a finger that starts a scroll on the chart does not flash a night", () => 
   act(() => vi.advanceTimersByTime(120));
   expect(spoken()).toContain("14/12");
 });
+
+test("a slow scroll on the chart picks nothing until the finger rests", () => {
+  vi.useFakeTimers();
+  const chart = slider().parentElement ?? document.body;
+  const press = { isPrimary: true, button: 0, pointerId: 1, clientX: 60 };
+  const nothing = spoken();
+  fireEvent.pointerDown(chart, { ...press, clientY: 0 });
+  for (const clientY of [2, 5, 9]) {
+    act(() => vi.advanceTimersByTime(80));
+    fireEvent.pointerMove(chart, { ...press, clientY });
+    expect(spoken()).toBe(nothing);
+  }
+  act(() => vi.advanceTimersByTime(120));
+  expect(spoken()).toContain("14/12");
+});

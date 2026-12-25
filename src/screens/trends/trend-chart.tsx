@@ -12,13 +12,14 @@ type Press = {
   readonly before: LocalDate | null;
   readonly touched: LocalDate;
   readonly startX: number;
-  readonly waiting: ReturnType<typeof setTimeout>;
+  waiting: ReturnType<typeof setTimeout>;
+  lastY: number;
   moved: boolean;
 };
 
 const TAP_SLOP = 6;
-/** A scroll that starts on the chart has taken over by then, so it never picks a night. */
-const SCROLL_WAIT_MS = 100;
+/** How long a finger rests before it picks: iOS needs about 250 ms to claim a slow scroll. */
+const REST_MS = 100;
 
 function nearestNight(nights: readonly ChartNight[], x: number): ChartNight | undefined {
   return nights.toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
@@ -69,21 +70,33 @@ function useTouchPick({ chart, picked, onPick }: Props) {
     const x = ((event.clientX - box.left) / box.width) * CHART.width;
     return nearestNight(chart.nights, x)?.date ?? null;
   };
+  const pickAtRest = (date: LocalDate) => setTimeout(() => onPick(date), REST_MS);
   return {
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
       const touched = nightAt(event);
       if (!event.isPrimary || event.button !== 0 || !touched) return;
       event.currentTarget.setPointerCapture(event.pointerId);
-      const waiting = setTimeout(() => onPick(touched), SCROLL_WAIT_MS);
-      press.current = { before: picked, touched, startX: event.clientX, waiting, moved: false };
+      press.current = {
+        before: picked,
+        touched,
+        startX: event.clientX,
+        lastY: event.clientY,
+        waiting: pickAtRest(touched),
+        moved: false,
+      };
     },
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
       const current = press.current;
       if (!current) return;
       if (Math.abs(event.clientX - current.startX) > TAP_SLOP) current.moved = true;
-      if (!current.moved) return;
-      clearTimeout(current.waiting);
-      onPick(nightAt(event));
+      if (current.moved) {
+        clearTimeout(current.waiting);
+        onPick(nightAt(event));
+      } else if (Math.abs(event.clientY - current.lastY) >= 1) {
+        clearTimeout(current.waiting);
+        current.lastY = event.clientY;
+        current.waiting = pickAtRest(current.touched);
+      }
     },
     onPointerUp: () => {
       const current = press.current;
