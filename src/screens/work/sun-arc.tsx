@@ -12,9 +12,19 @@ type Props = {
   readonly selected: WorkSlot;
 };
 
-function describeArc({ start, end }: Workday, hasPersonal: boolean): string {
-  const personal = hasPersonal ? ", đoạn tím là việc cá nhân" : "";
-  return `Ngày làm việc từ ${clockOf(start)} đến ${clockOf(end)} theo đường mặt trời, đoạn đậm là họp${personal}, đoạn trắng là trống`;
+const ARC_WORDS = [
+  { kind: "work", words: "đoạn đậm là họp" },
+  { kind: "personal", words: "đoạn tím là việc cá nhân" },
+  { kind: null, words: "đoạn trắng là trống" },
+] as const;
+
+function describeArc({ start, end }: Workday, slots: readonly WorkSlot[]): string {
+  return [
+    `Ngày làm việc từ ${clockOf(start)} đến ${clockOf(end)} theo đường mặt trời`,
+    ...ARC_WORDS.filter(({ kind }) => slots.some((slot) => slot.kind === kind)).map(
+      ({ words }) => words,
+    ),
+  ].join(", ");
 }
 
 function Legend({ slots }: Pick<Props, "slots">) {
@@ -40,7 +50,7 @@ export function SunArc({ day, slots, selected }: Props) {
     <>
       <svg
         role="img"
-        aria-label={describeArc(day, hasPersonal)}
+        aria-label={describeArc(day, slots)}
         viewBox="0 0 342 206"
         className="fluid sun-arc"
       >

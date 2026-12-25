@@ -109,6 +109,14 @@ test("keeps the sleep hint with the free slot", () => {
   expect(hint()).toBe("true");
 });
 
+test("describes only the kinds of time that the arc shows", () => {
+  const calendars = sample.calendars.filter(({ label }) => label === "personal");
+  render(<WorkScreen {...screenProps({ calendars })} />);
+  const label = screen.getByRole("img", { name: /^Ngày làm việc/ }).getAttribute("aria-label");
+  expect(label).toMatch(/, đoạn tím là việc cá nhân, đoạn trắng là trống$/);
+  expect(label).not.toContain("họp");
+});
+
 test("explains the colours only when a personal event is drawn", () => {
   const view = render(<WorkScreen {...screenProps()} />);
   expect(document.querySelector(".arc-legend")?.textContent).toBe("Công việcCá nhân");
