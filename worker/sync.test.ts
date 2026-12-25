@@ -35,7 +35,10 @@ afterEach(() => {
 });
 
 const connect = (config: Config, userId: string) =>
-  saveHealthConnection(config, userId, `refresh-${userId}`);
+  saveHealthConnection(config, userId, {
+    refreshToken: `refresh-${userId}`,
+    healthUserId: `google-${userId}`,
+  });
 const refreshTokenOf = (call: Outgoing) => formOf(call).get("refresh_token");
 const grant = (call: Outgoing) => ({ access_token: `access-${refreshTokenOf(call)}` });
 const grantAllBut = (userId: string, error: string) => (call: Outgoing) =>
@@ -117,7 +120,15 @@ test("a partly refused read keeps what arrived and is marked as failing", async 
   await runCron(config, NOW);
   const { sleep, healthConnection } = await snapshotOf(ANNA, config);
   expect(sleep).toHaveLength(1);
-  expect(healthConnection).toEqual({ status: "failing", lastSyncAt: null });
+  expect(healthConnection).toEqual({ status: "failing", lastSyncAt: NOW });
+});
+
+test("a refused sleep read does not count as the last time numbers arrived", async () => {
+  const { config } = createApp();
+  await connect(config, ANNA);
+  stubNetwork({ ...google, [SLEEP]: () => Response.json({}, { status: 403 }) });
+  await runCron(config, NOW);
+  expect(await healthOf(ANNA, config)).toEqual({ status: "failing", lastSyncAt: null });
 });
 
 test("stops copying for someone who is no longer invited", async () => {
@@ -166,7 +177,10 @@ test("a sync with a replaced sign-in neither adds nor clears days", async () => 
   stubNetwork({
     ...google,
     [SLEEP]: async () => {
-      await saveHealthConnection(config, ANNA, "newer");
+      await saveHealthConnection(config, ANNA, {
+        refreshToken: "newer",
+        healthUserId: `google-${ANNA}`,
+      });
       return other;
     },
   });
@@ -180,7 +194,10 @@ test("a sync with an old token does not spoil a newer sign-in", async () => {
   await connect(config, ANNA);
   stubNetwork({
     [GOOGLE_TOKEN]: async () => {
-      await saveHealthConnection(config, ANNA, "newer");
+      await saveHealthConnection(config, ANNA, {
+        refreshToken: "newer",
+        healthUserId: `google-${ANNA}`,
+      });
       return refused("invalid_grant");
     },
   });
@@ -233,10 +250,17 @@ test("a night deleted in Google goes away, with its heart rate and nothing else"
   expect(await nightsStored(config)).toEqual(["2026-12-25"]);
   expect(lastNight()).toEqual({ summary: { steps: 7421 }, detail: {} });
   expect(await nightsStored(config, BINH)).toEqual(["2026-12-25", "2026-12-26"]);
+});
 
-  stubNetwork({ ...full, [SLEEP]: () => ({}) });
-  await runCron(config, NOW + 2 * HOUR_MS);
-  expect(await nightsStored(config)).toEqual([]);
+test("an answer without any sleep deletes nothing", async () => {
+  const { config } = createApp();
+  await connect(config, ANNA);
+  const both = ["2026-12-25", "2026-12-26"];
+  stubNetwork({ ...google, [SLEEP]: () => ({ dataPoints: both.map(night) }) });
+  await runCron(config, NOW);
+  stubNetwork({ ...google, [SLEEP]: () => ({}) });
+  await runCron(config, NOW + HOUR_MS);
+  expect(await nightsStored(config)).toEqual(both);
 });
 
 test("nights at or before the first date of the read are never cleared", async () => {
@@ -245,11 +269,14 @@ test("nights at or before the first date of the read are never cleared", async (
   const old = ["2026-12-11", "2026-12-12", "2026-12-13"];
   stubNetwork({ ...google, [SLEEP]: () => ({ dataPoints: old.map(night) }) });
   await runCron(config, NOW);
-  const calls = stubNetwork({ ...google, [SLEEP]: () => ({}) });
+  const calls = stubNetwork({
+    ...google,
+    [SLEEP]: () => ({ dataPoints: [night("2026-12-25")] }),
+  });
   await runCron(config, NOW + HOUR_MS);
   const read = calls.find(({ url }) => url.href.startsWith(SLEEP));
   expect(read?.url.searchParams.get("filter")).toContain('>= "2026-12-12"');
-  expect(await nightsStored(config)).toEqual(["2026-12-11", "2026-12-12"]);
+  expect(await nightsStored(config)).toEqual(["2026-12-11", "2026-12-12", "2026-12-25"]);
 });
 
 test("a sleep read cut off after its first page clears nothing", async () => {
@@ -371,6 +398,26 @@ test("keeps when the band measured, without the heart rates", async () => {
   });
   const stored = JSON.stringify(sqlite.prepare("SELECT band_wear FROM health_connections").all());
   expect(stored).not.toMatch(/heartRate|beats/);
+});
+
+test("asks when the band measured only after its sync time is known", async () => {
+  const { config } = createApp();
+  await connect(config, ANNA);
+  const order: string[] = [];
+  stubNetwork({
+    ...google,
+    [GOOGLE_DEVICES]: async () => {
+      await new Promise((done) => setTimeout(done, 5));
+      order.push("sync time");
+      return { pairedDevices: [tracker] };
+    },
+    [`${GOOGLE_HEALTH}heart-rate/`]: ({ init }) => {
+      if (String(init?.body).includes("google-wearables")) order.push("worn");
+      return {};
+    },
+  });
+  await runCron(config, NOW);
+  expect(order).toEqual(["sync time", "worn"]);
 });
 
 test("forgets when the band measured once Google refuses, and still copies the days", async () => {

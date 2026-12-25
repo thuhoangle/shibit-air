@@ -1,3 +1,5 @@
+import { createRequest } from "google-health/api.ts";
+import { readHealthUserId } from "google-health/identity.ts";
 import { type TokenResponse, requestToken } from "google-health/token.ts";
 import type { ConnectFailure } from "#shared/connect-failure.ts";
 import type { CalendarLabel } from "#shared/snapshot.ts";
@@ -111,14 +113,16 @@ function takeSignIn(db: D1Database, userId: string, state: string): Promise<Sign
     .first<SignIn>();
 }
 
-type Exchange = { readonly refreshToken: string } | { readonly failure: ConnectFailure };
+type Grant = { readonly accessToken: string; readonly refreshToken: string };
+type Exchange = Grant | { readonly failure: ConnectFailure };
 
 function checkGrant({ provider }: SignIn, response: TokenResponse): Exchange {
   const granted = new Set((response.scope ?? "").split(" "));
   if (!REQUIRED_SCOPES[provider].every((scope) => granted.has(scope)))
     return { failure: "missing-scopes" };
   const { refresh_token: refreshToken } = response;
-  return refreshToken ? { refreshToken } : { failure: "no-refresh-token" };
+  if (!refreshToken) return { failure: "no-refresh-token" };
+  return { accessToken: response.access_token, refreshToken };
 }
 
 async function exchangeCode(
@@ -144,11 +148,28 @@ async function exchangeCode(
   }
 }
 
+async function saveHealthSignIn(
+  config: Config,
+  userId: string,
+  { accessToken, refreshToken }: Grant,
+): Promise<ConnectFailure | null> {
+  let healthUserId: string;
+  try {
+    healthUserId = await readHealthUserId(createRequest(accessToken));
+  } catch (error) {
+    logFailure("account-unread", error);
+    return "google";
+  }
+  const connection = await saveHealthConnection(config, userId, { refreshToken, healthUserId });
+  await syncHealth(config, connection, new Date());
+  return null;
+}
+
 async function saveSignIn(
   config: Config,
   userId: string,
   { label, calendarId }: SignIn,
-  refreshToken: string,
+  { accessToken, refreshToken }: Grant,
 ): Promise<ConnectFailure | null> {
   if (calendarId !== null) {
     const found = await reconnectCalendar(config, userId, calendarId, refreshToken);
@@ -158,8 +179,7 @@ async function saveSignIn(
     await addCalendar(config, userId, label, refreshToken);
     return null;
   }
-  await syncHealth(config, await saveHealthConnection(config, userId, refreshToken), new Date());
-  return null;
+  return saveHealthSignIn(config, userId, { accessToken, refreshToken });
 }
 
 async function completeSignIn(
@@ -174,7 +194,7 @@ async function completeSignIn(
   if (!code) return "not-granted";
   const exchange = await exchangeCode(config, url, signIn, code);
   if ("failure" in exchange) return exchange.failure;
-  return saveSignIn(config, userId, signIn, exchange.refreshToken);
+  return saveSignIn(config, userId, signIn, exchange);
 }
 
 export async function finishSignIn(config: Config, userId: string, url: URL): Promise<Response> {

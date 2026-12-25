@@ -23,13 +23,13 @@ async function copyDays(
     countHeartRate(config.DB, userId),
   ]);
   const request = createRequest(accessToken);
-  const [{ failures, ...read }, band] = await Promise.all([
+  const [{ failures, hasReadSleep, ...read }, band] = await Promise.all([
     readDays(request, now, stored),
     readBand(request, now.getTime()),
   ]);
   await saveDays(config.DB, connection, read, now);
   if (failures.length > 0) console.warn("health-read-incomplete", failures.length);
-  return { status: failures.length > 0 ? "failing" : "ok", ...band };
+  return { status: failures.length > 0 ? "failing" : "ok", hasReadSleep, ...band };
 }
 
 export async function syncHealth(
@@ -40,7 +40,8 @@ export async function syncHealth(
   const outcome = await copyDays(config, connection, now).catch((error: unknown): SyncOutcome => {
     logFailure("health-read-failed", error);
     const isExpired = statusAfter(error) === "sign-in-expired";
-    return { status: isExpired ? "sign-in-expired" : "failing", ...UNKNOWN_BAND };
+    const status = isExpired ? "sign-in-expired" : "failing";
+    return { status, hasReadSleep: false, ...UNKNOWN_BAND };
   });
   await recordHealthStatus(config.DB, connection, outcome, now.getTime());
 }

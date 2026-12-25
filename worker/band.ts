@@ -56,11 +56,12 @@ async function orUnknown<T>(reading: Promise<T>): Promise<T | null> {
   }
 }
 
-/** Only explains a missing night, so a failure here never spoils the sync. */
+/**
+ * Only explains a missing night, so a failure here never spoils the sync. The sync time comes
+ * first: read together, a band that sends its data in between would look synced but not worn.
+ */
 export async function readBand(request: GoogleRequest, now: number): Promise<BandState> {
-  const [bandSyncAt, bandWear] = await Promise.all([
-    orUnknown(readSyncTime(request)),
-    orUnknown(readWear(request, now)),
-  ]);
+  const bandSyncAt = await orUnknown(readSyncTime(request));
+  const bandWear = await orUnknown(readWear(request, now));
   return { bandSyncAt, bandWear };
 }
