@@ -1,0 +1,32 @@
+node_modules/
+dist/
+worker-configuration.d.ts
+.wt/
+
+# Khóa và biến riêng trên máy
+.env*
+.dev.vars*
+!.env.example
+!.dev.vars.example
+*.pem
+*.key
+*.p12
+*token*.json
+credentials*.json
+client_secret*.json
+
+# Dữ liệu thật và bản xuất
+.data/
+.wrangler/
+exports/
+*.sqlite*
+*.db
+*.ics
+*.csv
+*.fit
+*.tcx
+*.gpx
+
+# Ảnh chụp trên máy
+screenshots/
+.DS_Store

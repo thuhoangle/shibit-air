@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+guard="$(git rev-parse --show-toplevel)/scripts/guard.sh"
+
+while read -r _ local_sha remote_ref _; do
+  if [[ "$remote_ref" == refs/heads/master ]]; then
+    echo "pre-push: không đẩy thẳng lên master. Mở pull request." >&2
+    exit 1
+  fi
+  # Git sends only zeros when a remote branch is being deleted.
+  [[ "$local_sha" =~ ^0+$ ]] && continue
+  "$guard" text <<<"$remote_ref"
+  "$guard" commits "$local_sha" --not --remotes
+done
