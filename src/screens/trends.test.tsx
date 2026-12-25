@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { TrendsScreen } from "#app/screens/trends.tsx";
@@ -23,7 +23,10 @@ beforeEach(() => {
   HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 342, 150);
   render(<TrendsScreen health={readHealth(createSample(), 0)} actions={actions} />);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const slider = () => screen.getByRole("slider", { name: "Chọn đêm" });
 const spoken = () => slider().getAttribute("aria-valuetext");
@@ -74,4 +77,21 @@ test("scrolling the page from the chart keeps the earlier choice", () => {
   fireEvent.pointerDown(chart, { isPrimary: true, button: 0, clientX: 60 });
   fireEvent.pointerCancel(chart);
   expect(spoken()).toBe("4 trên 14 đêm nằm ngoài mức quen");
+});
+
+test("a finger that starts a scroll on the chart does not flash a night", () => {
+  vi.useFakeTimers();
+  const chart = slider().parentElement ?? document.body;
+  const press = { isPrimary: true, button: 0, pointerId: 1, clientX: 60 };
+  const nothing = spoken();
+  fireEvent.pointerDown(chart, press);
+  act(() => vi.advanceTimersByTime(60));
+  expect(spoken()).toBe(nothing);
+  fireEvent.pointerCancel(chart, press);
+  act(() => vi.advanceTimersByTime(200));
+  expect(spoken()).toBe(nothing);
+
+  fireEvent.pointerDown(chart, press);
+  act(() => vi.advanceTimersByTime(120));
+  expect(spoken()).toContain("14/12");
 });

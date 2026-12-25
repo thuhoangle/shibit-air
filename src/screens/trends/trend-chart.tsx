@@ -8,9 +8,17 @@ type Props = {
   readonly onPick: (date: LocalDate | null) => void;
 };
 
-type Press = { readonly before: LocalDate | null; readonly touched: LocalDate };
+type Press = {
+  readonly before: LocalDate | null;
+  readonly touched: LocalDate;
+  readonly startX: number;
+  readonly waiting: ReturnType<typeof setTimeout>;
+  moved: boolean;
+};
 
 const TAP_SLOP = 6;
+/** A scroll that starts on the chart has taken over by then, so it never picks a night. */
+const SCROLL_WAIT_MS = 100;
 
 function nearestNight(nights: readonly ChartNight[], x: number): ChartNight | undefined {
   return nights.toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
@@ -54,7 +62,7 @@ function Drawing({ chart, picked }: Pick<Props, "chart" | "picked">) {
 
 /** Touch picks on the drawing; the slider under it serves the keyboard and VoiceOver. */
 function useTouchPick({ chart, picked, onPick }: Props) {
-  const press = useRef<(Press & { readonly startX: number; moved: boolean }) | null>(null);
+  const press = useRef<Press | null>(null);
 
   const nightAt = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -66,23 +74,30 @@ function useTouchPick({ chart, picked, onPick }: Props) {
       const touched = nightAt(event);
       if (!event.isPrimary || event.button !== 0 || !touched) return;
       event.currentTarget.setPointerCapture(event.pointerId);
-      press.current = { before: picked, touched, startX: event.clientX, moved: false };
-      onPick(touched);
+      const waiting = setTimeout(() => onPick(touched), SCROLL_WAIT_MS);
+      press.current = { before: picked, touched, startX: event.clientX, waiting, moved: false };
     },
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
       const current = press.current;
       if (!current) return;
       if (Math.abs(event.clientX - current.startX) > TAP_SLOP) current.moved = true;
-      if (current.moved) onPick(nightAt(event));
+      if (!current.moved) return;
+      clearTimeout(current.waiting);
+      onPick(nightAt(event));
     },
     onPointerUp: () => {
       const current = press.current;
       press.current = null;
-      if (current && !current.moved && current.before === current.touched) onPick(null);
+      if (!current) return;
+      clearTimeout(current.waiting);
+      if (!current.moved) onPick(current.before === current.touched ? null : current.touched);
     },
     onPointerCancel: () => {
-      if (press.current) onPick(press.current.before);
+      const current = press.current;
       press.current = null;
+      if (!current) return;
+      clearTimeout(current.waiting);
+      onPick(current.before);
     },
   };
 }
