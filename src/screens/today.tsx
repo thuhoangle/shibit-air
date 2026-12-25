@@ -22,9 +22,9 @@ import { WorkBlock } from "#app/screens/today/work-block.tsx";
 import { BellIcon } from "#app/ui/icons.tsx";
 import { LearningCard } from "#app/ui/learning-card.tsx";
 import { Link } from "#app/ui/link.tsx";
+import { MessageView } from "#app/ui/message.tsx";
 import { closeSearch, navigate, useSearch } from "#app/ui/router.ts";
 import { Card, Screen } from "#app/ui/screen.tsx";
-import { SentenceView } from "#app/ui/sentence.tsx";
 import type { Block } from "#shared/settings.ts";
 
 type BlockProps = { readonly health: Health };
@@ -96,11 +96,12 @@ export function TodayScreen({ health, actions }: ScreenProps) {
       notice={connection && <ConnectionCardView {...connection} />}
       hero={
         <div className="today-message">
-          <SentenceView
-            sentence={nightSentence(health, readCycle(health)?.day ?? null)}
-            keepsHeight
+          <MessageView
+            message={[
+              nightSentence(health, readCycle(health)?.day ?? null),
+              adviceSentence(health),
+            ]}
           />
-          <SentenceView sentence={adviceSentence(health)} keepsHeight />
         </div>
       }
     >

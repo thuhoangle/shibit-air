@@ -186,10 +186,18 @@ svg {
   margin-right: -10px;
 }
 
-.sentence-turn {
-  position: relative;
+.message {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+.message > * {
+  grid-area: 1 / 1;
+}
+.message > .held {
+  visibility: hidden;
+}
+.sentence-turn {
+  position: relative;
   margin-top: 8px;
 }
 .sentence {
@@ -205,12 +213,6 @@ svg {
 }
 .sentence {
   transition: opacity 160ms ease-out;
-}
-.sentence-turn > .sentence {
-  grid-area: 1 / 1;
-}
-.sentence.held {
-  visibility: hidden;
 }
 .sentence.leaving {
   position: absolute;
