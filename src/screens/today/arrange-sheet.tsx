@@ -16,7 +16,7 @@ type Drag = {
   readonly order: readonly Block[];
 };
 
-const heldAt = (offset: number) => `translateY(${offset}px) scale(1.03)`;
+const shiftedBy = (offset: number) => `0px ${offset}px`;
 
 type RowProps = {
   readonly block: Block;
@@ -36,7 +36,7 @@ function Row({ block, index, count, offset, isHeld, isOpen, ...on }: RowProps) {
   return (
     <li
       className={`arrange-row row-${block} ${isHeld ? "held" : ""}`}
-      style={{ transform: isHeld ? heldAt(offset) : `translateY(${offset}px)` }}
+      style={{ translate: shiftedBy(offset) }}
     >
       <span className="handle" aria-hidden="true" onPointerDown={on.onGrab}>
         <HandleIcon size={20} weight={2.4} />
@@ -114,19 +114,24 @@ function useArranging({ settings, onSave }: Omit<SheetProps, "onClose">) {
     if (drag?.pointerId !== event.pointerId) return null;
     const wanted = drag.from * ROW_STEP + event.clientY - drag.startY;
     const offset = Math.max(0, Math.min(last * ROW_STEP, wanted));
-    if (heldRow.current) heldRow.current.style.transform = heldAt(offset);
+    if (heldRow.current) heldRow.current.style.translate = shiftedBy(offset);
     const order = moveBlock(layout, drag.block, Math.round(offset / ROW_STEP));
     if (!isSameOrder(order, drag.order)) setDrag({ ...drag, order });
     return order;
   };
-  const drop = (event: PointerEvent) => {
-    const order = follow(event);
-    if (!order) return;
-    if (!isSameOrder(order, settings.blockOrder)) onSave({ blockOrder: order });
+  /** Back to the place React last wrote, or it would skip a row that ends where it began. */
+  const letGo = ({ from }: Drag) => {
+    if (heldRow.current) heldRow.current.style.translate = shiftedBy(from * ROW_STEP);
     setDrag(null);
   };
+  const drop = (event: PointerEvent) => {
+    const order = follow(event);
+    if (!order || !drag) return;
+    if (!isSameOrder(order, settings.blockOrder)) onSave({ blockOrder: order });
+    letGo(drag);
+  };
   const cancel = (event: PointerEvent) => {
-    if (drag?.pointerId === event.pointerId) setDrag(null);
+    if (drag?.pointerId === event.pointerId) letGo(drag);
   };
   const move = (block: Block, to: number) => {
     if (to >= 0 && to <= last) onSave({ blockOrder: moveBlock(settings, block, to) });
@@ -134,24 +139,44 @@ function useArranging({ settings, onSave }: Omit<SheetProps, "onClose">) {
   return { drag, visible, grab, follow, drop, cancel, move };
 }
 
-export function ArrangeSheet({ settings, onSave, onClose }: SheetProps) {
+function useSheet() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  useEffect(() => {
+    const sheet = dialog.current;
+    if (!isLeaving || !sheet) return;
+    const wayOut = sheet.getAnimations().map(({ finished }) => finished);
+    void Promise.allSettled(wayOut).then(() => sheet.close());
+  }, [isLeaving]);
+  return { dialog, isLeaving, leave: () => setIsLeaving(true) };
+}
+
+export function ArrangeSheet({ settings, onSave, onClose }: SheetProps) {
+  const { dialog, isLeaving, leave } = useSheet();
   const [open, setOpen] = useState<Block | null>(null);
   const { drag, visible, grab, follow, drop, cancel, move } = useArranging({ settings, onSave });
   const hidden = settings.blockOrder.filter((block) => settings.hiddenBlocks.includes(block));
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="arrange-title" onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className={isLeaving ? "sheet leaving" : "sheet"}
+      aria-labelledby="arrange-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        leave();
+      }}
+      onClose={onClose}
+    >
       <header className="sheet-head">
         <div>
           <h2 id="arrange-title">Sửa Hôm nay</h2>
           <p>Kéo để đổi chỗ, hoặc chạm một phần</p>
         </div>
-        <button type="button" className="sheet-done" onClick={() => dialog.current?.close()}>
+        <button type="button" className="sheet-done" onClick={leave}>
           Xong
         </button>
       </header>
