@@ -1,0 +1,216 @@
+import type { LocalDate } from "tinh-toan";
+import { addDays } from "tinh-toan/time.ts";
+import { isLocalDate, parseFeelings } from "#shared/input.ts";
+import { createSample } from "#shared/sample.ts";
+import { ALERT_RULES, type AlertRule, parseSettings } from "#shared/settings.ts";
+import type { Config } from "#worker/config.ts";
+import { HttpError, noContent } from "#worker/http.ts";
+import {
+  addPeriodStart,
+  dismissAlert,
+  recordOwner,
+  removePeriodStart,
+  restoreAlerts,
+  saveFeelings,
+  saveSettings,
+} from "#worker/records.ts";
+import { saveSampleSwitch } from "#worker/sample-calendars.ts";
+import { readSnapshot } from "#worker/snapshot.ts";
+
+export type Call = {
+  readonly request: Request;
+  readonly url: URL;
+  readonly config: Config;
+  readonly userId: string;
+  readonly parameters: Readonly<Record<string, string>>;
+};
+
+type Method = "GET" | "PUT" | "DELETE";
+type Handler = (call: Call) => Promise<Response>;
+type Route = {
+  readonly path: string;
+  readonly methods: Readonly<Partial<Record<Method, Handler>>>;
+};
+
+const DEFAULT_TIME_ZONE = "Asia/Ho_Chi_Minh";
+const MAX_BODY_BYTES = 16 * 1024;
+
+const badInput = () => new HttpError(400, "bad-input");
+const notFound = () => new HttpError(404, "not-found");
+
+/** Stops at the limit instead of trusting Content-Length, which a request may leave out. */
+async function readText(request: Request): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  for await (const chunk of request.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_BODY_BYTES) throw new HttpError(413, "too-large");
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+async function readJson(request: Request): Promise<unknown> {
+  const text = await readText(request);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw badInput();
+  }
+}
+
+function dateOf({ parameters }: Call): LocalDate {
+  const date = parameters["date"] ?? "";
+  if (!isLocalDate(date)) throw badInput();
+  return date;
+}
+
+/** Zones ahead of UTC may already be on the next date. */
+function pastDateOf(call: Call): LocalDate {
+  const date = dateOf(call);
+  if (date > addDays(new Date().toISOString().slice(0, 10), 1)) throw badInput();
+  return date;
+}
+
+function ruleOf({ parameters }: Call): AlertRule {
+  const rule = ALERT_RULES.find((name) => name === parameters["rule"]);
+  if (!rule) throw badInput();
+  return rule;
+}
+
+function timeZoneOf({ url }: Call): string {
+  const timeZone = url.searchParams.get("timeZone") ?? DEFAULT_TIME_ZONE;
+  // Intl also accepts plain offsets, which know nothing about daylight saving time.
+  if (/^[+-]/.test(timeZone)) throw badInput();
+  try {
+    new Intl.DateTimeFormat("en", { timeZone }).format(0);
+    return timeZone;
+  } catch {
+    throw badInput();
+  }
+}
+
+function isSwitch(input: unknown): input is { readonly isOn: boolean } {
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "isOn" in input &&
+    typeof input.isOn === "boolean"
+  );
+}
+
+const isSampleCalendar = (id: string): boolean =>
+  createSample().calendars.some((calendar) => calendar.id === id);
+
+async function changeCalendar({ request, config, userId, parameters }: Call): Promise<Response> {
+  const input = await readJson(request);
+  if (!isSwitch(input)) throw badInput();
+  const id = parameters["id"] ?? "";
+  if (config.DATA_SOURCE !== "sample" || !isSampleCalendar(id)) throw notFound();
+  await saveSampleSwitch(config.DB, userId, id, input.isOn ? "on" : "off");
+  return noContent();
+}
+
+async function deleteCalendar({ config, userId, parameters }: Call): Promise<Response> {
+  const id = parameters["id"] ?? "";
+  if (config.DATA_SOURCE === "sample" && isSampleCalendar(id)) {
+    await saveSampleSwitch(config.DB, userId, id, "removed");
+  }
+  return noContent();
+}
+
+/** Runs a change to the user's own entries, in the sample's or the real records. */
+function change(write: (db: D1Database, owner: string, call: Call) => Promise<void>): Handler {
+  return async (call) => {
+    await write(call.config.DB, recordOwner(call.config, call.userId), call);
+    return noContent();
+  };
+}
+
+const ROUTES: readonly Route[] = [
+  {
+    path: "snapshot",
+    methods: {
+      GET: async (call) => {
+        const { config, userId } = call;
+        const query = { userId, timeZone: timeZoneOf(call) };
+        return Response.json(await readSnapshot(config, query));
+      },
+    },
+  },
+  {
+    path: "settings",
+    methods: {
+      PUT: change(async (db, owner, { request }) => {
+        const settings = parseSettings(await readJson(request));
+        if (!settings) throw badInput();
+        await saveSettings(db, owner, settings);
+      }),
+    },
+  },
+  {
+    path: "cycle/periods/:date",
+    methods: {
+      PUT: change((db, owner, call) => addPeriodStart(db, owner, pastDateOf(call))),
+      DELETE: change((db, owner, call) => removePeriodStart(db, owner, dateOf(call))),
+    },
+  },
+  {
+    path: "cycle/feelings/:date",
+    methods: {
+      PUT: change(async (db, owner, call) => {
+        const date = pastDateOf(call);
+        const names = parseFeelings(await readJson(call.request));
+        if (!names) throw badInput();
+        await saveFeelings(db, owner, { date, names });
+      }),
+    },
+  },
+  {
+    path: "alerts/:date/:rule",
+    methods: {
+      PUT: change((db, owner, call) =>
+        dismissAlert(db, owner, { date: dateOf(call), rule: ruleOf(call) }),
+      ),
+    },
+  },
+  {
+    path: "alerts/:date",
+    methods: { DELETE: change((db, owner, call) => restoreAlerts(db, owner, dateOf(call))) },
+  },
+  { path: "calendars/:id", methods: { PUT: changeCalendar, DELETE: deleteCalendar } },
+];
+
+function match(pattern: string, path: string): Record<string, string> | null {
+  const expected = pattern.split("/");
+  const given = path.split("/");
+  if (expected.length !== given.length) return null;
+  const parameters: Record<string, string> = {};
+  for (const [index, name] of expected.entries()) {
+    const value = given[index] ?? "";
+    if (name.startsWith(":")) parameters[name.slice(1)] = value;
+    else if (name !== value) return null;
+  }
+  return parameters;
+}
+
+/** Other sites can make a signed-in browser send requests, but not with this site's Origin. */
+function refuseOtherSites({ request, url }: Call): void {
+  if (request.headers.get("Origin") !== url.origin) throw new HttpError(403, "wrong-origin");
+}
+
+export async function route(call: Omit<Call, "parameters">): Promise<Response> {
+  const path = call.url.pathname.replace(/^\/api\//, "");
+  for (const { path: pattern, methods } of ROUTES) {
+    const parameters = match(pattern, path);
+    if (!parameters) continue;
+    const { method } = call.request;
+    const handler = Object.hasOwn(methods, method) ? methods[method as Method] : undefined;
+    if (!handler) throw new HttpError(405, "wrong-method");
+    const matched = { ...call, parameters };
+    if (method !== "GET") refuseOtherSites(matched);
+    return handler(matched);
+  }
+  throw notFound();
+}

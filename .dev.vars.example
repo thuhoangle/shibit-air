@@ -1,0 +1,4 @@
+# Copy to .dev.vars to run on this machine. Never paste real values into a chat.
+DATA_SOURCE=sample
+DEV_USER=ban@example.test
+ALLOWED_EMAILS=ban@example.test
