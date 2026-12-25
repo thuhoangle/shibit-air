@@ -126,15 +126,25 @@ test.each([
 test("a calendar that does not answer is given up after four seconds", async () => {
   const { config } = createApp();
   const { work } = await connectBoth(config);
-  const asked = Promise.withResolvers<void>();
-  const noAnswer = () => {
-    asked.resolve();
-    return new Promise<never>(() => {});
-  };
-  stubGoogle({ "token-personal": () => answer(DENTIST), "token-work": noAnswer });
+  const askedPersonal = Promise.withResolvers<void>();
+  const askedWork = Promise.withResolvers<void>();
+  stubGoogle({
+    "token-personal": () => {
+      askedPersonal.resolve();
+      return answer(DENTIST);
+    },
+    "token-work": () => {
+      askedWork.resolve();
+      return new Promise<never>(() => {});
+    },
+  });
   vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout", "clearTimeout"] });
   const reading = calendarPart(config);
-  await asked.promise;
+  await Promise.all([askedPersonal.promise, askedWork.promise]);
+  // Lets the answer that did come be read before the clock moves on.
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
   await vi.advanceTimersByTimeAsync(4100);
   const { calendars, busyTimes } = await reading;
   expect(calendars.map(({ connection }) => connection.status)).toEqual(["ok", "failing"]);
