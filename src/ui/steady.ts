@@ -49,10 +49,6 @@ export function useGlide(): (elements: Iterable<Element>) => void {
     }
   });
   return (elements) => {
-    const hero = document.querySelector<HTMLElement>(".hero");
-    const before = new Map([...elements].map((element) => [element, topOf(element)]));
-    // Room kept by `useSteady` is given back here, as part of the slide.
-    hero?.style.removeProperty("min-height");
-    tops.current = before;
+    tops.current = new Map([...elements].map((element) => [element, topOf(element)]));
   };
 }

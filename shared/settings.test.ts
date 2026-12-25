@@ -10,7 +10,7 @@ test.each([
   ["a target written as text", { targetMinutes: "435" }],
   ["a missing block", { blockOrder: ["work", "diff"] }],
   ["a repeated block", { blockOrder: ["work", "work", "vitals", "move", "cycle"] }],
-  ["an unknown alert", { alerts: { ...DEFAULT_SETTINGS.alerts, other: true } }],
+  ["the alert switches of an older version", { alerts: { bedtime: true } }],
   ["an unknown field", { userId: "someone" }],
 ])("refuses %s", (_, change) => {
   expect(parseSettings({ ...DEFAULT_SETTINGS, ...change })).toBeNull();
