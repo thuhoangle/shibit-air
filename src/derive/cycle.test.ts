@@ -218,21 +218,18 @@ test("fits the curve to the cycle length and keeps a flat one inside the drawing
   expect(new Set(heights.map((height) => Math.round(height)))).toEqual(new Set([65]));
 });
 
-test("keeps phase names apart and on screen for every length", () => {
-  const halfWidths = { period: 25, after: 23, ovulation: 37.5, before: 31 };
+test("the phase names share every day of the cycle between them", () => {
   for (let length = 18; length <= 45; length += 1) {
-    const edges = phaseLabels(length).map(({ id, at }) => ({
-      left: at * 360 - halfWidths[id],
-      right: at * 360 + halfWidths[id],
-    }));
-    expect(edges[0]?.left).toBeGreaterThanOrEqual(0);
-    expect(edges.at(-1)?.right).toBeLessThanOrEqual(360);
-    for (const [index, edge] of edges.entries()) {
-      expect(edge.left).toBeGreaterThan(edges[index - 1]?.right ?? -1);
-    }
+    const labels = phaseLabels(length);
+    expect(labels.every(({ days }) => days > 0)).toBe(true);
+    expect(labels.reduce((sum, { days }) => sum + days, 0)).toBe(length);
   }
-  expect(phaseLabels(28)).toHaveLength(4);
-  expect(phaseLabels(22).map(({ id }) => id)).toEqual(["period", "ovulation", "before"]);
+  expect(phaseLabels(28).map(({ days }) => days)).toEqual([5, 7, 4, 12]);
+});
+
+test("leaves out the name of a time after the period that is too short for it", () => {
+  expect(phaseLabels(25).map(({ id }) => id)).toEqual(["period", "after", "ovulation", "before"]);
+  expect(phaseLabels(24).map(({ id }) => id)).toEqual(["period", "ovulation", "before"]);
 });
 
 test("compares each phase with the rest of finished cycles", () => {

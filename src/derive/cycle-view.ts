@@ -33,8 +33,8 @@ export type CycleDay = {
 
 export type Week = { readonly title: string; readonly days: readonly CycleDay[] };
 
-/** `at` is the middle of the name, as a share of the width. */
-export type PhaseLabel = { readonly id: PhaseId; readonly name: string; readonly at: number };
+/** `days` is the share of the width its name gets. */
+export type PhaseLabel = { readonly id: PhaseId; readonly name: string; readonly days: number };
 
 export type CurveView = {
   /** One height per cycle day in the 390×176 drawing. */
@@ -71,24 +71,17 @@ export type CycleView = {
 
 const pill = (text: string): Pill => ({ pill: text, tone: "screen" });
 
-/** Room between the middles of neighbouring names on a 360px screen, as shares of the width. */
-const ROOM = { period: 0.075, periodToAfter: 0.144, toOvulation: 0.179, toBefore: 0.2 } as const;
+const FEWEST_DAYS_NAMED = 4;
 
-/** Names sit under their phase, moved apart when short or long cycles would make them touch. */
+/** The time between the period and ovulation goes unnamed when it is too short to hold its name. */
 export function phaseLabels(length: number): PhaseLabel[] {
-  const middle = ({ first, last }: Phase) => (first + last - 1) / 2 / length;
-  const [period, after, ovulation, before] = phasesOf(length);
-  if (!period || !after || !ovulation || !before) return [];
-  const periodAt = Math.max(ROOM.period, middle(period));
-  const ovulationAt = Math.max(middle(ovulation), periodAt + ROOM.toOvulation);
-  const afterAt = Math.min(middle(after), ovulationAt - ROOM.toOvulation);
-  const labels = [
-    { id: period.id, name: period.name, at: periodAt },
-    { id: after.id, name: after.name, at: afterAt },
-    { id: ovulation.id, name: ovulation.name, at: ovulationAt },
-    { id: before.id, name: before.name, at: Math.max(middle(before), ovulationAt + ROOM.toBefore) },
-  ];
-  return labels.filter(({ id }) => id !== "after" || afterAt >= periodAt + ROOM.periodToAfter);
+  const named = phasesOf(length).filter(
+    ({ id, first, last }) => id !== "after" || last - first + 1 >= FEWEST_DAYS_NAMED,
+  );
+  return named.map(({ id, name, first }, index) => {
+    const next = named[index + 1]?.first ?? length + 1;
+    return { id, name, days: next - first };
+  });
 }
 
 function curveView(health: Health, cycle: CycleOnDate): CurveView | null {

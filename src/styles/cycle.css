@@ -55,18 +55,25 @@
   stroke-width: 5;
 }
 .cycle-phases {
-  position: relative;
-  height: 22px;
-  margin: 0 -24px;
+  display: grid;
+  column-gap: 8px;
   color: #3a1a2c;
   font-size: 14px;
   line-height: 20px;
-}
-.cycle-phases > span {
-  position: absolute;
-  width: 90px;
-  margin-left: -45px;
   text-align: center;
+  white-space: nowrap;
+}
+.cycle-phases > :first-child {
+  text-align: left;
+}
+/* The bold name sets the width, so marking another phase moves nothing. */
+.cycle-phases > span::after {
+  content: attr(data-name);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
 }
 .cycle-phases > .current {
   font-weight: 600;

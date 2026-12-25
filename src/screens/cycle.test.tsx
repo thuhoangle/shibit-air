@@ -94,3 +94,15 @@ test("uneven cycles show a range and no phases", () => {
   expect(screen.queryByText("Trước kỳ")).toBeNull();
   expect(button("Kỳ bắt đầu hôm nay")).toBeTruthy();
 });
+
+function sideOfDueDate(periodStarts: readonly LocalDate[]) {
+  render(<CycleScreen {...screenProps({ periodStarts })} />);
+  const side = screen.getByText(/^Dự đoán/).getAttribute("text-anchor");
+  cleanup();
+  return side;
+}
+
+test("the due date of a very late period is written away from the left edge", () => {
+  expect(sideOfDueDate(["2026-08-15", "2026-09-05", "2026-09-26"])).toBe("start");
+  expect(sideOfDueDate(["2026-10-26", "2026-11-23"])).toBe("end");
+});
