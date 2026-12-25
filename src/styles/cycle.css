@@ -1,0 +1,308 @@
+[data-theme="cycle"] {
+  --cycle-quiet: #6d4a58;
+  --cycle-rule: #f3e6ec;
+}
+.phase-period {
+  --phase: #d93078;
+  --phase-ink: #ffffff;
+}
+.phase-after {
+  --phase: #ffb3d0;
+  --phase-ink: #4a1029;
+}
+.phase-ovulation {
+  --phase: #7d58d6;
+  --phase-ink: #ffffff;
+}
+.phase-before {
+  --phase: #ffa3a5;
+  --phase-ink: #4a1a0a;
+}
+.phase-unknown {
+  --phase: #f1e9ed;
+  --phase-ink: #0e0e10;
+}
+
+.cycle-curve {
+  width: calc(100% + 48px);
+  margin: 18px -24px 0;
+  font-size: 13px;
+  font-weight: 600;
+  fill: #3a1a2c;
+}
+.cycle-line {
+  fill: none;
+  stroke: var(--pill);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.cycle-line.ahead {
+  stroke-opacity: 0.6;
+  stroke-width: 2.5;
+  stroke-dasharray: 1 7;
+}
+.cycle-mark {
+  fill: #ffffff;
+  stroke: #7d58d6;
+  stroke-width: 3;
+}
+.cycle-mark.next {
+  stroke: var(--pill);
+}
+.cycle-dot {
+  fill: #ffffff;
+  stroke: var(--phase);
+  stroke-width: 5;
+}
+.cycle-phases {
+  position: relative;
+  height: 22px;
+  margin: 0 -24px;
+  color: #3a1a2c;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cycle-phases > span {
+  position: absolute;
+  width: 90px;
+  margin-left: -45px;
+  text-align: center;
+}
+.cycle-phases > .current {
+  font-weight: 600;
+}
+.cycle-caption {
+  margin-top: 10px;
+  color: #5b3049;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cycle-caption + .cycle-caption {
+  margin-top: 4px;
+}
+
+.cycle-cards {
+  padding-top: 34px;
+}
+.cycle-week {
+  padding-bottom: 16px;
+}
+.cycle-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -8px -12px 0;
+}
+.cycle-week-head .icon-button {
+  color: var(--cycle-quiet);
+}
+.cycle-week-head .icon-button:disabled {
+  color: #d9b8c4;
+  cursor: default;
+}
+.cycle-week-head h2 {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.cycle-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0 -6px;
+}
+.cycle-day {
+  height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 24px;
+}
+.cycle-day[aria-pressed="true"] {
+  background: #fdeef4;
+}
+.cycle-day .weekday {
+  color: var(--cycle-quiet);
+  font-size: 13px;
+  line-height: 16px;
+}
+.cycle-day .number {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--phase);
+  border-radius: 18px;
+  background: var(--phase);
+  color: var(--phase-ink);
+  font-size: 16px;
+  line-height: 32px;
+  font-weight: 600;
+}
+.cycle-day.ahead .number {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink);
+}
+.cycle-day.marked .number {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px var(--phase);
+}
+.cycle-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px clamp(8px, calc(20vw - 64px), 14px);
+  margin-top: 8px;
+  color: var(--cycle-quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+.cycle-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--phase);
+}
+.cycle-week-note {
+  margin-top: 10px;
+  color: var(--cycle-quiet);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.cycle-advice {
+  padding-bottom: 16px;
+}
+.cycle-advice h2 {
+  margin-bottom: 12px;
+}
+.cycle-advice-row {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--cycle-rule);
+}
+.cycle-advice-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: #ffe6f0;
+  color: #c02468;
+}
+.cycle-advice-row .name,
+.cycle-advice-row .text {
+  display: block;
+}
+.cycle-advice-row .name {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 19px;
+}
+.cycle-advice-row .text {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.cycle-advice > p {
+  padding-top: 12px;
+  border-top: 1px solid var(--cycle-rule);
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cycle-body .card-note:first-of-type {
+  min-height: 42px;
+}
+.cycle-body h3 {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+.cycle-body dl {
+  margin: 6px 0 0;
+}
+.cycle-body dl > div {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+}
+.cycle-body dt {
+  color: var(--quiet);
+}
+.cycle-body dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.cycle-feelings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cycle-feelings button {
+  height: 44px;
+  padding: 0 17px;
+  border-radius: 22px;
+  background: #f6eff2;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+.cycle-feelings button[aria-pressed="true"] {
+  background: var(--pill);
+  color: #ffffff;
+}
+.cycle-button,
+.cycle-reason {
+  min-height: 56px;
+  border-radius: 28px;
+}
+.cycle-button {
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 600;
+}
+.cycle-button.remove {
+  background: #ececf0;
+  color: var(--ink);
+}
+.cycle-reason {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 21px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Keeps the sentence on its reserved lines on phones narrower than the design. */
+@media (max-width: 389px) {
+  .screen[data-theme="cycle"] .sentence {
+    font-size: 26px;
+    letter-spacing: -1.1px;
+  }
+  .cycle-legend {
+    font-size: 12px;
+  }
+}

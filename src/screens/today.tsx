@@ -2,12 +2,14 @@ import "#app/styles/today.css";
 import type { ReactNode } from "react";
 import { localMinuteOfDay } from "tinh-toan";
 import { visibleBlocks } from "#app/derive/blocks.ts";
+import { readCycle } from "#app/derive/cycle.ts";
 import type { Health } from "#app/derive/health.ts";
 import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
 import { WorkBlock } from "#app/screens/today/work-block.tsx";
 import { MoveBlock } from "#app/screens/today/move-block.tsx";
+import { CycleBlock } from "#app/screens/today/cycle-block.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
 import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
 import { BellIcon } from "#app/ui/icons.tsx";
@@ -22,7 +24,7 @@ const BLOCK_VIEWS: Record<Block, (props: { readonly health: Health }) => ReactNo
   diff: LastNightBlock,
   vitals: VitalsBlock,
   move: MoveBlock,
-  cycle: () => null,
+  cycle: CycleBlock,
 };
 
 export function TodayScreen({ health, actions }: ScreenProps) {
@@ -40,7 +42,7 @@ export function TodayScreen({ health, actions }: ScreenProps) {
       }
       hero={
         <div className="today-message">
-          <SentenceView sentence={nightSentence(health, null)} />
+          <SentenceView sentence={nightSentence(health, readCycle(health)?.day ?? null)} />
           <SentenceView sentence={adviceSentence(health)} />
         </div>
       }

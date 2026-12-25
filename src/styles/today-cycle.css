@@ -1,0 +1,22 @@
+.body-block.cycle {
+  background: #ffdfec;
+}
+.cycle .body-note {
+  color: #6d4a57;
+}
+.cycle-wave {
+  flex: 0 1 150px;
+  min-width: 0;
+  height: 76px;
+  overflow: visible;
+}
+.cycle-wave path {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.cycle-wave circle {
+  fill: #ffffff;
+  stroke: #0e0e10;
+  stroke-width: 4;
+}
