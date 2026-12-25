@@ -159,6 +159,8 @@ svg {
 
 .sentence {
   margin-top: 8px;
+  /* New wording must not make the browser scroll to keep its old words in place. */
+  overflow-anchor: none;
   color: var(--sky-quiet);
   font-size: 30px;
   line-height: 51px;
