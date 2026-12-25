@@ -1,5 +1,6 @@
 import { type LocalDate, localDate, localMinuteOfDay } from "tinh-toan";
-import { type Health, sleptLittle } from "#app/derive/health.ts";
+import type { Health } from "#app/derive/health.ts";
+import { sleptLittle } from "#app/derive/learning.ts";
 import {
   type Schedule,
   type Span,

@@ -97,12 +97,12 @@ function toNight(context: Context, night: SleepBlock): RhythmNight {
   const { health, usual, scale } = context;
   const { date, start, end, minutesAsleep, provisional } = night;
   const isLast = date === health.today;
-  const day = isLast ? "Đêm qua" : `Đêm ${shortDate(date)}`;
+  const day = isLast ? "Đêm qua" : `Sáng ${shortDate(date)}`;
   const slept = minutesAsleep === null ? "chưa rõ ngủ bao lâu" : `ngủ ${duration(minutesAsleep)}`;
   const [from = 0, to = 0] = spanOf(night);
   return {
     date,
-    title: `${day} ${timing(night, usual)}`,
+    title: `${day}${isLast ? "" : ","} ${timing(night, usual)}`,
     text: `${clockTime(start)} đến ${clockTime(end)}, ${slept}${provisional ? ", Google còn đang tính" : ""}.`,
     label: `${day}, ${slept}`,
     top: scale(from),

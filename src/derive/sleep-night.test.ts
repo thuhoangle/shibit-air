@@ -109,7 +109,7 @@ test("keeps the pill to the night and says when a nap is counted", () => {
 });
 
 test("has a state for a night that is missing, unclear or still being worked on", () => {
-  const missing = readSleepNight(withChange({ sleep: pastNights }));
+  const missing = readSleepNight(withChange({ sleep: pastNights, bandWear: null }));
   expect(missing).toMatchObject({ status: "no-night", sentence: ["Chưa có số của đêm qua."] });
   const changed = (change: Partial<SleepSession>) =>
     readSleepNight(
@@ -145,7 +145,7 @@ test("compares nothing during the first two weeks", () => {
   );
   expect(status).toBe("learning");
   expect(plainText(joined.sentence)).toBe(
-    "Bạn ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ. Ngủ sâu 58\u00a0phút. Thêm 5 đêm nữa là so được với mọi khi.",
+    "Bạn ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ. Ngủ sâu 58\u00a0phút.",
   );
   expect(joined.tiles.every(({ compared }) => compared === null)).toBe(true);
 });

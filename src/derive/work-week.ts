@@ -1,6 +1,7 @@
 import { type LocalDate, localDate } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
-import { type Health, average, datesEndingOn, median, sleptLittle } from "#app/derive/health.ts";
+import { type Health, average, datesEndingOn, median } from "#app/derive/health.ts";
+import { sleptLittle } from "#app/derive/learning.ts";
 import { type Span, isCovered, readSchedule } from "#app/derive/schedule.ts";
 import {
   WORK_END,

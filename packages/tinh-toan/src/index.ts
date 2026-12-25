@@ -1,4 +1,5 @@
 export * from "./balance.ts";
+export * from "./band-wear.ts";
 export * from "./bedtime.ts";
 export * from "./early-signal.ts";
 export * from "./google.ts";

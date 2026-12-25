@@ -1,5 +1,7 @@
 import type { Comparison, Position } from "tinh-toan";
-import { type Health, lastSleep, sleptLittle } from "#app/derive/health.ts";
+import { type Health, lastSleep } from "#app/derive/health.ts";
+import { readLearning, sleptLittle } from "#app/derive/learning.ts";
+import { type MissingNight, missingSentence, readMissingNight } from "#app/derive/missing-night.ts";
 import type { Pill, Sentence, SentencePart } from "#app/derive/sentence.ts";
 import { balanceWords } from "#app/derive/sleep-words.ts";
 import { eventDay, lateWords, planTonight } from "#app/derive/tonight.ts";
@@ -23,8 +25,9 @@ const sleepPill = (minutes: number): Pill => ({
 
 function sleepParts(health: Health): SentencePart[] {
   const sleep = lastSleep(health);
-  if (sleep.status === "missing") return ["Chưa có số của đêm qua."];
-  if (sleep.status === "no-minutes") {
+  const missing = readMissingNight(health);
+  if (missing) return [...missingSentence(health, missing, "sleep")];
+  if (sleep.status === "missing" || sleep.status === "no-minutes") {
     return ["Vòng có ghi giấc đêm qua, nhưng chưa rõ bạn ngủ bao lâu."];
   }
   const lead = sleep.status === "provisional" ? "Đêm qua bạn ngủ chừng " : "Đêm qua bạn ngủ ";
@@ -97,23 +100,37 @@ function cycleParts(cycleDay: number, readings: readonly Reading[]): SentencePar
 /** Last night in one sentence. `cycleDay` is null when it is unknown or switched off. */
 export function nightSentence(health: Health, cycleDay: number | null): Sentence {
   const readings = heartReadings(health);
+  const isEarly = !health.nightOn(health.today) || readLearning(health);
   const rest = [
     ...heartParts(readings),
-    ...(cycleDay === null ? [] : cycleParts(cycleDay, readings)),
+    ...(cycleDay === null || isEarly ? [] : cycleParts(cycleDay, readings)),
   ];
   return [...sleepParts(health), ...rest, ...(rest.length > 0 ? ["."] : [])];
 }
 
-function stepParts({ snapshot, today }: Health): SentencePart[] {
-  const steps = snapshot.steps.find(({ date }) => date === today)?.value;
+const stepsToday = ({ snapshot, today }: Health): number | undefined =>
+  snapshot.steps.find(({ date }) => date === today)?.value;
+
+const stepsLeft = (steps: number): Pill => ({
+  pill: `${wholeNumber(STEP_GOAL - steps)} bước`,
+  tone: "move",
+  to: "/van-dong",
+});
+
+function stepParts(health: Health): SentencePart[] {
+  const steps = stepsToday(health);
   if (steps === undefined) return ["."];
   if (steps >= STEP_GOAL) return [", bước chân đã đủ."];
-  const left: Pill = {
-    pill: `${wholeNumber(STEP_GOAL - steps)} bước`,
-    tone: "move",
-    to: "/van-dong",
-  };
-  return [", thêm ", left, " là đủ."];
+  return [", thêm ", stepsLeft(steps), " là đủ."];
+}
+
+/** The steps when nothing can be said about how hard to go today. */
+function stepsAlone(health: Health, missing: MissingNight | null): SentencePart[] {
+  const steps = stepsToday(health);
+  // The band still holds steps it has not sent, so the count would be too low.
+  if (steps === undefined || missing?.status === "not-synced") return [];
+  if (steps >= STEP_GOAL) return [{ strong: "Bước chân đã đủ." }];
+  return [{ strong: "Thêm " }, stepsLeft(steps), " là đủ."];
 }
 
 function tonightParts(health: Health): SentencePart[] {
@@ -130,7 +147,19 @@ function tonightParts(health: Health): SentencePart[] {
   return [" Tối ", before, ` để dậy ${clockTime(plan.wake)}.`];
 }
 
+/** Opens the sentence instead of following the steps. */
+function tonightAlone(health: Health): SentencePart[] {
+  const [lead, ...others] = tonightParts(health);
+  if (typeof lead !== "string") return others;
+  return [lead.trimStart().replace(/^Tối /, "Tối nay "), ...others];
+}
+
 export function adviceSentence(health: Health): Sentence {
+  const missing = readMissingNight(health);
+  if (missing || readLearning(health)) {
+    const steps = stepsAlone(health, missing);
+    return steps.length > 0 ? [...steps, ...tonightParts(health)] : tonightAlone(health);
+  }
   const isUnusual = signalOn(health, health.today).status === "different-from-usual";
   const strong =
     isUnusual || sleptLittle(health) ? "Hôm nay đi nhẹ thôi" : "Hôm nay cứ như mọi ngày";

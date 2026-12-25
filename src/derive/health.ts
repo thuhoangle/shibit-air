@@ -69,12 +69,6 @@ export function lastSleep({ today, nightOn, balance }: Health): LastSleep {
   };
 }
 
-/** Sleep short enough last night that the advice should be gentler. */
-export function sleptLittle(health: Health): boolean {
-  const sleep = lastSleep(health);
-  return sleep.status === "ok" && sleep.differenceMinutes <= -45;
-}
-
 export function valueOn(health: Health, measure: Measure, date: LocalDate): number | null {
   return health.snapshot.daily[measure].find((entry) => entry.date === date)?.value ?? null;
 }

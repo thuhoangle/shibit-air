@@ -9,7 +9,7 @@ export function MoveBlock({ health }: { readonly health: Health }) {
   return (
     <Link to="/van-dong" className="body-block move">
       <span className="body-text">
-        <span className="body-note">Vận động 7 ngày</span>
+        <span className="body-note">{card.title}</span>
         <span className="body-value">{card.total} phút</span>
         <span className="body-note">{card.note}</span>
       </span>

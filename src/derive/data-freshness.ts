@@ -60,7 +60,7 @@ function lacksLastNight(health: Health, newest: LocalDate | null): boolean {
 }
 
 function nightText(newest: LocalDate | null): string {
-  return newest ? `Đêm mới nhất có số là ${shortDate(newest)}` : "Chưa có số của đêm nào";
+  return newest ? `Đêm gần nhất có số là sáng ${shortDate(newest)}` : "Chưa có số của đêm nào";
 }
 
 const SEND_NIGHTS = "Nếu có đeo vòng khi ngủ, mở app Google Health trên iPhone để vòng gửi số.";

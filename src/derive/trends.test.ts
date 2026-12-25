@@ -110,7 +110,7 @@ describe("missing nights", () => {
 
   test("an older last night is named by its date", () => {
     const view = withHrv(sample.daily.hrv.slice(0, -4));
-    expect(sentence(view, "hrv")).toContain("Đêm gần nhất, 21/12, 41 ms");
+    expect(sentence(view, "hrv")).toContain("Đêm gần nhất, sáng 21/12, 41 ms");
   });
 
   test("a gap breaks the line and keeps the other nights in place", () => {
