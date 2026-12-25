@@ -15,8 +15,8 @@ fi
 
 configs=(.gitleaks.toml .gitleaks-private.toml)
 options=(--redact --no-banner --log-level warn --verbose --ignore-gitleaks-allow)
-private_files='(^|/)(\.env(\.[^/]+)?|\.dev\.vars(\.[^/]+)?|(\.data|\.wrangler|exports|screenshots?)/.+|[^/]+\.(sqlite3?(-[a-z]+)?|db|ics|csv|fit|tcx|gpx|pem|key|p12))$'
-example_files='(^|/)\.(env|dev\.vars)\.example$'
+private_files='(^|/)(\.env(\.[^/]+)?|\.dev\.vars(\.[^/]+)?|(\.data|\.wrangler|exports|screenshots?)/.+|[^/]+\.(sqlite3?(-[a-z]+)?|db|ics|csv|tsv|xlsx?|numbers|json|xml|zip|gz|tgz|fit|tcx|gpx|pem|key|p12))$'
+allowed_files='(^|/)\.(env|dev\.vars)\.example$|^(packages/[^/]+/)?(package(-lock)?|tsconfig(\.[a-z]+)?|\.ox(fmt|lint)rc)\.json$'
 
 scan_text() {
   local text config
@@ -46,7 +46,7 @@ refuse_real_addresses() {
 refuse_private_files() {
   local paths private
   paths=$(tr '\0' '\n')
-  private=$(grep -Ei "$private_files" <<<"$paths" | grep -Eiv "$example_files" || true)
+  private=$(grep -Ei "$private_files" <<<"$paths" | grep -Eiv "$allowed_files" || true)
   if [[ -n "$private" ]]; then
     echo "guard: loại file này không được commit (private-file):" >&2
     echo "$private" >&2
