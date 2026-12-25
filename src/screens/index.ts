@@ -3,6 +3,7 @@ import type { Health } from "#app/derive/health.ts";
 import { MoveScreen } from "#app/screens/move.tsx";
 import { pendingScreen } from "#app/screens/pending.tsx";
 import { TodayScreen } from "#app/screens/today.tsx";
+import { TrendsScreen } from "#app/screens/trends.tsx";
 import { WorkScreen } from "#app/screens/work.tsx";
 import type { Actions } from "#app/store.ts";
 import type { Path } from "#app/ui/router.ts";
@@ -13,7 +14,7 @@ export const SCREENS: Record<Path, ComponentType<ScreenProps>> = {
   "/": TodayScreen,
   "/giac-ngu": pendingScreen("Giấc ngủ", "sleep"),
   "/van-dong": MoveScreen,
-  "/xu-huong": pendingScreen("Xu hướng", "hrv"),
+  "/xu-huong": TrendsScreen,
   "/cong-viec": WorkScreen,
   "/cai-dat": pendingScreen("Cài đặt", "settings"),
   "/chu-ky": pendingScreen("Chu kỳ", "cycle"),

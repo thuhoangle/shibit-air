@@ -28,7 +28,7 @@ const PILL_ART: Record<PillIcon, React.ReactNode> = {
   ),
 };
 
-function PillView({ pill, tone, icon, to }: Pill) {
+function PillView({ pill, tone, icon, to, search }: Pill) {
   const content = (
     <>
       {icon && PILL_ART[icon]}
@@ -37,7 +37,7 @@ function PillView({ pill, tone, icon, to }: Pill) {
   );
   const className = `pill pill-${tone}`;
   return to ? (
-    <Link to={to} className={className}>
+    <Link to={to} search={search} className={className}>
       {content}
     </Link>
   ) : (

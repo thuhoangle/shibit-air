@@ -3,7 +3,7 @@ import { type Path, navigate } from "#app/ui/router.ts";
 
 type Props = Omit<ComponentProps<"a">, "href" | "onClick"> & {
   readonly to: Path;
-  readonly search?: string;
+  readonly search?: string | undefined;
 };
 
 export function Link({ to, search = "", children, ...rest }: Props) {

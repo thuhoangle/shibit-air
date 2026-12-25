@@ -1,0 +1,147 @@
+/* Hidden copies of the other wordings share the cell, so nothing below moves when it changes. */
+.trend-sentence,
+.trend-headline {
+  display: grid;
+}
+.trend-sentence > *,
+.trend-headline > * {
+  grid-area: 1 / 1;
+}
+.sizer {
+  visibility: hidden;
+}
+.trend-tabs {
+  --track: rgba(255, 255, 255, 0.5);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+  margin: 18px 0 0;
+  border: 0;
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--track);
+}
+.trend-tabs button {
+  height: 44px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.trend-tabs button[aria-pressed="true"] {
+  background: var(--pill);
+  color: #ffffff;
+}
+
+.trend-chart {
+  position: relative;
+  margin-top: 20px;
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.trend-chart input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.trend-chart:has(input:focus-visible) {
+  outline: 3px solid var(--pill);
+  outline-offset: 4px;
+}
+.trend-band {
+  fill: var(--band);
+}
+.trend-line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.trend-chart .inside {
+  fill: var(--inside);
+}
+.trend-chart .outside {
+  fill: var(--outside);
+}
+
+.trend-reading {
+  min-height: 72px;
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.trend-headline {
+  font-weight: 600;
+}
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 15px;
+  color: var(--sky-quiet);
+}
+.trend-legend > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.band-key {
+  width: 18px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--band);
+}
+.outside-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--outside);
+}
+
+.trend-cards {
+  padding-top: 96px;
+}
+.late-nights {
+  --shorter: #cf3048;
+  padding-bottom: 8px;
+}
+.late-nights table {
+  width: 100%;
+  margin-top: 14px;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: right;
+}
+.late-nights :is(th, td) {
+  width: 116px;
+  padding: 0;
+}
+.late-nights :is(th, td):first-child {
+  width: auto;
+  text-align: left;
+}
+.late-nights thead :is(th, td) {
+  padding-bottom: 8px;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.late-nights tbody :is(th, td) {
+  height: 48px;
+  border-top: 1px solid var(--rule);
+  font-size: 16px;
+  font-weight: 600;
+}
+.late-nights tbody th {
+  font-weight: 400;
+}
+.late-nights .shorter {
+  color: var(--shorter);
+}

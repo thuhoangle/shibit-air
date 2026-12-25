@@ -1,6 +1,8 @@
 import type { Position } from "tinh-toan";
 import { describe, expect, test } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
+import { plainText } from "#app/derive/sentence.ts";
+import { readTrend } from "#app/derive/trends.ts";
 import { readVitalCard } from "#app/derive/vital-card.ts";
 import { printSleep, printVital } from "#app/derive/vitals.ts";
 import { createSample } from "#shared/sample.ts";
@@ -30,13 +32,17 @@ describe("a printed value agrees with the printed band", () => {
     });
   });
 
-  test("the vital card uses it", () => {
+  test("the trend and the vital card use it", () => {
     const sample = createSample();
     const hrv = sample.daily.hrv.map(({ date }) => ({
       date,
       value: date === "2026-12-25" ? 41.6 : 45,
     }));
     const health = readHealth({ ...sample, daily: { ...sample.daily, hrv } }, 0);
+    const { sentence, chart } = readTrend(health, "hrv");
+    expect(plainText(sentence)).toContain("Đêm qua 41,6 ms, dưới mức quen.");
+    expect(chart?.band?.text).toBe("42–48 ms");
+    expect(chart?.nights.at(-1)?.label).toContain("41,6 ms");
     const area = { nights: 14, left: 0, right: 100, bandTop: 85, bandHeight: 30 };
     expect(readVitalCard(health, "hrv", area)).toMatchObject({
       value: "41,6",

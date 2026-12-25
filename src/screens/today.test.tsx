@@ -43,3 +43,12 @@ test("offers another try after a failed load", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
   expect(await screen.findByText("Số liệu mẫu")).toBeTruthy();
 });
+
+test("opens the matching measure from the numbers in the sentence", async () => {
+  render(<App />);
+  const link = await screen.findByRole("link", { name: "61" });
+  expect(link.getAttribute("href")).toBe("/xu-huong?chi-so=tim-nghi");
+  expect(screen.getByRole("link", { name: "38" }).getAttribute("href")).toBe(
+    "/xu-huong?chi-so=hrv",
+  );
+});

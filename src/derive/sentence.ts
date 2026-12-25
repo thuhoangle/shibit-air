@@ -8,6 +8,7 @@ export type Pill = {
   readonly tone: PillTone;
   readonly icon?: PillIcon;
   readonly to?: Path;
+  readonly search?: string;
 };
 
 /** Plain text is drawn muted; `strong` text and pills carry the point of the sentence. */
