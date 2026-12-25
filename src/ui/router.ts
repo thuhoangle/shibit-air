@@ -17,6 +17,14 @@ const notify = () => {
   for (const listener of listeners) listener();
 };
 
+let isFollowed = false;
+window.addEventListener("popstate", () => {
+  isFollowed = false;
+});
+
+/** False on opening the app and after Back, where the browser shows its own movement. */
+export const arrivedByLink = (): boolean => isFollowed;
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   window.addEventListener("popstate", listener);
@@ -34,6 +42,7 @@ export function navigate(to: Path, search = ""): void {
   const isSameScreen = window.location.pathname === to;
   window.history.pushState(null, "", `${to}${search}`);
   if (!isSameScreen || search === "") window.scrollTo(0, 0);
+  isFollowed = true;
   notify();
 }
 

@@ -418,6 +418,15 @@ button .faces {
   justify-content: center;
   color: #74748a;
 }
+/* While it is held, the quick press from the base styles stays in charge. */
+.tab:not(:active) {
+  transition:
+    scale 200ms var(--ease-out),
+    color 150ms ease-out;
+}
+.tab svg {
+  transition: stroke-width 150ms ease-out;
+}
 .tab.current {
   color: var(--accent);
 }

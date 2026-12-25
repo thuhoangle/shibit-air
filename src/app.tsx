@@ -4,6 +4,7 @@ import { SCREENS, type ScreenProps } from "#app/screens/index.ts";
 import { usePhoneTimeZone } from "#app/push.ts";
 import { type Loading, type Store, useStore } from "#app/store.ts";
 import { Nav } from "#app/ui/nav.tsx";
+import { usePageFade } from "#app/ui/page-fade.ts";
 import { usePath } from "#app/ui/router.ts";
 import { useClock } from "#app/ui/use-clock.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
@@ -22,6 +23,7 @@ type ReadyProps = Pick<ScreenProps, "actions"> &
 function Ready({ snapshot, missedRead, actions }: ReadyProps) {
   const now = useClock();
   const path = usePath();
+  usePageFade(path);
   const health = useMemo(() => readHealth(snapshot, now, missedRead), [snapshot, now, missedRead]);
   const CurrentScreen = SCREENS[path];
   return (
