@@ -26,6 +26,7 @@ export function createApp(overrides: Partial<Config> = {}) {
     GOOGLE_CLIENT_ID: "client-id",
     GOOGLE_CLIENT_SECRET: "client-secret",
     TOKEN_KEY: Buffer.alloc(32, 7).toString("base64"),
+    PUSH_KEY: "",
     ...overrides,
   } as Config;
   return { config, sqlite };
@@ -74,8 +75,8 @@ export async function snapshotOf(email: string, config: Config): Promise<Snapsho
   return (await response.json()) as Snapshot;
 }
 
-export async function runCron(config: Config, now = Date.now()): Promise<void> {
-  await worker.scheduled({ scheduledTime: now } as never, config as never, {} as never);
+export async function runCron(config: Config, now = Date.now(), cron = "7 * * * *"): Promise<void> {
+  await worker.scheduled({ scheduledTime: now, cron } as never, config as never, {} as never);
 }
 
 export type Outgoing = { readonly url: URL; readonly init: RequestInit | undefined };

@@ -1,6 +1,7 @@
 import type { LocalDate } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { isLocalDate, parseFeelings } from "#shared/input.ts";
+import { type PushState, parsePushDevice } from "#shared/push.ts";
 import { createSample } from "#shared/sample.ts";
 import { ALERT_RULES, type AlertRule, parseSettings } from "#shared/settings.ts";
 import { hasCalendar, removeCalendar, switchCalendar } from "#worker/calendar-store.ts";
@@ -8,6 +9,7 @@ import type { Config } from "#worker/config.ts";
 import { forgetHealth } from "#worker/health-connection.ts";
 import { HttpError, noContent } from "#worker/http.ts";
 import { type SignInTarget, finishSignIn, startSignIn } from "#worker/oauth.ts";
+import { listOwnDevices, moveDevices, removeOwnDevice, saveDevice } from "#worker/push-store.ts";
 import {
   addPeriodStart,
   dismissAlert,
@@ -19,6 +21,7 @@ import {
 } from "#worker/records.ts";
 import { saveSampleSwitch } from "#worker/sample-calendars.ts";
 import { readSnapshot } from "#worker/snapshot.ts";
+import { readPublicKey } from "#worker/web-push.ts";
 
 export type Call = {
   readonly request: Request;
@@ -82,8 +85,7 @@ function ruleOf({ parameters }: Call): AlertRule {
   return rule;
 }
 
-function timeZoneOf({ url }: Call): string {
-  const timeZone = url.searchParams.get("timeZone") ?? DEFAULT_TIME_ZONE;
+function checkTimeZone(timeZone: string): string {
   // Intl also accepts plain offsets, which know nothing about daylight saving time.
   if (/^[+-]/.test(timeZone)) throw badInput();
   try {
@@ -93,6 +95,9 @@ function timeZoneOf({ url }: Call): string {
     throw badInput();
   }
 }
+
+const timeZoneOf = ({ url }: Call): string =>
+  checkTimeZone(url.searchParams.get("timeZone") ?? DEFAULT_TIME_ZONE);
 
 async function calendarTargetOf({ url, config, userId }: Call): Promise<SignInTarget> {
   const calendarId = url.searchParams.get("id");
@@ -137,6 +142,24 @@ async function deleteCalendar({ config, userId, parameters }: Call): Promise<Res
   return noContent();
 }
 
+async function readPush({ config, userId }: Call): Promise<Response> {
+  const state: PushState = {
+    publicKey: config.DATA_SOURCE === "real" ? readPublicKey(config) : null,
+    devices: await listOwnDevices(config.DB, userId),
+  };
+  return Response.json(state);
+}
+
+async function changePush({ request, url, config, userId }: Call): Promise<Response> {
+  const device = parsePushDevice(await readJson(request));
+  if (!device) throw badInput();
+  checkTimeZone(device.timeZone);
+  const { bedtime, body } = device.switches;
+  if (bedtime || body) await saveDevice(config.DB, userId, device, url.origin);
+  else await removeOwnDevice(config.DB, userId, device.endpoint);
+  return noContent();
+}
+
 /** Runs a change to the user's own entries, in the sample's or the real records. */
 function change(write: (db: D1Database, owner: string, call: Call) => Promise<void>): Handler {
   return async (call) => {
@@ -152,6 +175,7 @@ const ROUTES: readonly Route[] = [
       GET: async (call) => {
         const { config, userId } = call;
         const query = { userId, now: Date.now(), timeZone: timeZoneOf(call) };
+        await moveDevices(config.DB, userId, query.timeZone);
         return Response.json(await readSnapshot(config, query));
       },
     },
@@ -218,6 +242,7 @@ const ROUTES: readonly Route[] = [
         startSignIn(call.config, call.userId, await calendarTargetOf(call), call.url.origin),
     },
   },
+  { path: "push", methods: { GET: readPush, PUT: changePush } },
   { path: "calendars/:id", methods: { PUT: changeCalendar, DELETE: deleteCalendar } },
 ];
 

@@ -1,0 +1,114 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  NOTICE_KINDS,
+  type NoticeKind,
+  type NoticeSwitches,
+  type PushDevice,
+  type PushState,
+} from "#shared/push.ts";
+
+const ALL_OFF: NoticeSwitches = { bedtime: false, body: false };
+
+export type PushProblem = "not-installed" | "not-ready" | "denied" | "failed";
+
+export type Push = {
+  readonly status: "loading" | "ready" | "unavailable";
+  readonly switches: NoticeSwitches;
+  readonly problem: PushProblem | null;
+  readonly isBusy: boolean;
+  readonly flip: (kind: NoticeKind) => void;
+};
+
+type View = Pick<Push, "status" | "switches" | "problem"> & { readonly publicKey: string | null };
+
+const START: View = { status: "loading", switches: ALL_OFF, problem: null, publicKey: null };
+
+/** iOS offers these only to an app opened from the Home Screen. */
+const canReceive = () => "serviceWorker" in navigator && "PushManager" in window;
+
+async function currentSubscription(): Promise<PushSubscription | null> {
+  if (Notification.permission !== "granted") return null;
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) ?? null;
+}
+
+async function readView(): Promise<View> {
+  if (!canReceive()) return { ...START, status: "unavailable", problem: "not-installed" };
+  const [response, subscription] = await Promise.all([fetch("/api/push"), currentSubscription()]);
+  if (!response.ok) throw new Error(`push settings ${response.status}`);
+  const { publicKey, devices } = (await response.json()) as PushState;
+  if (publicKey === null) return { ...START, status: "unavailable", problem: "not-ready" };
+  const own = devices.find(({ endpoint }) => endpoint === subscription?.endpoint);
+  const problem = Notification.permission === "denied" ? "denied" : null;
+  return { status: "ready", switches: own?.switches ?? ALL_OFF, problem, publicKey };
+}
+
+async function subscribe(publicKey: string): Promise<PushSubscription> {
+  await navigator.serviceWorker.register("/sw.js");
+  const { pushManager } = await navigator.serviceWorker.ready;
+  return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+}
+
+function describe(subscription: PushSubscription, switches: NoticeSwitches): PushDevice {
+  const { keys = {} } = subscription.toJSON();
+  return {
+    endpoint: subscription.endpoint,
+    p256dh: keys["p256dh"] ?? "",
+    auth: keys["auth"] ?? "",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    switches,
+  };
+}
+
+async function save(publicKey: string, switches: NoticeSwitches): Promise<void> {
+  const subscription = (await currentSubscription()) ?? (await subscribe(publicKey));
+  const response = await fetch("/api/push", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(describe(subscription, switches)),
+  });
+  if (!response.ok) throw new Error(`push settings ${response.status}`);
+  if (NOTICE_KINDS.every((kind) => !switches[kind])) await subscription.unsubscribe();
+}
+
+/** The notification switches of this phone. */
+export function usePush(): Push {
+  const [view, setView] = useState(START);
+  const [isBusy, setIsBusy] = useState(false);
+
+  useEffect(() => {
+    let isShown = true;
+    const show = (next: View) => {
+      if (isShown) setView(next);
+    };
+    readView().then(show, () => show({ ...START, status: "unavailable", problem: "failed" }));
+    return () => {
+      isShown = false;
+    };
+  }, []);
+
+  const flip = useCallback(
+    async (kind: NoticeKind) => {
+      const { publicKey, switches } = view;
+      if (publicKey === null || isBusy) return;
+      setIsBusy(true);
+      try {
+        // iOS accepts the question only as the first thing a tap leads to.
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          setView({ ...view, problem: permission === "denied" ? "denied" : null });
+          return;
+        }
+        const next = { ...switches, [kind]: !switches[kind] };
+        await save(publicKey, next);
+        setView({ ...view, switches: next, problem: null });
+      } catch {
+        setView({ ...view, problem: "failed" });
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [view, isBusy],
+  );
+  return { ...view, isBusy, flip: (kind) => void flip(kind) };
+}
