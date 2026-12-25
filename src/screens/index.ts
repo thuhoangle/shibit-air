@@ -1,0 +1,19 @@
+import type { ComponentType } from "react";
+import type { Health } from "#app/derive/health.ts";
+import { pendingScreen } from "#app/screens/pending.tsx";
+import { TodayScreen } from "#app/screens/today.tsx";
+import type { Actions } from "#app/store.ts";
+import type { Path } from "#app/ui/router.ts";
+
+export type ScreenProps = { readonly health: Health; readonly actions: Actions };
+
+export const SCREENS: Record<Path, ComponentType<ScreenProps>> = {
+  "/": TodayScreen,
+  "/giac-ngu": pendingScreen("Giấc ngủ", "sleep"),
+  "/van-dong": pendingScreen("Vận động", "move"),
+  "/xu-huong": pendingScreen("Xu hướng", "hrv"),
+  "/cong-viec": pendingScreen("Công việc", "work"),
+  "/cai-dat": pendingScreen("Cài đặt", "settings"),
+  "/chu-ky": pendingScreen("Chu kỳ", "cycle"),
+  "/canh-bao": pendingScreen("Cảnh báo", "alerts"),
+};

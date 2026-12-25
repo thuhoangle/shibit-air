@@ -1,0 +1,63 @@
+import { expect, test } from "vitest";
+import { readHealth } from "#app/derive/health.ts";
+import { mergeSpans, readSchedule } from "#app/derive/schedule.ts";
+import { planTonight } from "#app/derive/tonight.ts";
+import { clockTime } from "#shared/format.ts";
+import { createSample } from "#shared/sample.ts";
+import type { CalendarLabel, Snapshot } from "#shared/snapshot.ts";
+
+const sample = createSample();
+const at = (time: string) => Date.parse(`${time}:00+07:00`);
+const read = (change: Partial<Snapshot>) => readHealth({ ...sample, ...change }, 0);
+const only = (label: CalendarLabel) =>
+  read({ calendars: sample.calendars.map((item) => ({ ...item, isOn: item.label === label })) });
+const [first] = sample.calendars;
+if (!first) throw new Error("the sample has no calendar");
+
+test("merges overlaps from two calendars but keeps back-to-back times apart", () => {
+  expect(
+    mergeSpans([
+      { start: 30, end: 40 },
+      { start: 0, end: 10 },
+      { start: 5, end: 20 },
+      { start: 6, end: 8 },
+      { start: 20, end: 25 },
+    ]),
+  ).toEqual([
+    { start: 0, end: 20 },
+    { start: 20, end: 25 },
+    { start: 30, end: 40 },
+  ]);
+});
+
+test("a personal time at 8:00 sets tonight's bedtime only while that calendar is on", () => {
+  expect(clockTime(planTonight(read({})).bedtime)).toBe("0:15");
+  expect(clockTime(planTonight(only("personal")).bedtime)).toBe("0:15");
+  expect(clockTime(planTonight(only("work")).bedtime)).toBe("2:45");
+});
+
+test("tells no calendar from every calendar switched off", () => {
+  expect(readSchedule(read({ calendars: [] }))).toMatchObject({ status: "not-connected" });
+  const off = sample.calendars.map((item) => ({ ...item, isOn: false }));
+  expect(readSchedule(read({ calendars: off }))).toMatchObject({ status: "all-off", busy: [] });
+});
+
+test("names a blocked calendar and keeps using the others", () => {
+  const calendars = sample.calendars.map((item) =>
+    item.label === "work" ? { ...item, connection: { status: "blocked" as const } } : item,
+  );
+  const schedule = readSchedule(read({ calendars }));
+  expect(schedule.problems.map(({ label }) => label)).toEqual(["work"]);
+  expect(schedule.status).toBe("ok");
+});
+
+test("leaves out whole days and unknown calendars", () => {
+  const busyTimes = [
+    { sourceId: first.id, start: at("2026-12-26T00:00"), end: at("2026-12-27T00:00") },
+    { sourceId: "khong-co", start: at("2026-12-26T07:00"), end: at("2026-12-26T08:00") },
+    { sourceId: first.id, start: at("2026-12-26T09:00"), end: at("2026-12-26T10:00") },
+  ];
+  expect(readSchedule(read({ busyTimes })).busy).toEqual([
+    { start: at("2026-12-26T09:00"), end: at("2026-12-26T10:00") },
+  ]);
+});

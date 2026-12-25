@@ -1,0 +1,51 @@
+import "#app/styles/today.css";
+import type { ReactNode } from "react";
+import { localMinuteOfDay } from "tinh-toan";
+import { visibleBlocks } from "#app/derive/blocks.ts";
+import type { Health } from "#app/derive/health.ts";
+import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
+import type { ScreenProps } from "#app/screens/index.ts";
+import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
+import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
+import { BellIcon } from "#app/ui/icons.tsx";
+import { Link } from "#app/ui/link.tsx";
+import { Screen } from "#app/ui/screen.tsx";
+import { SentenceView } from "#app/ui/sentence.tsx";
+import type { Block } from "#shared/settings.ts";
+
+const BLOCK_VIEWS: Record<Block, (props: { readonly health: Health }) => ReactNode> = {
+  work: () => null,
+  diff: LastNightBlock,
+  vitals: VitalsBlock,
+  move: () => null,
+  cycle: () => null,
+};
+
+export function TodayScreen({ health }: ScreenProps) {
+  const { settings } = health.snapshot;
+  return (
+    <Screen
+      title={greeting(localMinuteOfDay(health.now))}
+      theme="today"
+      health={health}
+      aside={
+        <Link to="/canh-bao" className="icon-button" aria-label="Cảnh báo">
+          <BellIcon size={23} />
+        </Link>
+      }
+      hero={
+        <div className="today-message">
+          <SentenceView sentence={nightSentence(health, null)} />
+          <SentenceView sentence={adviceSentence(health)} />
+        </div>
+      }
+    >
+      <div className="today-blocks">
+        {visibleBlocks(settings).map((block) => {
+          const View = BLOCK_VIEWS[block];
+          return <View key={block} health={health} />;
+        })}
+      </div>
+    </Screen>
+  );
+}

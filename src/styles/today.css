@@ -1,0 +1,144 @@
+.today-message {
+  min-height: 560px;
+  padding-bottom: 24px;
+}
+.today-message .sentence + .sentence {
+  margin-top: 14px;
+}
+.today-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.block-title {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+.block-note {
+  display: block;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.night-block {
+  padding: 22px 24px 87px;
+  border-radius: 36px;
+  color: #ffffff;
+  background:
+    radial-gradient(
+      250px 60px at 78% 100%,
+      rgba(255, 226, 190, 0.95) 0%,
+      rgba(255, 190, 150, 0.4) 50%,
+      rgba(255, 190, 150, 0) 100%
+    ),
+    linear-gradient(0deg, #ffd0b3 0, #c79bbd 42px, #5c57a6 80px, transparent 122px),
+    linear-gradient(180deg, #15162f 0, #262a66 33%, #3f4595 69%);
+}
+.night-block .block-note {
+  color: #d5d8f5;
+}
+.night-rows {
+  display: block;
+  margin-top: 10px;
+}
+.night-row {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+}
+.night-time {
+  width: 88px;
+  flex-shrink: 0;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -1.1px;
+}
+.night-title {
+  display: block;
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 16px;
+}
+.vital {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  height: 176px;
+  padding: 16px 18px;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: var(--card-shadow);
+  font-size: 14px;
+  line-height: 18px;
+}
+.vital.resting {
+  --vital: #e03e52;
+  --vital-band: #fdecee;
+}
+.vital.hrv {
+  --vital: #7048e8;
+  --vital-band: #f0ebfe;
+}
+.vital-chart {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  overflow: visible;
+  fill: var(--vital);
+}
+.vital-chart .band {
+  fill: var(--vital-band);
+}
+.vital-chart .vital-line {
+  fill: none;
+  stroke: var(--vital);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.vital-chart .last {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.vital-chart .last.unusual {
+  fill: #e8590c;
+}
+.vital-head {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+.verdict.unusual {
+  color: var(--different);
+  font-weight: 600;
+}
+.vital-value {
+  position: relative;
+  display: block;
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -1.5px;
+}
+.vital-value .unit {
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.vital-usual {
+  position: relative;
+  color: var(--quiet);
+}
