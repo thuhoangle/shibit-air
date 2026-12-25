@@ -333,6 +333,6 @@ export function createSample(): Snapshot {
     periodStarts: SAMPLE_PERIOD_STARTS,
     feelings: [{ date: TODAY, names: ["Mệt"] }],
     dismissedAlerts: [],
-    settings: DEFAULT_SETTINGS,
+    settings: { ...DEFAULT_SETTINGS, normalWakeMinute: 540 },
   };
 }

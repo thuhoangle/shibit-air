@@ -30,18 +30,18 @@ function planEarly(
 
 describe("planBedtime", () => {
   it.each([
-    ["no event", [], "2026-12-25T10:00", "2026-12-25T02:45"],
-    ["an event at 8:00", ["2026-12-25T08:00"], "2026-12-25T07:30", "2026-12-25T00:15"],
-    ["an event at 10:30", ["2026-12-25T10:30"], "2026-12-25T10:00", "2026-12-25T02:45"],
-  ])("defaults to waking at 10:00 with 30 minutes to get ready: %s", (_, events, wake, bed) => {
+    ["no event", [], "2026-12-25T07:00", "2026-12-24T23:45"],
+    ["an event at 7:00", ["2026-12-25T07:00"], "2026-12-25T06:30", "2026-12-24T23:15"],
+    ["an event at 7:30", ["2026-12-25T07:30"], "2026-12-25T07:00", "2026-12-24T23:45"],
+  ])("defaults to waking at 7:00 with 30 minutes to get ready: %s", (_, events, wake, bed) => {
     const plan = planBedtime(input("2026-12-24T21:00", events));
     expect(clock(plan.wake)).toBe(wake);
     expect(clock(plan.bedtime)).toBe(bed);
   });
 
   it("moves the start of a new day along with the normal wake time", () => {
-    expect(wakeAt("2026-12-25T06:59")).toBe("2026-12-25T10:00");
-    expect(wakeAt("2026-12-25T07:00")).toBe("2026-12-26T10:00");
+    expect(wakeAt("2026-12-25T03:59")).toBe("2026-12-25T07:00");
+    expect(wakeAt("2026-12-25T04:00")).toBe("2026-12-26T07:00");
   });
 });
 
