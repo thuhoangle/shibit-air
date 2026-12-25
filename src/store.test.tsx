@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "#app/app.tsx";
 import { useStore } from "#app/store.ts";
 import { createSample } from "#shared/sample.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
@@ -57,6 +58,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+const tired = () => screen.getByRole("button", { name: "Mệt" });
 
 async function openStore(change: Partial<Snapshot> = {}) {
   const { result } = renderHook(useStore);
@@ -171,4 +174,16 @@ test("a calendar switched on without its times being read is not taken as free",
   expect(shown().calendars).toEqual([
     { ...calendar, isOn: true, connection: { status: "failing", lastSyncAt: null } },
   ]);
+});
+
+test("the screen stays and says so when a save and the reload after it both fail", async () => {
+  window.history.replaceState(null, "", "/chu-ky");
+  render(<App />);
+  await load();
+  fireEvent.click(tired());
+  expect(tired().getAttribute("aria-pressed")).toBe("true");
+  await openRequest("PUT", `cycle/feelings/${TODAY}`).fail();
+  await read().fail();
+  expect(tired().getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole("alert").textContent).toContain("Chưa lưu được.");
 });

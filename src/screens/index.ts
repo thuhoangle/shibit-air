@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Health } from "#app/derive/health.ts";
+import { CycleScreen } from "#app/screens/cycle.tsx";
 import { MoveScreen } from "#app/screens/move.tsx";
 import { pendingScreen } from "#app/screens/pending.tsx";
 import { TodayScreen } from "#app/screens/today.tsx";
@@ -17,6 +18,6 @@ export const SCREENS: Record<Path, ComponentType<ScreenProps>> = {
   "/xu-huong": TrendsScreen,
   "/cong-viec": WorkScreen,
   "/cai-dat": pendingScreen("Cài đặt", "settings"),
-  "/chu-ky": pendingScreen("Chu kỳ", "cycle"),
+  "/chu-ky": CycleScreen,
   "/canh-bao": pendingScreen("Cảnh báo", "alerts"),
 };
