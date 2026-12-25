@@ -103,6 +103,27 @@ test("a row dropped where it was, or cancelled, goes back without a save", async
   expect(saved).not.toHaveBeenCalled();
 });
 
+test("a held row that gets hidden ends the drag and leaves the order alone", async () => {
+  const { row, handle } = await holdFirstRow();
+  fireEvent.pointerMove(handle, at(190));
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn Công việc" }));
+  expect(row.isConnected).toBe(false);
+  const next = screen.getByRole("button", { name: /^Khác mọi ngày, vị trí 1/ }).closest("li");
+  const nextHandle = next?.querySelector(".handle");
+  if (!next || !nextHandle) throw new Error("No row to hold");
+  fireEvent.pointerMove(nextHandle, at(300));
+  fireEvent.pointerUp(nextHandle, at(300));
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(saved.mock.calls[0]?.[0]).toMatchObject({
+    blockOrder: ["work", "diff", "vitals", "move", "cycle"],
+    hiddenBlocks: ["work"],
+  });
+
+  fireEvent.pointerDown(nextHandle, at(100, 2));
+  fireEvent.pointerMove(nextHandle, at(130, 2));
+  expect(next.style.translate).toBe("0px 30px");
+});
+
 test("sends a waiting change when the app is closed right after it", async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: "Ẩn Vận động" }));
