@@ -40,6 +40,20 @@ function useTheme(theme: Theme) {
   }, [theme]);
 }
 
+/** Tells the styles which end of the page is nearer, because that is where it can bounce. */
+function useNearEnd() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const mark = () => {
+      const middle = (root.scrollHeight - window.innerHeight) / 2;
+      root.toggleAttribute("data-near-end", middle > 0 && window.scrollY > middle);
+    };
+    mark();
+    window.addEventListener("scroll", mark, { passive: true });
+    return () => window.removeEventListener("scroll", mark);
+  }, []);
+}
+
 function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolean }) {
   const notice = connectionNotice(health, isOnSettings);
   if (!notice) return null;
@@ -53,6 +67,7 @@ function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolea
 
 export function Screen({ title, theme, health, aside, before, notice, hero, children }: Props) {
   useTheme(theme);
+  useNearEnd();
   return (
     <main className="screen" data-theme={theme}>
       <section className="hero" aria-label={title}>

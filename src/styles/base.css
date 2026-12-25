@@ -7,7 +7,6 @@ html {
   background: var(--sky-top, var(--page));
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
 }
 body {
   margin: 0;
@@ -16,6 +15,12 @@ body {
   font-family: "Inter Variable", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+/* iOS paints the bounce at both ends in the body colour: sky above the top, page below the end. */
+@media (max-width: 480px) {
+  html:not([data-near-end]) body {
+    background: var(--sky-top, var(--page));
+  }
 }
 h1,
 h2,
@@ -46,6 +51,23 @@ button {
 button:active,
 a:active {
   opacity: 0.7;
+}
+/* Wide enough to start a scroll on, so the press waits until the finger is not scrolling.
+   Reduce Motion must not remove the wait, hence !important. */
+:is(
+  .card-link,
+  .notice,
+  .work-block,
+  .night-rows,
+  .vital,
+  .body-block,
+  .stage-tile,
+  .preview-switch,
+  .calendar-switch,
+  .alert-rules button
+):active {
+  opacity: 0.85;
+  transition: opacity 120ms var(--ease-out) 100ms !important;
 }
 :focus-visible {
   outline: 3px solid var(--accent);
@@ -259,9 +281,7 @@ svg {
   transform: translateX(-50%);
   display: flex;
   padding: 4px 20px max(32px, env(safe-area-inset-bottom));
-  background: rgba(252, 252, 253, 0.94);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  background: #fcfcfd;
 }
 .tab {
   flex: 1 1 0;
