@@ -65,7 +65,7 @@ test("leaves out the comparison while there are too few nights", () => {
 });
 
 test("falls back to the usual wake time without an early event or a calendar", () => {
-  expect(advice({ calendars: [], busyTimes: [] })).toContain("Tối ngủ trước 2:45 để dậy 10:00.");
+  expect(advice({ calendars: [], busyTimes: [] })).toContain("Tối ngủ trước 1:45 để dậy 9:00.");
 });
 
 test("offers the time that is left once bedtime has passed", () => {
@@ -106,7 +106,7 @@ test("keeps a gap in the vital chart for a night without a reading", () => {
     restingHeartRate: sample.daily.restingHeartRate.filter(({ date }) => date !== "2026-12-22"),
   };
   expect(readVitalCard(withChange({}), "restingHeartRate", area)).toMatchObject({
-    value: 61,
+    value: "61",
     verdict: "Hơi cao",
     usual: "Thường 55–60",
   });

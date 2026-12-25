@@ -33,7 +33,7 @@ test("merges overlaps from two calendars but keeps back-to-back times apart", ()
 test("a personal time at 8:00 sets tonight's bedtime only while that calendar is on", () => {
   expect(clockTime(planTonight(read({})).bedtime)).toBe("0:15");
   expect(clockTime(planTonight(only("personal")).bedtime)).toBe("0:15");
-  expect(clockTime(planTonight(only("work")).bedtime)).toBe("2:45");
+  expect(clockTime(planTonight(only("work")).bedtime)).toBe("1:45");
 });
 
 test("tells no calendar from every calendar switched off", () => {
@@ -60,4 +60,25 @@ test("leaves out whole days and unknown calendars", () => {
   expect(readSchedule(read({ busyTimes })).busy).toEqual([
     { start: at("2026-12-26T09:00"), end: at("2026-12-26T10:00") },
   ]);
+});
+
+test("leaves out a whole day of leave while the phone is in another time zone", () => {
+  const leave = {
+    sourceId: first.id,
+    start: at("2026-12-25T00:00"),
+    end: at("2026-12-26T00:00"),
+  };
+  for (const timeZone of ["Asia/Ho_Chi_Minh", "Asia/Tokyo", "America/New_York"]) {
+    expect(readSchedule(read({ busyTimes: [leave], timeZone })).busy).toEqual([]);
+  }
+});
+
+test("takes a busy stretch of 20 hours or more for a whole day", () => {
+  const start = at("2026-12-25T01:00");
+  const lasting = (minutes: number) =>
+    readSchedule(
+      read({ busyTimes: [{ sourceId: first.id, start, end: start + minutes * 60_000 }] }),
+    ).busy;
+  expect(lasting(20 * 60)).toEqual([]);
+  expect(lasting(20 * 60 - 1)).toHaveLength(1);
 });

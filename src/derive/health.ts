@@ -23,9 +23,16 @@ export type Health = {
   readonly balance: SleepBalance;
 };
 
+/** `minutes` is the night alone; the difference from the target also counts naps. */
 export type LastSleep =
-  | { readonly status: "ok"; readonly minutes: number; readonly differenceMinutes: number }
-  | { readonly status: "provisional"; readonly minutes: number | null }
+  | {
+      readonly status: "ok";
+      readonly minutes: number;
+      readonly napMinutes: number;
+      readonly differenceMinutes: number;
+    }
+  | { readonly status: "provisional"; readonly minutes: number }
+  | { readonly status: "unknown-nap"; readonly minutes: number }
   | { readonly status: "no-minutes" }
   | { readonly status: "missing" };
 
@@ -48,13 +55,16 @@ export function readHealth(snapshot: Snapshot, clock: number): Health {
 export function lastSleep({ today, nightOn, balance }: Health): LastSleep {
   const night = nightOn(today);
   if (!night) return { status: "missing" };
+  const minutes = night.minutesAsleep;
+  if (minutes === null) return { status: "no-minutes" };
+  if (night.provisional) return { status: "provisional", minutes };
   const day = balance.days.find(({ date }) => date === today);
-  if (night.provisional) return { status: "provisional", minutes: day?.minutesAsleep ?? null };
-  if (!day) return { status: "no-minutes" };
+  if (!day || day.provisional) return { status: "unknown-nap", minutes };
   const isEnough = day.shortfallMinutes === 0 && day.surplusMinutes === 0;
   return {
     status: "ok",
-    minutes: day.minutesAsleep,
+    minutes,
+    napMinutes: day.napMinutes,
     differenceMinutes: isEnough ? 0 : day.differenceMinutes,
   };
 }

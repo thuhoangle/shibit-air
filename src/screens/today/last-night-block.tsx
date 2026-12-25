@@ -7,6 +7,7 @@ function subtitle(night: LastNight): string {
   if (night.status === "not-enough-data") {
     return `Cần thêm ${night.need - night.have} đêm để biết thói quen của bạn.`;
   }
+  if (night.status === "unclear") return "Chưa đủ số để so đêm qua với mọi đêm.";
   return night.differences.length === 0
     ? "Đêm qua giống mọi đêm của bạn."
     : "Những lúc đêm qua lệch khỏi thói quen của bạn";

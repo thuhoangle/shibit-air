@@ -13,13 +13,15 @@ export function freshness(connection: Connection, now: number): Freshness {
   return now - connection.lastSyncAt > STALE_AFTER_HOURS * HOUR_MS ? "stale" : "fresh";
 }
 
-/** One line for the top of every screen, or null when health data is up to date. */
-export function connectionNotice({ snapshot, now }: Health): string | null {
+/** One line for the top of a screen, or null when health data is up to date. */
+export function connectionNotice({ snapshot, now }: Health, isOnSettings: boolean): string | null {
   switch (freshness(snapshot.healthConnection, now.at)) {
     case "fresh":
       return null;
     case "never":
-      return "Chưa nối Google Health. Mở Cài đặt để nối.";
+      return isOnSettings
+        ? "Chưa nối Google Health. Bấm Nối ở cuối màn này."
+        : "Chưa nối Google Health. Mở Cài đặt để nối.";
     case "expired":
       return "Google đã hết phiên đăng nhập. Số đang xem là số cũ.";
     case "failing":

@@ -1,9 +1,10 @@
 import type { Comparison, Position } from "tinh-toan";
 import { type Health, lastSleep, sleptLittle } from "#app/derive/health.ts";
 import type { Pill, Sentence, SentencePart } from "#app/derive/sentence.ts";
-import { planTonight } from "#app/derive/tonight.ts";
+import { balanceWords } from "#app/derive/sleep-words.ts";
+import { eventDay, lateWords, planTonight } from "#app/derive/tonight.ts";
 import { compareVital, signalOn } from "#app/derive/vitals.ts";
-import { clockTime, compactDuration, spokenDuration, wholeNumber } from "#shared/format.ts";
+import { clockTime, compactDuration, wholeNumber } from "#shared/format.ts";
 
 export const STEP_GOAL = 8000;
 
@@ -23,20 +24,11 @@ const sleepPill = (minutes: number): Pill => ({
 function sleepParts(health: Health): SentencePart[] {
   const sleep = lastSleep(health);
   if (sleep.status === "missing") return ["Chưa có số của đêm qua."];
-  if (sleep.status === "ok") {
-    const { minutes, differenceMinutes } = sleep;
-    const by = spokenDuration(Math.abs(differenceMinutes));
-    const verdict = differenceMinutes < 0 ? `thiếu ${by}` : `dư ${by}`;
-    return [
-      "Đêm qua bạn ngủ ",
-      sleepPill(minutes),
-      `, ${differenceMinutes === 0 ? "đủ giấc" : verdict}.`,
-    ];
+  if (sleep.status === "no-minutes") {
+    return ["Vòng có ghi giấc đêm qua, nhưng chưa rõ bạn ngủ bao lâu."];
   }
-  if (sleep.status === "provisional" && sleep.minutes !== null) {
-    return ["Đêm qua bạn ngủ chừng ", sleepPill(sleep.minutes), ", Google còn đang tính."];
-  }
-  return ["Vòng có ghi giấc đêm qua, nhưng chưa rõ bạn ngủ bao lâu."];
+  const lead = sleep.status === "provisional" ? "Đêm qua bạn ngủ chừng " : "Đêm qua bạn ngủ ";
+  return [lead, sleepPill(sleep.minutes), balanceWords(sleep)];
 }
 
 const POSITION_WORDS: Record<Position, string> = {
@@ -122,11 +114,13 @@ function stepParts({ snapshot, today }: Health): SentencePart[] {
 function tonightParts(health: Health): SentencePart[] {
   const plan = planTonight(health);
   if (plan.bedtimePassed) {
-    return [" Ngủ ngay thì còn được ", { strong: spokenDuration(plan.possibleMinutes) }, "."];
+    const { lead, time } = lateWords(plan);
+    return [` ${lead} `, { strong: time }, "."];
   }
   const before = { strong: `ngủ trước ${clockTime(plan.bedtime)}` };
   if (plan.wakeSetBy === "event" && plan.firstEvent) {
-    return [" Tối ", before, ` vì mai ${clockTime(plan.firstEvent)} có lịch.`];
+    const day = eventDay(health, plan.firstEvent);
+    return [" Tối ", before, ` vì ${day} ${clockTime(plan.firstEvent)} có lịch.`];
   }
   return [" Tối ", before, ` để dậy ${clockTime(plan.wake)}.`];
 }

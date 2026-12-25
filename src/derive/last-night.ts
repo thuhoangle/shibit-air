@@ -1,28 +1,32 @@
-import { type LocalDate, type Stamp, localMinuteOfDay } from "tinh-toan";
+import type { SleepBlock, Stamp } from "tinh-toan";
 import { type Health, median } from "#app/derive/health.ts";
+import {
+  MINIMUM_NIGHTS,
+  NOON,
+  settledDetails,
+  settledNights,
+  sinceNoon,
+  usualBedtimeMinute,
+  usualLowestMinute,
+  usualOf,
+} from "#app/derive/sleep-usual.ts";
 import { clockOf, clockTime, spokenDuration } from "#shared/format.ts";
-
-const MINIMUM_NIGHTS = 14;
-const COMPARED_NIGHTS = 30;
-const NOON = 720;
+import type { NightDetail } from "#shared/snapshot.ts";
 
 /** Differences smaller than these happen most nights and are not worth a line. */
-const WORTH_SAYING = { bedtime: 15, awake: 5, lowestHeartRate: 30 };
+const WORTH_SAYING = { bedtime: 15, awake: 5, lowestHeartRate: 30, asleep: 45 };
 
 export type Difference = { readonly time: string; readonly title: string; readonly usual: string };
 
 export type LastNight =
   | { readonly status: "no-night" }
   | { readonly status: "not-enough-data"; readonly have: number; readonly need: number }
+  /** Nothing stood out, but not everything could be compared. */
+  | { readonly status: "unclear" }
   | { readonly status: "ok"; readonly differences: readonly Difference[] };
 
-/** Counts from noon, so 23:30 and 0:30 are an hour apart. */
-const sinceNoon = (stamp: Stamp): number => (localMinuteOfDay(stamp) + NOON) % 1440;
-
-function usualMinute(stamps: readonly (Stamp | null | undefined)[]): number | null {
-  const known = stamps.flatMap((stamp) => (stamp ? [sinceNoon(stamp)] : []));
-  return known.length < MINIMUM_NIGHTS ? null : median(known);
-}
+/** Null when last night or the usual is unknown. */
+type Compared = readonly Difference[] | null;
 
 type Timing = { readonly stamp: Stamp; readonly usual: number; readonly least: number };
 
@@ -41,12 +45,23 @@ function timingDifference(
   ];
 }
 
-function awakeDifference({ snapshot }: Health, date: LocalDate): Difference[] {
-  const awake = snapshot.nightDetails.find((detail) => detail.date === date)?.longestAwake;
-  const before = snapshot.nightDetails.filter((detail) => detail.date < date);
-  if (!awake || before.length < MINIMUM_NIGHTS) return [];
-  const usual = median(before.map((detail) => detail.longestAwake?.minutes ?? 0)) ?? 0;
-  if (awake.minutes - usual < WORTH_SAYING.awake) return [];
+/** No waking counts as zero only on a night whose stages were measured. */
+function awakeMinutes({ longestAwake, stageMinutes }: NightDetail): number | null {
+  return longestAwake?.minutes ?? (stageMinutes ? 0 : null);
+}
+
+function usualAwakeMinutes(health: Health): number | null {
+  const known = settledDetails(health)
+    .map(awakeMinutes)
+    .filter((minutes) => minutes !== null);
+  return known.length < MINIMUM_NIGHTS ? null : median(known);
+}
+
+function awakeDifference(health: Health, detail: NightDetail): Compared {
+  const awake = detail.longestAwake;
+  const usual = usualAwakeMinutes(health);
+  if (usual === null) return null;
+  if (!awake || awake.minutes - usual < WORTH_SAYING.awake) return detail.stageMinutes ? [] : null;
   const isUsuallyUnbroken = usual < WORTH_SAYING.awake;
   return [
     {
@@ -59,36 +74,54 @@ function awakeDifference({ snapshot }: Health, date: LocalDate): Difference[] {
   ];
 }
 
-function lowestHeartRateDifference({ snapshot }: Health, date: LocalDate): Difference[] {
-  const stampOn = new Map(
-    snapshot.nightDetails.map((detail) => [detail.date, detail.lowestHeartRateAt]),
-  );
-  const stamp = stampOn.get(date);
-  const usual = usualMinute([...stampOn].filter(([day]) => day < date).map(([, at]) => at));
-  if (!stamp || usual === null) return [];
+function lowestHeartRateDifference(health: Health, detail: NightDetail): Compared {
+  const stamp = detail.lowestHeartRateAt;
+  const usual = usualLowestMinute(health);
+  if (!stamp || usual === null) return null;
   return timingDifference(
     { stamp, usual, least: WORTH_SAYING.lowestHeartRate },
     (isLate, by) => `Tim chậm nhất, ${isLate ? "trễ" : "sớm"} ${by}`,
   );
 }
 
+function lengthDifference(health: Health, night: SleepBlock): Compared {
+  const { minutesAsleep, provisional, end } = night;
+  const past = settledNights(health).flatMap(({ date, minutesAsleep: value }) =>
+    value === null ? [] : [{ date, value }],
+  );
+  const usual = usualOf(past, night.date, WORTH_SAYING.asleep);
+  if (minutesAsleep === null || provisional || !usual) return null;
+  if (minutesAsleep >= usual.low && minutesAsleep <= usual.high) return [];
+  return [
+    {
+      time: clockTime(end),
+      title: `Ngủ ${spokenDuration(minutesAsleep)}`,
+      usual: `Thường ${spokenDuration(usual.middle)}`,
+    },
+  ];
+}
+
 /** What was unlike the user's usual nights, in the order it happened. */
 export function readLastNight(health: Health): LastNight {
-  const { today, nights, nightOn } = health;
+  const { today, nightOn, snapshot } = health;
   const night = nightOn(today);
   if (!night) return { status: "no-night" };
-  const before = nights.filter(({ date }) => date < today).slice(-COMPARED_NIGHTS);
-  const usualBedtime = usualMinute(before.map(({ start }) => start));
+  const usualBedtime = usualBedtimeMinute(health);
   if (usualBedtime === null) {
-    return { status: "not-enough-data", have: before.length, need: MINIMUM_NIGHTS };
+    return { status: "not-enough-data", have: settledNights(health).length, need: MINIMUM_NIGHTS };
   }
   const bedtime = timingDifference(
     { stamp: night.start, usual: usualBedtime, least: WORTH_SAYING.bedtime },
     (isLate, by) => `Đi ngủ ${isLate ? "muộn" : "sớm"} ${by}`,
   );
-  const duringNight = [
-    ...awakeDifference(health, today),
-    ...lowestHeartRateDifference(health, today),
+  const detail = snapshot.nightDetails.find(({ date }) => date === today);
+  const compared: Compared[] = [
+    bedtime,
+    detail ? awakeDifference(health, detail) : null,
+    detail ? lowestHeartRateDifference(health, detail) : null,
+    lengthDifference(health, night),
   ];
-  return { status: "ok", differences: [...bedtime, ...duringNight] };
+  const differences = compared.flatMap((found) => found ?? []);
+  const isUnclear = differences.length === 0 && compared.includes(null);
+  return isUnclear ? { status: "unclear" } : { status: "ok", differences };
 }

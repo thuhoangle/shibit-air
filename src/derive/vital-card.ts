@@ -1,10 +1,10 @@
 import type { Comparison, Position } from "tinh-toan";
 import { type Health, datesEndingOn, valueOn } from "#app/derive/health.ts";
-import { type HeartMeasure, compareVital, wholeBand } from "#app/derive/vitals.ts";
+import { type HeartMeasure, compareVital, printVital } from "#app/derive/vitals.ts";
 import type { Point } from "#app/ui/curve.ts";
 
 export type VitalCard = {
-  readonly value: number | null;
+  readonly value: string | null;
   readonly verdict: string;
   readonly isUnusual: boolean;
   readonly usual: string;
@@ -30,13 +30,18 @@ const VERDICTS: Record<Position, string> = {
   within: "Như mọi khi",
 };
 
-function describe(measure: HeartMeasure, comparison: Comparison) {
-  if (comparison.status === "no-value") return { verdict: "", usual: "Đêm qua chưa có số" };
+function describe(measure: HeartMeasure, comparison: Comparison, reading: number | null) {
+  const value = reading === null ? null : String(Math.round(reading));
+  if (comparison.status === "no-value") return { value, verdict: "", usual: "Đêm qua chưa có số" };
   if (comparison.status === "not-enough-data") {
-    return { verdict: "", usual: `Cần thêm ${comparison.need - comparison.have} đêm để so` };
+    return { value, verdict: "", usual: `Cần thêm ${comparison.need - comparison.have} đêm để so` };
   }
-  const { low, high, position } = comparison;
-  return { verdict: VERDICTS[position], usual: `Thường ${wholeBand(measure, low, high)}` };
+  const printed = printVital(measure, comparison);
+  return {
+    value: printed.value,
+    verdict: VERDICTS[comparison.position],
+    usual: `Thường ${printed.band}`,
+  };
 }
 
 export function readVitalCard(health: Health, measure: HeartMeasure, area: ChartArea): VitalCard {
@@ -50,10 +55,8 @@ export function readVitalCard(health: Health, measure: HeartMeasure, area: Chart
   const low = hasBand ? comparison.low : Math.min(...known);
   const perUnit = area.bandHeight / Math.max(high - low, 1);
   const step = (area.right - area.left) / (area.nights - 1);
-  const value = values.at(-1) ?? null;
   return {
-    ...describe(measure, comparison),
-    value: value === null ? null : Math.round(value),
+    ...describe(measure, comparison, values.at(-1) ?? null),
     isUnusual: hasBand && comparison.position !== "within",
     points: values.map((reading, index) => {
       if (reading === null) return null;

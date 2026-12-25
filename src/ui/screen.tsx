@@ -38,9 +38,19 @@ function useTheme(theme: Theme) {
   }, [theme]);
 }
 
+function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolean }) {
+  const notice = connectionNotice(health, isOnSettings);
+  if (!notice) return null;
+  if (isOnSettings) return <p className="notice">{notice}</p>;
+  return (
+    <Link to="/cai-dat" className="notice">
+      {notice}
+    </Link>
+  );
+}
+
 export function Screen({ title, theme, health, aside, before, hero, children }: Props) {
   useTheme(theme);
-  const notice = connectionNotice(health);
   return (
     <main className="screen" data-theme={theme}>
       <section className="hero" aria-label={title}>
@@ -50,11 +60,7 @@ export function Screen({ title, theme, health, aside, before, hero, children }: 
           {health.snapshot.source === "sample" && <span className="sample-mark">Số liệu mẫu</span>}
           <span className="aside">{aside}</span>
         </header>
-        {notice && (
-          <Link to="/cai-dat" className="notice">
-            {notice}
-          </Link>
-        )}
+        <Notice health={health} isOnSettings={theme === "settings"} />
         {hero}
       </section>
       {children}
