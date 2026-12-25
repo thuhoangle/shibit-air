@@ -2,27 +2,34 @@ import { createSample } from "#shared/sample.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
 import type { Config } from "#worker/config.ts";
+import { readHealth } from "#worker/days.ts";
+import { readHealthConnection, toConnection } from "#worker/health-connection.ts";
 import { readRecords, recordOwner } from "#worker/records.ts";
 import { applySwitches, readSampleSwitches } from "#worker/sample-calendars.ts";
 import { overlaySample } from "#worker/sample-overlay.ts";
 
 export type SnapshotQuery = {
   readonly userId: string;
+  readonly now: number;
   readonly timeZone: string;
 };
 
-async function readReal(config: Config, { userId, timeZone }: SnapshotQuery): Promise<Snapshot> {
-  const records = await readRecords(config.DB, userId);
+async function readReal(
+  config: Config,
+  { userId, now, timeZone }: SnapshotQuery,
+): Promise<Snapshot> {
+  const [health, connection, records] = await Promise.all([
+    readHealth(config.DB, userId, now),
+    readHealthConnection(config.DB, userId),
+    readRecords(config.DB, userId),
+  ]);
   return {
     source: "real",
     sampleNow: null,
     timeZone,
-    healthConnection: { status: "never-connected" },
-    sleep: [],
-    nightDetails: [],
-    daily: { hrv: [], restingHeartRate: [], breathingRate: [], sleepTemperature: [] },
-    oxygen: [],
-    steps: [],
+    healthConnection: connection ? toConnection(connection) : { status: "never-connected" },
+    bandSyncAt: connection?.bandSyncAt ?? null,
+    ...health,
     hourlySteps: null,
     activeMinutes: null,
     workouts: null,

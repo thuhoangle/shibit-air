@@ -299,6 +299,7 @@ export function createSample(): Snapshot {
     sampleNow: now,
     timeZone: "Asia/Ho_Chi_Minh",
     healthConnection: { status: "ok", lastSyncAt: now },
+    bandSyncAt: now,
     sleep: sleepSessions(),
     nightDetails: nightDetails(),
     daily: {

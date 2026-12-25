@@ -23,6 +23,9 @@ export function createApp(overrides: Partial<Config> = {}) {
     ACCESS_AUD: AUDIENCE,
     DEV_USER: "",
     ALLOWED_EMAILS: `Anna@example.test, ${BINH}`,
+    GOOGLE_CLIENT_ID: "client-id",
+    GOOGLE_CLIENT_SECRET: "client-secret",
+    TOKEN_KEY: Buffer.alloc(32, 7).toString("base64"),
     ...overrides,
   } as Config;
   return { config, sqlite };
@@ -71,11 +74,42 @@ export async function snapshotOf(email: string, config: Config): Promise<Snapsho
   return (await response.json()) as Snapshot;
 }
 
-/** Serves the keys of the sign-in service and refuses every other outside request. */
-export function stubNetwork(): void {
-  vi.stubGlobal("fetch", async (input: string | URL) => {
-    const { href } = new URL(input);
-    if (href === `${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [publicKey] });
-    throw new Error(`Unexpected request to ${href}`);
+export async function runCron(config: Config, now = Date.now()): Promise<void> {
+  await worker.scheduled({ scheduledTime: now } as never, config as never, {} as never);
+}
+
+export type Outgoing = { readonly url: URL; readonly init: RequestInit | undefined };
+type Reply = (outgoing: Outgoing) => unknown;
+
+/** Stands in for every outside server. Replies are looked up by the start of the URL. */
+export function stubNetwork(replies: Readonly<Record<string, Reply>> = {}): Outgoing[] {
+  const calls: Outgoing[] = [];
+  vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.href === `${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [publicKey] });
+    calls.push({ url, init });
+    const start = Object.keys(replies)
+      .toSorted((a, b) => b.length - a.length)
+      .find((prefix) => url.href.startsWith(prefix));
+    if (!start) throw new Error(`Unexpected request to ${url.href}`);
+    const reply = await replies[start]?.({ url, init });
+    return reply instanceof Response ? reply : Response.json(reply);
   });
+  return calls;
+}
+
+export const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+export const GOOGLE_DEVICES = "https://health.googleapis.com/v4/users/me/pairedDevices";
+export const GOOGLE_HEALTH = "https://health.googleapis.com/v4/users/me/dataTypes/";
+
+export const formOf = ({ init }: Outgoing): URLSearchParams => init?.body as URLSearchParams;
+export const refused = (error: string) => Response.json({ error }, { status: 400 });
+
+/** Silences the console and returns the lines written to it. */
+export function captureLogs(): string[] {
+  const lines: string[] = [];
+  for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+    vi.spyOn(console, level).mockImplementation((...parts) => void lines.push(parts.join(" ")));
+  }
+  return lines;
 }

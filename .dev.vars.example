@@ -2,3 +2,6 @@
 DATA_SOURCE=sample
 DEV_USER=ban@example.test
 ALLOWED_EMAILS=ban@example.test
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+TOKEN_KEY=

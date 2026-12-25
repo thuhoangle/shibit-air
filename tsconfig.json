@@ -23,7 +23,8 @@
       "#shared/*": ["./shared/*"],
       "#worker/*": ["./worker/*"],
       "tinh-toan": ["./packages/tinh-toan/src/index.ts"],
-      "tinh-toan/*": ["./packages/tinh-toan/src/*"]
+      "tinh-toan/*": ["./packages/tinh-toan/src/*"],
+      "google-health/*": ["./packages/google-health/src/*"]
     }
   },
   "include": ["src", "shared", "packages/tinh-toan", "vite.config.ts"]
