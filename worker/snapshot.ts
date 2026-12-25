@@ -31,6 +31,7 @@ async function readReal(
     timeZone,
     healthConnection: connection ? toConnection(connection) : { status: "never-connected" },
     bandSyncAt: connection?.bandSyncAt ?? null,
+    bandWear: connection?.bandWear ?? null,
     ...health,
     hourlySteps: null,
     activeMinutes: null,

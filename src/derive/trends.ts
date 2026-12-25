@@ -201,7 +201,7 @@ function weeklyChange({ metric, dates, settled }: Scope): string {
 
 function nameOfNight(date: LocalDate, today: LocalDate): string {
   if (date === today) return "Đêm qua";
-  return date === addDays(today, -1) ? "Đêm gần nhất" : `Đêm gần nhất, ${shortDate(date)},`;
+  return date === addDays(today, -1) ? "Đêm gần nhất" : `Đêm gần nhất, sáng ${shortDate(date)},`;
 }
 
 function trendSentence(scope: Scope, last: JudgedNight): Sentence {

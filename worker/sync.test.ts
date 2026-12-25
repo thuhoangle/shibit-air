@@ -337,3 +337,55 @@ test.each([
   expect(await bandSyncOf(config)).toBeNull();
   expect(await healthOf(ANNA, config)).toEqual({ status: "ok", lastSyncAt: NOW + HOUR_MS });
 });
+
+const utc = (time: string) => Date.parse(`2026-12-${time}:00Z`);
+const RECENT_HEART_RATE = `${GOOGLE_HEALTH}heart-rate/dataPoints:rollUp`;
+const heartRateAt = (time: string) => ({
+  startTime: `2026-12-${time}:00Z`,
+  heartRate: { beatsPerMinuteMin: 50, beatsPerMinuteAvg: 55, beatsPerMinuteMax: 60 },
+});
+
+test("keeps when the band measured, without the heart rates", async () => {
+  const { config, sqlite } = createApp();
+  await connect(config, ANNA);
+  const readings = ["26T00:10", "25T16:00", "25T16:05", "25T16:15", "25T16:30"].map(heartRateAt);
+  const calls = stubNetwork({
+    ...google,
+    [SLEEP]: () => ({}),
+    [RECENT_HEART_RATE]: () => ({ rollupDataPoints: readings }),
+  });
+  await runCron(config, NOW + 60_000);
+  const { bandWear } = await snapshotOf(ANNA, config);
+  expect(bandWear).toEqual({
+    checkedFrom: NOW - 36 * HOUR_MS,
+    worn: [
+      [utc("25T16:00"), utc("25T16:20")],
+      [utc("25T16:30"), utc("25T16:35")],
+      [utc("26T00:10"), utc("26T00:15")],
+    ],
+  });
+  const asked = calls.find(({ url }) => url.href.startsWith(RECENT_HEART_RATE));
+  expect(JSON.parse(String(asked?.init?.body))).toMatchObject({
+    windowSize: "300s",
+    dataSourceFamily: "users/me/dataSourceFamilies/google-wearables",
+  });
+  const stored = JSON.stringify(sqlite.prepare("SELECT band_wear FROM health_connections").all());
+  expect(stored).not.toMatch(/heartRate|beats/);
+});
+
+test("forgets when the band measured once Google refuses, and still copies the days", async () => {
+  const { config } = createApp();
+  await connect(config, ANNA);
+  stubNetwork({ ...google, [SLEEP]: () => ({}) });
+  await runCron(config, NOW);
+  expect((await snapshotOf(ANNA, config)).bandWear?.worn).toEqual([]);
+  stubNetwork({
+    ...google,
+    [SLEEP]: () => ({}),
+    [RECENT_HEART_RATE]: () => Response.json({}, { status: 403 }),
+  });
+  await runCron(config, NOW + HOUR_MS);
+  const { bandWear, healthConnection } = await snapshotOf(ANNA, config);
+  expect(bandWear).toBeNull();
+  expect(healthConnection.status).toBe("ok");
+});

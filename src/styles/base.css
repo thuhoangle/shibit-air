@@ -313,3 +313,24 @@ svg {
     transition: none !important;
   }
 }
+
+.learning-days {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+}
+.learning-days span {
+  width: 11px;
+  height: 11px;
+  border-radius: 6px;
+  background: #e1e2ef;
+}
+.learning-days .done {
+  background: #4147b8;
+}
+.learning-progress {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}

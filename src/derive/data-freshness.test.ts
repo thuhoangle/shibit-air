@@ -80,7 +80,7 @@ const titleAt = (time: string) => {
 describe("a sync that brought no new night", () => {
   test("names the newest night instead of calling the data new", () => {
     expect(read(upTo("2026-12-16"))).toEqual({
-      title: "Đêm mới nhất có số là 16/12",
+      title: "Đêm gần nhất có số là sáng 16/12",
       note:
         "App lấy số lần cuối lúc 14:12 mà chưa thấy đêm nào mới hơn. " +
         "Nếu có đeo vòng khi ngủ, mở app Google Health trên iPhone để vòng gửi số.",
@@ -100,7 +100,7 @@ describe("a sync that brought no new night", () => {
 
   test("last night is not expected before the usual wake time", () => {
     expect(titleAt("08:59")).toMatch(/^Dữ liệu mới lúc/);
-    expect(titleAt("09:00")).toBe("Đêm mới nhất có số là 24/12");
+    expect(titleAt("09:00")).toBe("Đêm gần nhất có số là sáng 24/12");
   });
 
   test("another source with a problem does not hide it", () => {
@@ -109,7 +109,7 @@ describe("a sync that brought no new night", () => {
     expect(title).toBe("Có nguồn cần xem lại");
     expect(note).toBe(
       "Google Health lấy số lần cuối lúc 14:12. Lịch công việc bị công ty chặn. " +
-        "Đêm mới nhất có số là 16/12. " +
+        "Đêm gần nhất có số là sáng 16/12. " +
         "Nếu có đeo vòng khi ngủ, mở app Google Health trên iPhone để vòng gửi số.",
     );
   });

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { readLastNight } from "#app/derive/last-night.ts";
-import { plainText } from "#app/derive/sentence.ts";
+import { readLearning } from "#app/derive/learning.ts";
 import { readSleepNight } from "#app/derive/sleep-night.ts";
 import { createSample } from "#shared/sample.ts";
 import type { NightDetail, Snapshot } from "#shared/snapshot.ts";
@@ -37,8 +37,8 @@ test("needs as many recent nights as the sleep screen after a break", () => {
   );
   const health = withChange({ sleep });
   expect(readLastNight(health)).toEqual({ status: "not-enough-data", have: 2, need: 14 });
-  const night = readSleepNight(health);
-  expect("joined" in night && plainText(night.joined.sentence)).toContain("Thêm 12 đêm nữa");
+  expect(readSleepNight(health).status).toBe("learning");
+  expect(readLearning(health)).toMatchObject({ have: 3, need: 14 });
 });
 
 test("leaves unfinished nights out of the usual", () => {

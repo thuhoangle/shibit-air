@@ -2,6 +2,12 @@ import type { SleepBlock, SleepSession } from "tinh-toan";
 import { MINUTE_MS } from "tinh-toan/time.ts";
 import { type Freshness, freshness } from "#app/derive/connection.ts";
 import { type Health, lastSleep } from "#app/derive/health.ts";
+import {
+  lostNightCard,
+  missingSentence,
+  readMissingNight,
+  syncCard,
+} from "#app/derive/missing-night.ts";
 import type { Pill, Sentence, SentencePart } from "#app/derive/sentence.ts";
 import {
   type SleepCycle,
@@ -12,6 +18,7 @@ import {
   tidyStages,
 } from "#app/derive/sleep-cycles.ts";
 import { MINIMUM_NIGHTS, type Usual, settledNights, usualStage } from "#app/derive/sleep-usual.ts";
+import type { TextCard } from "#app/derive/sleep-cards.ts";
 import { balanceWords } from "#app/derive/sleep-words.ts";
 import { clockTime, duration } from "#shared/format.ts";
 import type { SleepStage, StageName } from "#shared/snapshot.ts";
@@ -86,6 +93,7 @@ export type SleepNight =
       readonly status: "no-night" | "no-minutes";
       readonly freshness: Freshness;
       readonly sentence: Sentence;
+      readonly card: TextCard | null;
     };
 
 type Night = {
@@ -229,7 +237,7 @@ function deepWords(deep: number, usual: Usual | null): string {
   return `, ${deep < usual.low ? "ít" : "nhiều"} hơn mọi khi ${by}.`;
 }
 
-function joinedSentence(health: Health, night: Night, missing: number): Sentence {
+function joinedSentence(health: Health, night: Night): Sentence {
   const sleep = lastSleep(health);
   const { totals, usual, minutes } = night;
   const isProvisional = night.block.provisional;
@@ -242,7 +250,6 @@ function joinedSentence(health: Health, night: Night, missing: number): Sentence
     pill(minutes),
     ...("minutes" in sleep ? [balanceWords(sleep)] : []),
     ...(totals && !isProvisional ? deepParts(totals.deep) : []),
-    ...(missing > 0 ? [` Thêm ${missing} đêm nữa là so được với mọi khi.`] : []),
   ];
 }
 
@@ -318,27 +325,32 @@ function readStages(health: Health, block: SleepBlock, minutes: number): Night {
   };
 }
 
+function noNight(health: Health, fresh: Freshness): SleepNight {
+  const reason = readMissingNight(health) ?? { status: "unknown" };
+  return {
+    status: "no-night",
+    freshness: fresh,
+    sentence: missingSentence(health, reason, "screen"),
+    card: lostNightCard(reason) ?? syncCard(reason),
+  };
+}
+
 export function readSleepNight(health: Health): SleepNight {
   const fresh = freshness(health.snapshot.healthConnection, health.now.at);
   const block = health.nightOn(health.today);
-  if (!block) {
-    const isNew = fresh === "never" && health.nights.length === 0;
-    const words = isNew ? "Chưa có đêm nào để xem." : "Chưa có số của đêm qua.";
-    return { status: "no-night", freshness: fresh, sentence: [words] };
-  }
+  if (!block) return noNight(health, fresh);
   if (block.minutesAsleep === null) {
     const words = "Vòng có ghi giấc đêm qua, nhưng chưa rõ bạn ngủ bao lâu.";
-    return { status: "no-minutes", freshness: fresh, sentence: [words] };
+    return { status: "no-minutes", freshness: fresh, sentence: [words], card: null };
   }
   const night = readStages(health, block, block.minutesAsleep);
-  const missing = Math.max(0, MINIMUM_NIGHTS - settledNights(health).length);
   const part = longestPart(night);
-  const settled = missing > 0 ? "learning" : "ok";
+  const settled = settledNights(health).length < MINIMUM_NIGHTS ? "learning" : "ok";
   return {
     status: block.provisional ? "provisional" : settled,
     freshness: fresh,
     joined: {
-      sentence: joinedSentence(health, night, missing),
+      sentence: joinedSentence(health, night),
       tiles: toTiles(night, null),
       timeline: toTimeline(night, null),
       joinText: joinedText(block),

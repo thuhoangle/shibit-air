@@ -300,6 +300,7 @@ export function createSample(): Snapshot {
     timeZone: "Asia/Ho_Chi_Minh",
     healthConnection: { status: "ok", lastSyncAt: now },
     bandSyncAt: now,
+    bandWear: { checkedFrom: now - 36 * 60 * MINUTE_MS, worn: [[now - 36 * 60 * MINUTE_MS, now]] },
     sleep: sleepSessions(),
     nightDetails: nightDetails(),
     daily: {

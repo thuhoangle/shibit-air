@@ -1,8 +1,9 @@
-import type { DailyValue, Stamp } from "tinh-toan";
+import type { BedtimePlan, DailyValue } from "tinh-toan";
 import { MINUTE_MS } from "tinh-toan/time.ts";
 import { BEFORE_PERIOD } from "#app/derive/cycle.ts";
 import type { Health } from "#app/derive/health.ts";
 import {
+  MINIMUM_NIGHTS,
   NOON,
   type Usual,
   sinceNoon,
@@ -29,19 +30,24 @@ export type CyclePhase = {
 export type BreathValue = {
   readonly name: string;
   readonly value: string;
-  readonly usual: string;
+  /** Null while there are too few nights to compare with. */
+  readonly usual: string | null;
 };
 
 export type BreathCard = {
   readonly title: string;
+  readonly note: string | null;
   readonly values: readonly BreathValue[];
   readonly cycle: string | null;
 };
 
 /** Empty once the usual bedtime has gone by, since it no longer helps tonight. */
-function usualBedtimeNote(health: Health, bedtime: Stamp): string {
+function usualBedtimeNote(health: Health, { bedtime, wake, wakeSetBy }: BedtimePlan): string {
   const usual = usualBedtimeMinute(health);
-  if (usual === null) return "";
+  if (usual === null) {
+    const enough = ` Ngủ giờ đó thì đủ ${duration(health.snapshot.settings.targetMinutes)}`;
+    return wakeSetBy === "event" ? `${enough} và dậy lúc ${clockTime(wake)}.` : `${enough}.`;
+  }
   const spare = Math.round(sinceNoon(bedtime) - usual);
   if (bedtime.at - spare * MINUTE_MS < health.now.at) return "";
   const words = spare > 0 ? `còn dư ${duration(spare)}` : `thiếu ${duration(-spare)}`;
@@ -62,7 +68,7 @@ export function readTonightCard(health: Health): TextCard {
   }
   return {
     title: `Tối nay ngủ trước ${clockTime(plan.bedtime)}`,
-    note: `${reason}${usualBedtimeNote(health, plan.bedtime)}`,
+    note: `${reason}${usualBedtimeNote(health, plan)}`,
   };
 }
 
@@ -116,10 +122,9 @@ function breathTitle({ oxygen, breathing, skin }: Vitals): string {
       within: "hơi thở đều",
     });
   const title = [oxygenWords, breathingWords, skin && skinWords(skin)].filter(Boolean).join(", ");
-  return title ? capitalize(title) : "Hơi thở và da đêm qua";
+  if (title) return capitalize(title);
+  return skin?.usual ? "Hơi thở và da đêm qua" : "Hơi thở đêm qua";
 }
-
-const NOT_YET = "chưa đủ đêm để so";
 
 const oxygenRange = ({ low, high }: Usual): string =>
   `${Math.ceil(low)}–${Math.min(100, Math.floor(high))}`;
@@ -128,11 +133,11 @@ const breathingRange = ({ low, high }: Usual): string => `${oneDecimal(low)}–$
 function breathValues({ oxygen, breathing, skin }: Vitals): BreathValue[] {
   const values: BreathValue[] = [];
   if (oxygen) {
-    const usual = oxygen.usual ? oxygenRange(oxygen.usual) : NOT_YET;
+    const usual = oxygen.usual && oxygenRange(oxygen.usual);
     values.push({ name: "Oxy máu", value: `${Math.round(oxygen.value)}%`, usual });
   }
   if (breathing) {
-    const usual = breathing.usual ? breathingRange(breathing.usual) : NOT_YET;
+    const usual = breathing.usual && breathingRange(breathing.usual);
     values.push({ name: "Nhịp thở", value: oneDecimal(breathing.value), usual });
   }
   if (skin?.usual) {
@@ -140,6 +145,12 @@ function breathValues({ oxygen, breathing, skin }: Vitals): BreathValue[] {
     values.push({ name: "Da", value, usual: "so với nền" });
   }
   return values;
+}
+
+function breathNote({ oxygen, breathing, skin }: Vitals): string | null {
+  if (skin && !skin.usual) return `Nhiệt độ da cần đủ ${MINIMUM_NIGHTS} ngày mới so được.`;
+  const canCompare = [oxygen, breathing].every((reading) => !reading || reading.usual);
+  return canCompare ? null : `Cần đủ ${MINIMUM_NIGHTS} ngày mới so được.`;
 }
 
 /** Null when last night has none of the three readings. */
@@ -157,6 +168,7 @@ export function readBreathCard(health: Health, cycle: CyclePhase | null): Breath
   const isWarm = vitals.skin !== null && skinWords(vitals.skin) === "da hơi ấm";
   return {
     title: breathTitle(vitals),
+    note: breathNote(vitals),
     values,
     cycle: isBeforePeriod && isWarm ? "Đang trước kỳ" : null,
   };

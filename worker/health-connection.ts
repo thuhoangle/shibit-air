@@ -1,4 +1,4 @@
-import type { Connection } from "#shared/snapshot.ts";
+import type { BandWear, Connection } from "#shared/snapshot.ts";
 import type { Config } from "#worker/config.ts";
 import { sealToken } from "#worker/token-box.ts";
 
@@ -10,22 +10,33 @@ export type HealthConnection = {
   readonly status: StoredStatus;
   readonly lastSyncAt: number | null;
   readonly bandSyncAt: number | null;
+  readonly bandWear: BandWear | null;
 };
 
-/** `bandSyncAt` is null when this sync could not learn it, because an older time would mislead. */
-export type SyncOutcome = Pick<HealthConnection, "status" | "bandSyncAt">;
+type Row = Omit<HealthConnection, "bandWear"> & { readonly bandWear: string | null };
+
+/** Each part is null when this sync could not learn it, because an older one would mislead. */
+export type BandState = Pick<HealthConnection, "bandSyncAt" | "bandWear">;
+export const UNKNOWN_BAND: BandState = { bandSyncAt: null, bandWear: null };
+export type SyncOutcome = BandState & Pick<HealthConnection, "status">;
 
 const COLUMNS = `user_id AS userId, sealed_token AS sealedToken, status,
-  last_sync_at AS lastSyncAt, band_sync_at AS bandSyncAt`;
+  last_sync_at AS lastSyncAt, band_sync_at AS bandSyncAt, band_wear AS bandWear`;
 
-export function readHealthConnection(
+const toHealthConnection = (row: Row): HealthConnection => ({
+  ...row,
+  bandWear: row.bandWear === null ? null : (JSON.parse(row.bandWear) as BandWear),
+});
+
+export async function readHealthConnection(
   db: D1Database,
   userId: string,
 ): Promise<HealthConnection | null> {
-  return db
+  const row = await db
     .prepare(`SELECT ${COLUMNS} FROM health_connections WHERE user_id = ?`)
     .bind(userId)
-    .first<HealthConnection>();
+    .first<Row>();
+  return row && toHealthConnection(row);
 }
 
 /** An ended sign-in is left out until its owner signs in again. */
@@ -35,8 +46,8 @@ export async function listSyncable(db: D1Database): Promise<HealthConnection[]> 
       `SELECT ${COLUMNS} FROM health_connections
        WHERE status <> 'sign-in-expired' ORDER BY user_id`,
     )
-    .all<HealthConnection>();
-  return results;
+    .all<Row>();
+  return results.map(toHealthConnection);
 }
 
 /** Counts as failing until the first successful read, because `ok` needs a real time. */
@@ -53,9 +64,9 @@ export async function saveHealthConnection(
      RETURNING ${COLUMNS}`,
   )
     .bind(userId, sealedToken)
-    .first<HealthConnection>();
+    .first<Row>();
   if (!row) throw new Error("The connection was not stored");
-  return row;
+  return toHealthConnection(row);
 }
 
 /** Deletes the copied days too, since the next sign-in may be for a different Google account. */
@@ -70,18 +81,19 @@ export async function forgetHealth(db: D1Database, userId: string): Promise<void
 export async function recordHealthStatus(
   db: D1Database,
   used: HealthConnection,
-  { status, bandSyncAt }: SyncOutcome,
+  { status, bandSyncAt, bandWear }: SyncOutcome,
   now: number,
 ): Promise<void> {
   await db
     .prepare(
-      `UPDATE health_connections SET status = ?, last_sync_at = ?, band_sync_at = ?
+      `UPDATE health_connections SET status = ?, last_sync_at = ?, band_sync_at = ?, band_wear = ?
        WHERE user_id = ? AND sealed_token = ?`,
     )
     .bind(
       status,
       status === "ok" ? now : used.lastSyncAt,
       bandSyncAt,
+      bandWear && JSON.stringify(bandWear),
       used.userId,
       used.sealedToken,
     )
