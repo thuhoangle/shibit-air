@@ -8,71 +8,19 @@ import {
   readMeetingSleep,
   readMeetingWeek,
 } from "#app/derive/work-week.ts";
-import { type WorkSlot, type Workday, readSlots, readWorkday } from "#app/derive/work.ts";
+import { type Workday, readSlots, readWorkday } from "#app/derive/work.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
-import { arcPath, arcPoint } from "#app/ui/curve.ts";
+import { SlotRow } from "#app/screens/work/slot-row.tsx";
+import { SlotWords } from "#app/screens/work/slot-words.tsx";
+import { SunArc } from "#app/screens/work/sun-arc.tsx";
 import { Link } from "#app/ui/link.tsx";
-import { Marker } from "#app/ui/marker.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
-import { clockOf, duration } from "#shared/format.ts";
+import { duration } from "#shared/format.ts";
 import "#app/styles/work.css";
 
-const SLOT_GAP = 2.4;
 const TALLEST_BAR = 80;
 const EMPTY_BAR = 6;
-
-type SunArcProps = {
-  readonly day: Workday;
-  readonly slots: readonly WorkSlot[];
-  readonly selected: WorkSlot;
-};
-
-function SunArc({ day, slots, selected }: SunArcProps) {
-  const { start, end, now } = day;
-  const share = (minute: number) => (minute - start) / (end - start);
-  const [sunX, sunY] = arcPoint(share(now));
-  const isUp = now >= start && now <= end;
-  return (
-    <svg
-      role="img"
-      aria-label={`Ngày làm việc từ ${clockOf(start)} đến ${clockOf(end)} theo đường mặt trời, đoạn đậm là họp, đoạn trắng là trống`}
-      viewBox="0 0 342 206"
-      className="fluid sun-arc"
-    >
-      <defs>
-        <radialGradient id="sun-glow">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.35" stopColor="#ffffff" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <path className="day-arc" d={arcPath(0, 1)} />
-      {slots.map((slot) => {
-        const gap = Math.min(SLOT_GAP, (slot.end - slot.start) / 4);
-        return (
-          <path
-            key={slot.id}
-            className={`slot-arc ${slot.kind}${slot === selected ? " selected" : ""}`}
-            d={arcPath(share(slot.start + gap), share(slot.end - gap))}
-          />
-        );
-      })}
-      {isUp && (
-        <>
-          <circle cx={sunX} cy={sunY} r="46" fill="url(#sun-glow)" />
-          <circle className="sun" cx={sunX} cy={sunY} r="17" />
-        </>
-      )}
-      <text x="25" y="203" textAnchor="middle">
-        {clockOf(start)}
-      </text>
-      <text x="317" y="203" textAnchor="middle">
-        {end === 1440 ? "24:00" : clockOf(end)}
-      </text>
-    </svg>
-  );
-}
 
 function Today({ day }: { readonly day: Workday }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -80,8 +28,7 @@ function Today({ day }: { readonly day: Workday }) {
   const selected =
     slots.find(({ id }) => id === picked) ?? slots.find(({ id }) => id === firstId) ?? slots[0];
   if (!selected) return null;
-  const columns = Math.min(4, slots.length);
-  const place = slots.indexOf(selected);
+  const hasWords = day.events.length > 0 || day.sleepNote !== null;
   return (
     <>
       <div className="sun-day">
@@ -95,30 +42,8 @@ function Today({ day }: { readonly day: Workday }) {
           ))}
         </div>
       </div>
-      {slots.length > 1 && (
-        <div
-          className="slots choices"
-          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-        >
-          {slots.map((slot) => (
-            <button
-              key={slot.id}
-              type="button"
-              aria-label={slot.label}
-              aria-pressed={slot === selected}
-              onClick={() => setPicked(slot.id)}
-            >
-              {slot.name}
-            </button>
-          ))}
-          <Marker
-            column={place % columns}
-            row={Math.floor(place / columns)}
-            columns={columns}
-            labels={slots.map(({ name }) => name)}
-          />
-        </div>
-      )}
+      {slots.length > 1 && <SlotRow slots={slots} selected={selected} onPick={setPicked} />}
+      {hasWords && <SlotWords slots={slots} selected={selected} sleepNote={day.sleepNote} />}
     </>
   );
 }
@@ -242,7 +167,6 @@ export function WorkScreen({ health }: ScreenProps) {
               {settingsLabel(day)}
             </Link>
           )}
-          {day.sleepNote && <p className="work-note">{day.sleepNote}</p>}
           {day.problems.map((problem) => (
             <Link key={problem} to="/cai-dat" className="notice work-notice">
               {problem}
