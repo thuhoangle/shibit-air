@@ -86,7 +86,8 @@ a {
   .night-rows,
   .vital,
   .body-block,
-  .stage-tile,
+  .stage-row,
+  .night-block.latest,
   .preview-switch,
   .calendar-switch,
   .alert-rules button
@@ -333,6 +334,10 @@ button .faces {
 .choices:has(> [aria-pressed="true"]:active) > .marker {
   scale: 0.96;
 }
+.stage-rows:has(> [aria-pressed="true"]:active) > .marker {
+  scale: 0.985;
+  transition: scale 120ms var(--ease-out) 100ms !important;
+}
 
 .cards {
   display: grid;
@@ -417,6 +422,13 @@ button .faces {
   display: flex;
   padding: 4px 20px max(32px, env(safe-area-inset-bottom));
   background: rgba(252, 252, 253, 0.94);
+}
+/* Safari gives its toolbar the colour of this bar, but skips it when the bar itself has the blur. */
+.nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
@@ -453,6 +465,10 @@ button .faces {
   font-size: 17px;
   line-height: 24px;
   text-align: center;
+}
+/* The page behind keeps the sky of the last screen. */
+.waiting[aria-busy="false"] {
+  background: var(--page);
 }
 /* A quick answer replaces the screen before the words would only flash. */
 .waiting[aria-busy="true"] output {

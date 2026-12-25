@@ -12,7 +12,6 @@ export type Settings = {
   readonly cycleInMessage: boolean;
   readonly blockOrder: readonly Block[];
   readonly hiddenBlocks: readonly Block[];
-  readonly alerts: Readonly<Record<AlertRule, boolean>>;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,7 +21,6 @@ export const DEFAULT_SETTINGS: Settings = {
   cycleInMessage: true,
   blockOrder: BLOCKS,
   hiddenBlocks: [],
-  alerts: { "several-measures": true, "sleep-owed": true, "low-hrv": false, bedtime: true },
 };
 
 export const LIMITS = {
@@ -51,15 +49,6 @@ function isBlockList(value: unknown): value is Block[] {
   );
 }
 
-function isAlertSwitches(value: unknown): value is Settings["alerts"] {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Object.keys(value).length === ALERT_RULES.length &&
-    ALERT_RULES.every((rule) => typeof (value as Record<string, unknown>)[rule] === "boolean")
-  );
-}
-
 const CHECKS: { readonly [Key in keyof Settings]: (value: unknown) => boolean } = {
   targetMinutes: (value) => isWithin("targetMinutes", value),
   preparationMinutes: (value) => isWithin("preparationMinutes", value),
@@ -67,7 +56,6 @@ const CHECKS: { readonly [Key in keyof Settings]: (value: unknown) => boolean } 
   cycleInMessage: (value) => typeof value === "boolean",
   blockOrder: (value) => isBlockList(value) && value.length === BLOCKS.length,
   hiddenBlocks: isBlockList,
-  alerts: isAlertSwitches,
 };
 
 /** Returns null when any field is missing, unknown or out of range, so a bad write changes nothing. */

@@ -181,10 +181,9 @@ const JUDGES: Record<AlertRule, (health: Health) => AlertText | null> = {
 };
 
 function firedAlerts(health: Health): Alert[] {
-  const { snapshot, today } = health;
-  return ALERT_RULES.filter((rule) => snapshot.settings.alerts[rule]).flatMap((rule) => {
+  return ALERT_RULES.flatMap((rule) => {
     const text = JUDGES[rule](health);
-    return text ? [{ date: today, ...text, rule }] : [];
+    return text ? [{ date: health.today, ...text, rule }] : [];
   });
 }
 
@@ -194,7 +193,7 @@ function isDismissed({ snapshot }: Health, alert: Alert): boolean {
   );
 }
 
-/** Alerts that are on, true right now and not dismissed yet. */
+/** Alerts that are true right now and not dismissed yet. */
 export function readAlerts(health: Health): Alert[] {
   return firedAlerts(health).filter((alert) => !isDismissed(health, alert));
 }
@@ -237,33 +236,25 @@ const GAPS: Record<AlertRule, (health: Health) => string | null> = {
 };
 
 function gapsOf(health: Health): string[] {
-  const { alerts } = health.snapshot.settings;
-  const gaps = ALERT_RULES.filter((rule) => alerts[rule]).map((rule) => GAPS[rule](health));
+  const gaps = ALERT_RULES.map((rule) => GAPS[rule](health));
   return [...new Set(gaps.filter((gap) => gap !== null))];
 }
 
 type Findings = Pick<AlertsView, "alerts" | "gaps" | "dismissedDates">;
 
-function quietSentence({ snapshot }: Health, { gaps, dismissedDates }: Findings): Sentence {
-  const { alerts } = snapshot.settings;
-  if (!Object.values(alerts).includes(true)) {
-    return ["Bạn đang ", { pill: "tắt hết", tone: "screen" }, " cảnh báo."];
-  }
+function quietSentence({ gaps, dismissedDates }: Findings): Sentence {
   if (gaps.length > 0) {
     return [{ pill: "Chưa đủ số", tone: "screen" }, " để biết hôm nay có gì khác thường."];
   }
   if (dismissedDates.length > 0) {
     return ["Bạn đã ", { pill: "xem hết", tone: "screen" }, " cảnh báo hôm nay."];
   }
-  if (!ALERT_RULES.every((rule) => rule === "bedtime" || alerts[rule])) {
-    return [{ pill: "Không có", tone: "screen" }, " cảnh báo nào trong các mục đang bật."];
-  }
   return ["Mọi thứ ", { pill: "ổn", tone: "screen" }, " rồi, không còn gì cần để ý."];
 }
 
-function alertsSentence(health: Health, findings: Findings): Sentence {
+function alertsSentence(findings: Findings): Sentence {
   const { alerts } = findings;
-  if (alerts.length === 0) return quietSentence(health, findings);
+  if (alerts.length === 0) return quietSentence(findings);
   const isUnusual = alerts.every(({ rule }) => rule !== "bedtime");
   return [
     "Hôm nay có ",
@@ -290,14 +281,5 @@ export function readAlertsView(health: Health): AlertsView {
     gaps: gapsOf(health),
     dismissedDates: [...new Set(dismissed.map(({ date }) => date))],
   };
-  return { sentence: alertsSentence(health, findings), ...findings };
+  return { sentence: alertsSentence(findings), ...findings };
 }
-
-const RULE_TEXT: Record<AlertRule, { readonly name: string; readonly when: string }> = {
-  "several-measures": { name: "Cơ thể khác thường", when: "Khi từ 2 chỉ số ra ngoài mức quen" },
-  "sleep-owed": { name: "Thiếu ngủ nhiều", when: "Khi thiếu hơn 5 giờ trong 14 đêm" },
-  "low-hrv": { name: "HRV thấp nhiều đêm", when: "Khi dưới mức quen 3 đêm liền" },
-  bedtime: { name: "Giờ ngủ tối nay", when: "Từ 90 phút trước giờ nên ngủ" },
-};
-
-export const ALERT_SWITCHES = ALERT_RULES.map((rule) => ({ rule, ...RULE_TEXT[rule] }));
