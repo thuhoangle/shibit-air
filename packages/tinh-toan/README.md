@@ -1,39 +1,39 @@
 # tinh-toan
 
-Luật tính của app: ghép đêm, cán cân ngủ, khoảng quen thuộc, giờ ngủ tối nay. Chỉ là hàm thuần: không gọi mạng, không lưu gì, giờ hiện tại luôn được truyền vào.
+The app's rules: joining a broken night, the sleep balance, usual ranges, tonight's bedtime. The name means "calculation". Every function is pure: no network, nothing stored, and the current time is always passed in.
 
-`google.ts` là nơi duy nhất biết dữ liệu Google trông ra sao. Mỗi hàm trả `{ records, rejected }`, trong đó `rejected` ghi vị trí và lý do của bản ghi hỏng.
+`google.ts` is the only file here that knows what Google's data looks like. Each of its functions returns `{ records, rejected }`, where `rejected` gives the position of each broken record and the reason.
 
-| Việc                 | Hàm                                      |
-| -------------------- | ---------------------------------------- |
-| Đọc dữ liệu Google   | `readSleep`, `readWorkouts`, `readDaily` |
-| Ghép đêm bị đứt      | `stitchNights`                           |
-| Cán cân ngủ          | `sleepBalance`                           |
-| Khoảng quen thuộc    | `usualRange`, `compareToUsual`           |
-| Dấu hiệu khác thường | `earlySignal`                            |
-| Giờ ngủ tối nay      | `planBedtime`                            |
-| So sánh tập muộn     | `compareLateWorkouts`                    |
-| Vì sao thiếu một đêm | `readNightWear`                          |
-| Chu kỳ có đều không  | `readCycleSpread`                        |
+| Task                       | Function                                 |
+| -------------------------- | ---------------------------------------- |
+| Read Google's data         | `readSleep`, `readWorkouts`, `readDaily` |
+| Join a broken night        | `stitchNights`                           |
+| Sleep balance              | `sleepBalance`                           |
+| Usual range                | `usualRange`, `compareToUsual`           |
+| Signs of something unusual | `earlySignal`                            |
+| Tonight's bedtime          | `planBedtime`                            |
+| Compare late workouts      | `compareLateWorkouts`                    |
+| Why a night is missing     | `readNightWear`                          |
+| Whether cycles are regular | `readCycleSpread`                        |
 
-## Luật mặc định
+## Default rules
 
-| Luật                                                | Mặc định                                                                  |
-| --------------------------------------------------- | ------------------------------------------------------------------------- |
-| Khoảng thức tối đa để ghép hai giấc thành một đêm   | 120 phút                                                                  |
-| Khung giờ của một đêm                               | bắt đầu từ 20:00 đến trước 12:00                                          |
-| Giấc dài từ 3 giờ                                   | luôn tính là đêm, kể cả ban ngày (lệch múi giờ)                           |
-| Giấc dưới 1 giờ, bắt đầu và kết thúc trong buổi tối | không ghép vào đêm                                                        |
-| Ngày của một đêm                                    | ngày thức dậy, theo giờ nơi thức dậy                                      |
-| Mục tiêu ngủ                                        | 7 giờ 15 phút cho cả ngày, gồm giấc trưa                                  |
-| Lệch mục tiêu tối đa 10 phút                        | coi như đủ; lệch hơn thì tính trọn                                        |
-| Ngày có giấc chưa rõ số phút                        | để trống, không tính vào cán cân                                          |
-| Số đêm tối thiểu để tính cán cân                    | 5 trên 14                                                                 |
-| Khoảng quen thuộc                                   | trung vị ± 2 × độ lệch của 30 ngày trước, cần ít nhất 14 ngày             |
-| Dấu hiệu khác thường                                | 2 chỉ số cùng ngày, hoặc 1 chỉ số lệch cùng hướng 3 ngày liền             |
-| Giờ dậy                                             | sớm hơn giữa giờ dậy thường ngày và việc đầu tiên trừ 30 phút             |
-| So sánh tập muộn                                    | cần ít nhất 5 đêm mỗi nhóm                                                |
-| Vòng không đo đêm qua                               | một khoảng trống nhịp tim từ nửa đêm ngủ quen trở lên                     |
-| Chu kỳ dài ngắn không đều                           | dài nhất trừ ngắn nhất hơn 7 ngày, trong 6 chu kỳ gần nhất, cần ít nhất 3 |
+| Rule                                                     | Default                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Longest time awake that still joins two sleeps           | 120 minutes                                                                    |
+| Hours that count as night                                | starts from 20:00, before 12:00                                                |
+| A sleep of 3 hours or more                               | always a night, even in the daytime (jet lag)                                  |
+| A sleep under 1 hour that starts and ends in the evening | not joined to the night                                                        |
+| Date of a night                                          | the day of waking up, in the local time of the place of waking                 |
+| Sleep goal                                               | 7 hours 15 minutes for the whole day, naps included                            |
+| Within 10 minutes of the goal                            | counts as met; beyond that the whole difference counts                         |
+| A day with a sleep of unknown length                     | left empty, not part of the balance                                            |
+| Nights needed for the balance                            | 5 of 14                                                                        |
+| Usual range                                              | median ± 2 × deviation of the 30 days before, with at least 14 days            |
+| Something unusual                                        | 2 measures on the same day, or 1 measure off in the same direction for 3 days  |
+| Wake time                                                | the earlier of the usual wake time and 30 minutes before the first event       |
+| Comparing late workouts                                  | at least 5 nights in each group                                                |
+| The band did not measure last night                      | one gap in the heart rate that covers half of the usual night or more          |
+| Uneven cycles                                            | longest minus shortest is over 7 days, in the latest 6 cycles, with at least 3 |
 
-Tham số cuối của mỗi hàm đổi được các mặc định này. `earlySignal` chỉ nêu điều khác thường, không chẩn đoán. `compareLateWorkouts` cho biết chênh lệch, không cho biết nguyên nhân.
+The last parameter of each function changes these defaults. `earlySignal` only points out what is unusual; it does not diagnose. `compareLateWorkouts` gives the difference, not the cause.

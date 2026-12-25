@@ -32,14 +32,14 @@ The app opens at http://localhost:8797. With `DATA_SOURCE=sample` in `.dev.vars`
 
 ### Settings in `.dev.vars`
 
-| Name | What it is |
-| --- | --- |
-| `DATA_SOURCE` | `sample` for made-up numbers, `real` for Google |
-| `DEV_USER` | who you are on your own machine, where there is no sign-in |
-| `ALLOWED_EMAILS` | the people who may use the app |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google sign-in client |
-| `TOKEN_KEY` | encrypts the stored Google tokens, 32 random bytes in base64 |
-| `PUSH_KEY` | signs notifications, a private P-256 key as a JWK |
+| Name                                       | What it is                                                   |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| `DATA_SOURCE`                              | `sample` for made-up numbers, `real` for Google              |
+| `DEV_USER`                                 | who you are on your own machine, where there is no sign-in   |
+| `ALLOWED_EMAILS`                           | the people who may use the app                               |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google sign-in client                                    |
+| `TOKEN_KEY`                                | encrypts the stored Google tokens, 32 random bytes in base64 |
+| `PUSH_KEY`                                 | signs notifications, a private P-256 key as a JWK            |
 
 Git ignores `.dev.vars`. A deployed app keeps these values as Cloudflare secrets.
 
@@ -47,14 +47,14 @@ Git ignores `.dev.vars`. A deployed app keeps these values as Cloudflare secrets
 
 One Cloudflare Worker serves the app and its API, with a D1 database.
 
-| Folder | What is inside |
-| --- | --- |
-| `src` | the React app: `derive` turns records into what a screen says, `screens` draws it |
-| `worker` | the API: sign-in check, Google Health and Calendar, notifications |
-| `shared` | the data contract and the sample, used by both |
-| `packages/tinh-toan` | the rules for sleep, usual ranges, cycles and bedtime |
-| `packages/google-health` | reads Google Health's format |
-| `migrations` | the database tables |
+| Folder                   | What is inside                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `src`                    | the React app: `derive` turns records into what a screen says, `screens` draws it |
+| `worker`                 | the API: sign-in check, Google Health and Calendar, notifications                 |
+| `shared`                 | the data contract and the sample, used by both                                    |
+| `packages/tinh-toan`     | the rules for sleep, usual ranges, cycles and bedtime                             |
+| `packages/google-health` | reads Google Health's format                                                      |
+| `migrations`             | the database tables                                                               |
 
 ## What is stored
 
@@ -84,4 +84,15 @@ Treat every commit, branch name, PR description and picture as public.
 
 The guard cannot read pictures, so look at each one before attaching it to a PR.
 
-Before making the repository public: scan the whole history and every branch again, look through the pictures in the PRs, then ask the owner.
+## Contributing
+
+- PR titles, PR descriptions, commit messages and docs are in English. The app's own text is in Vietnamese.
+- One purpose per PR. The description uses these headings: "What this PR does", "Checked", "Not checked" and "Screenshots (sample data)". When nothing on screen changes, write "No visual changes" instead of screenshots.
+- A PR with a visible change includes screenshots made with the sample data.
+- When a description quotes the app, keep the Vietnamese and add the English meaning in brackets the first time.
+- `master` takes changes only through PRs that pass the `guard` and `check` jobs.
+- Delete a branch once it is merged.
+
+## Before making the repository public
+
+Scan the whole history and every branch again, look through the pictures in the PRs, then ask the owner.
