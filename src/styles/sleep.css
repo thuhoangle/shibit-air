@@ -499,8 +499,19 @@
   background: var(--accent);
 }
 
-@media (max-width: 380px) {
+/* Two usual times no longer fit side by side, so each stage gets a row of its own. */
+@media (max-width: 381px) {
+  .rhythm-stages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rhythm-stages > span {
+    min-height: 44px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: center;
+  }
   .rhythm-stages .usual {
-    display: block;
+    grid-column: 1 / -1;
   }
 }
