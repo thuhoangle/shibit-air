@@ -16,6 +16,14 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
+@media (pointer: coarse) {
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+}
 /* iOS paints the bounce at both ends in the body colour: sky above the top, page below the end. */
 @media (max-width: 480px) {
   html:not([data-near-end]) body {
