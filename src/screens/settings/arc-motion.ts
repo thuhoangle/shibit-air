@@ -63,19 +63,29 @@ function centreOf(view: SleepView, held: Held | null): Centre {
     : { label: "Dậy lúc", time, reason: view.reason };
 }
 
+const isSame = (a: Night, b: Night) => a.bed === b.bed && a.wake === b.wake;
+
+/** An event that comes or goes changes what the arc is made of, which no glide can show. */
+const canGlide = (from: Night, to: Night) => (from.event === null) === (to.event === null);
+
 /** Draws the parts of the arc that move. React leaves them alone, so a drag costs no render. */
 export class ArcMotion {
   #arc: HTMLElement | null = null;
   #view: SleepView | null = null;
   #held: Held | null = null;
-  /** Set from the moment a handle is picked up until it has come to rest. */
+  /** Set from the moment a handle is picked up until it has come to rest, and during a glide. */
   #moving: Night | null = null;
+  /** Where the current glide ends. */
+  #goal: Night | null = null;
   #frame = 0;
 
   show(arc: HTMLElement | null, view: SleepView): void {
+    const from = this.#moving ?? this.#view?.night;
     this.#arc = arc;
     this.#view = view;
-    this.#draw();
+    const isElsewhere = from !== undefined && !isSame(this.#goal ?? from, view.night);
+    if (isElsewhere && !this.#held && canGlide(from, view.night)) this.#glide(from, view.night);
+    else this.#draw();
   }
 
   pickUp(finger: Finger, drag: Drag): boolean {
@@ -127,19 +137,30 @@ export class ArcMotion {
   }
 
   #settle({ drag, night, minute }: Held, to: number): void {
-    this.stop();
     this.#held = null;
+    this.#glide(heldNight(night, drag.grip, minute), heldNight(night, drag.grip, to));
+  }
+
+  #glide(from: Night, to: Night): void {
+    this.stop();
+    this.#moving = from;
+    this.#goal = to;
     const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let start: number | null = null;
     const move = (now: number) => {
       start ??= now;
       const share = isStill ? 1 : Math.min(1, (now - start) / SETTLE_MS);
-      const at = minute + (to - minute) * easeOut(share);
-      this.#moving = share < 1 ? heldNight(night, drag.grip, at) : null;
+      const between = (a: number, b: number) => a + (b - a) * easeOut(share);
+      this.#moving =
+        share < 1
+          ? { ...to, bed: between(from.bed, to.bed), wake: between(from.wake, to.wake) }
+          : null;
+      if (share === 1) this.#goal = null;
       this.#frame = share < 1 ? requestAnimationFrame(move) : 0;
       this.#draw();
     };
     this.#frame = requestAnimationFrame(move);
+    this.#draw();
   }
 
   #draw(): void {

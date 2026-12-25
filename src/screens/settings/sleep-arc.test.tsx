@@ -163,11 +163,20 @@ test("glides to its step, or goes there at once under Reduce Motion", () => {
   expect(release()).toBe(before);
 });
 
-test("the steppers still change the arc and the sentence", () => {
+test("the steppers change the sentence at once and glide the arc", () => {
   const { sentence, drawing } = openArc();
-  const before = [sentence(), drawing()];
+  const [words, start] = [sentence(), drawing()];
   fireEvent.click(screen.getByRole("button", { name: "Thêm ngủ" }));
   expect(saveSettings).toHaveBeenCalledOnce();
-  expect(sentence()).not.toBe(before[0]);
-  expect(drawing()).not.toBe(before[1]);
+  expect(sentence()).not.toBe(words);
+  expect(drawing()).toBe(start);
+  act(() => vi.advanceTimersByTime(64));
+  const between = drawing();
+  act(() => vi.advanceTimersByTime(300));
+  const end = drawing();
+  expect(new Set([start, between, end]).size).toBe(3);
+
+  fireEvent.click(screen.getByRole("button", { name: "Bớt ngủ" }));
+  act(() => vi.advanceTimersByTime(300));
+  expect(drawing()).toBe(start);
 });
