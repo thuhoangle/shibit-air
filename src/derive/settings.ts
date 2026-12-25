@@ -135,11 +135,24 @@ export function startDrag(health: Health, grip: Grip): Drag {
   return { grip, key: "normalWakeMinute", from, to, base: -MIDNIGHT, direction: 1 };
 }
 
-/** Keeps the handle under the finger, within what the setting allows. */
-export function dragTo(drag: Drag, minute: number): { minute: number; change: Partial<Settings> } {
+type Dragged = {
+  /** Where the finger holds the handle, within what the setting allows. */
+  readonly minute: number;
+  /** Where it comes to rest when let go. */
+  readonly step: number;
+  readonly change: Partial<Settings>;
+};
+
+export function dragTo(drag: Drag, minute: number): Dragged {
   const held = Math.max(drag.from, Math.min(drag.to, minute));
   const value = clampSetting(drag.key, drag.base + drag.direction * held);
-  return { minute: held, change: { [drag.key]: value } };
+  const step = drag.direction * (value - drag.base);
+  return { minute: held, step, change: { [drag.key]: value } };
+}
+
+/** `0:30` for a minute of the arc, which may lie outside it. */
+export function arcClock(minute: number): string {
+  return clockOf(minute - MIDNIGHT);
 }
 
 /** The night to draw while a handle is held: the other times follow it. */

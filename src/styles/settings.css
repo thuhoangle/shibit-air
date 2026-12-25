@@ -9,6 +9,7 @@
 
 .sleep-arc {
   position: relative;
+  container-type: inline-size;
   margin-top: 20px;
   user-select: none;
   -webkit-user-select: none;
@@ -60,6 +61,8 @@
 }
 .sleep-grip {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 44px;
   height: 44px;
   margin: -22px 0 0 -22px;
