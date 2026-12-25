@@ -86,6 +86,20 @@ test("looks again whether a name fits when the calendar renames the event", () =
   expect(screen.getByRole("button", { name: "Tên dài", expanded: false })).toBeTruthy();
 });
 
+test("keeps the chosen slot in view when the screen gets narrower", () => {
+  render(<WorkScreen {...screenProps()} />);
+  pick(/^Việc cá nhân 17:30/);
+  const row = document.querySelector<HTMLElement>(".slot-row");
+  if (!row) throw new Error("no slot row");
+  vi.spyOn(row, "clientWidth", "get").mockReturnValue(320);
+  vi.spyOn(row, "scrollWidth", "get").mockReturnValue(500);
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 64));
+  const slot = screen.getByRole("button", { name: /^Việc cá nhân 17:30/ });
+  vi.spyOn(slot, "getBoundingClientRect").mockReturnValue(new DOMRect(400, 8, 60, 48));
+  fireEvent(window, new Event("resize"));
+  expect(row.scrollLeft).toBe(180);
+});
+
 const hint = () => screen.getByText(/^Đêm qua ngủ ít, nên/).getAttribute("aria-hidden");
 
 test("keeps the sleep hint with the free slot", () => {

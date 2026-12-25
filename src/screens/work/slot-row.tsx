@@ -1,7 +1,14 @@
-import { type CSSProperties, useLayoutEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef } from "react";
 import type { WorkSlot } from "#app/derive/work.ts";
 import { Marker } from "#app/ui/marker.tsx";
 import { isMotionReduced, tween } from "#app/ui/tween.ts";
+
+/** Where the row has to scroll to so that `slot` is as near its middle as it can be. */
+function middleOf(row: HTMLElement, slot: HTMLElement): number {
+  const [view, box] = [row.getBoundingClientRect(), slot.getBoundingClientRect()];
+  const middle = row.scrollLeft + box.left - view.left - (view.width - box.width) / 2;
+  return Math.max(0, Math.min(middle, row.scrollWidth - row.clientWidth));
+}
 
 /** Brings the chosen slot to the middle of the row, at once the first time. */
 function useCentred(place: number) {
@@ -11,10 +18,8 @@ function useCentred(place: number) {
     const box = row.current;
     const chosen = box?.querySelectorAll("button")[place];
     if (!box || !chosen) return undefined;
-    const [view, slot] = [box.getBoundingClientRect(), chosen.getBoundingClientRect()];
     const from = box.scrollLeft;
-    const middle = from + slot.left - view.left - (view.width - slot.width) / 2;
-    const to = Math.max(0, Math.min(middle, box.scrollWidth - box.clientWidth));
+    const to = middleOf(box, chosen);
     const isInstant = isFirst.current || isMotionReduced();
     isFirst.current = false;
     if (isInstant) {
@@ -24,6 +29,19 @@ function useCentred(place: number) {
     return tween((share) => {
       box.scrollLeft = from + (to - from) * share;
     });
+  }, [place]);
+  useEffect(() => {
+    let width = row.current?.clientWidth;
+    const follow = () => {
+      const box = row.current;
+      const chosen = box?.querySelectorAll("button")[place];
+      // Safari also resizes the window when its toolbar hides, which leaves the row as it is.
+      if (!box || !chosen || box.clientWidth === width) return;
+      width = box.clientWidth;
+      box.scrollLeft = middleOf(box, chosen);
+    };
+    window.addEventListener("resize", follow);
+    return () => window.removeEventListener("resize", follow);
   }, [place]);
   return row;
 }
