@@ -267,7 +267,7 @@ test("tells back-to-back events of different kinds apart", () => {
     headline: "Đang có việc cá nhân tới 16:00",
     advice: "Sau đó có họp.",
   });
-  expect(readSlots(personalNow).slots[1]?.detail).toBe("15:00–16:00, đang diễn ra");
+  expect(readSlots(personalNow).slots[1]?.detail).toBe("15:00–16:00, đang bận");
 });
 
 test("never calls a personal event a meeting", () => {

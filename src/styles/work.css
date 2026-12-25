@@ -62,7 +62,7 @@
 .slot-arc.selected {
   stroke-opacity: 1;
 }
-.slot-arc.past.selected {
+.slot-arc.work.selected {
   stroke: var(--work-ink);
 }
 .slot-arc.personal {

@@ -394,7 +394,7 @@ export type WorkSlot = Span & {
 
 const RUNNING: Record<CalendarLabel, string> = {
   work: ", đang họp",
-  personal: ", đang diễn ra",
+  personal: ", đang bận",
 };
 
 function eventSlot(event: DayEvent, now: number): WorkSlot {
