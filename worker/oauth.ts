@@ -1,5 +1,7 @@
 import { type TokenResponse, requestToken } from "google-health/token.ts";
 import type { ConnectFailure } from "#shared/connect-failure.ts";
+import type { CalendarLabel } from "#shared/snapshot.ts";
+import { addCalendar, reconnectCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
 import { logFailure, statusAfter } from "#worker/google-access.ts";
 import { saveHealthConnection } from "#worker/health-connection.ts";
@@ -10,15 +12,32 @@ import { hasTokenKey } from "#worker/token-box.ts";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const SIGN_IN_MS = 10 * 60_000;
 const SCOPE_ROOT = "https://www.googleapis.com/auth/";
-const REQUIRED_SCOPES = [
-  `${SCOPE_ROOT}googlehealth.sleep.readonly`,
-  `${SCOPE_ROOT}googlehealth.health_metrics_and_measurements.readonly`,
-  `${SCOPE_ROOT}googlehealth.activity_and_fitness.readonly`,
-];
 /** Only tells when the band last sent its data. Refusing it leaves the rest working. */
 const BAND_SCOPE = `${SCOPE_ROOT}googlehealth.settings.readonly`;
+/** Allows asking when a calendar is busy and nothing else. */
+const CALENDAR_SCOPE = `${SCOPE_ROOT}calendar.freebusy`;
+const REQUIRED_SCOPES = {
+  health: [
+    `${SCOPE_ROOT}googlehealth.sleep.readonly`,
+    `${SCOPE_ROOT}googlehealth.health_metrics_and_measurements.readonly`,
+    `${SCOPE_ROOT}googlehealth.activity_and_fitness.readonly`,
+  ],
+  calendar: [CALENDAR_SCOPE],
+};
+const OPTIONAL_SCOPES = { health: [BAND_SCOPE], calendar: [] };
 
-type SignIn = { readonly verifier: string };
+/** What a sign-in is for: health, a new calendar, or a calendar that has to sign in again. */
+export type SignInTarget =
+  | { readonly provider: "health" }
+  | { readonly provider: "calendar"; readonly label: CalendarLabel }
+  | { readonly provider: "calendar"; readonly calendarId: string };
+
+type SignIn = {
+  readonly provider: SignInTarget["provider"];
+  readonly label: CalendarLabel | null;
+  readonly calendarId: string | null;
+  readonly verifier: string;
+};
 
 function base64Url(bytes: Uint8Array): string {
   const text = btoa(String.fromCodePoint(...bytes));
@@ -42,14 +61,17 @@ function isConfigured(config: Config): boolean {
 const backToSettings = (failure: ConnectFailure | null): Response =>
   redirect(failure ? `/cai-dat?loi=${failure}` : "/cai-dat");
 
-async function storeSignIn(db: D1Database, userId: string, state: string): Promise<string> {
+async function storeSignIn(db: D1Database, userId: string, target: SignInTarget, state: string) {
   const verifier = randomText();
+  const label = "label" in target ? target.label : null;
+  const calendarId = "calendarId" in target ? target.calendarId : null;
   await db
     .prepare(
-      `INSERT OR REPLACE INTO sign_ins (user_id, state, verifier, expires_at)
-       VALUES (?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO sign_ins
+         (user_id, provider, label, calendar_id, state, verifier, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(userId, state, verifier, Date.now() + SIGN_IN_MS)
+    .bind(userId, target.provider, label, calendarId, state, verifier, Date.now() + SIGN_IN_MS)
     .run();
   return verifier;
 }
@@ -57,11 +79,12 @@ async function storeSignIn(db: D1Database, userId: string, state: string): Promi
 export async function startSignIn(
   config: Config,
   userId: string,
+  target: SignInTarget,
   origin: string,
 ): Promise<Response> {
   if (!isConfigured(config)) return backToSettings("not-configured");
   const state = randomText();
-  const verifier = await storeSignIn(config.DB, userId, state);
+  const verifier = await storeSignIn(config.DB, userId, target, state);
   const query = new URLSearchParams({
     client_id: config.GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri(origin),
@@ -69,7 +92,7 @@ export async function startSignIn(
     access_type: "offline",
     // Lets a person pick a second account instead of silently reusing the one signed in.
     prompt: "consent select_account",
-    scope: [...REQUIRED_SCOPES, BAND_SCOPE].join(" "),
+    scope: [...REQUIRED_SCOPES[target.provider], ...OPTIONAL_SCOPES[target.provider]].join(" "),
     state,
     code_challenge: await challengeOf(verifier),
     code_challenge_method: "S256",
@@ -82,7 +105,7 @@ function takeSignIn(db: D1Database, userId: string, state: string): Promise<Sign
   return db
     .prepare(
       `DELETE FROM sign_ins WHERE user_id = ? AND state = ? AND expires_at > ?
-       RETURNING verifier`,
+       RETURNING provider, label, calendar_id AS calendarId, verifier`,
     )
     .bind(userId, state, Date.now())
     .first<SignIn>();
@@ -90,9 +113,10 @@ function takeSignIn(db: D1Database, userId: string, state: string): Promise<Sign
 
 type Exchange = { readonly refreshToken: string } | { readonly failure: ConnectFailure };
 
-function checkGrant(response: TokenResponse): Exchange {
+function checkGrant({ provider }: SignIn, response: TokenResponse): Exchange {
   const granted = new Set((response.scope ?? "").split(" "));
-  if (!REQUIRED_SCOPES.every((scope) => granted.has(scope))) return { failure: "missing-scopes" };
+  if (!REQUIRED_SCOPES[provider].every((scope) => granted.has(scope)))
+    return { failure: "missing-scopes" };
   const { refresh_token: refreshToken } = response;
   return refreshToken ? { refreshToken } : { failure: "no-refresh-token" };
 }
@@ -113,11 +137,29 @@ async function exchangeCode(
         redirect_uri: redirectUri(url.origin),
       },
     );
-    return checkGrant(response);
+    return checkGrant(signIn, response);
   } catch (error) {
     logFailure("sign-in-failed", error);
     return { failure: statusAfter(error) === "blocked" ? "blocked" : "google" };
   }
+}
+
+async function saveSignIn(
+  config: Config,
+  userId: string,
+  { label, calendarId }: SignIn,
+  refreshToken: string,
+): Promise<ConnectFailure | null> {
+  if (calendarId !== null) {
+    const found = await reconnectCalendar(config, userId, calendarId, refreshToken);
+    return found ? null : "removed";
+  }
+  if (label !== null) {
+    await addCalendar(config, userId, label, refreshToken);
+    return null;
+  }
+  await syncHealth(config, await saveHealthConnection(config, userId, refreshToken), new Date());
+  return null;
 }
 
 async function completeSignIn(
@@ -132,9 +174,7 @@ async function completeSignIn(
   if (!code) return "not-granted";
   const exchange = await exchangeCode(config, url, signIn, code);
   if ("failure" in exchange) return exchange.failure;
-  const connection = await saveHealthConnection(config, userId, exchange.refreshToken);
-  await syncHealth(config, connection, new Date());
-  return null;
+  return saveSignIn(config, userId, signIn, exchange.refreshToken);
 }
 
 export async function finishSignIn(config: Config, userId: string, url: URL): Promise<Response> {
