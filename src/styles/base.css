@@ -56,9 +56,20 @@ button {
   user-select: none;
   -webkit-user-select: none;
 }
-button:active,
-a:active {
-  opacity: 0.7;
+button,
+a {
+  transition: scale 200ms var(--ease-out);
+}
+:is(button, a):active {
+  scale: 0.96;
+  transition-duration: 0s;
+}
+:is(.icon-button, .tab, .sleep-stepper button):active {
+  scale: 0.86;
+}
+/* Holding a row lifts it already. */
+.row-name:active {
+  scale: 1;
 }
 /* Wide enough to start a scroll on, so the press waits until the finger is not scrolling.
    Reduce Motion must not remove the wait, hence !important. */
@@ -74,8 +85,8 @@ a:active {
   .calendar-switch,
   .alert-rules button
 ):active {
-  opacity: 0.85;
-  transition: opacity 120ms var(--ease-out) 100ms !important;
+  scale: 0.985;
+  transition: scale 120ms var(--ease-out) 100ms !important;
 }
 :focus-visible {
   outline: 3px solid var(--accent);
