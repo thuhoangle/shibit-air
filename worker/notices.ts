@@ -121,8 +121,8 @@ async function bodyNotice(
   { today, minute }: Moment,
 ): Promise<Notice | null> {
   if (minute < DAYTIME.from || minute >= DAYTIME.to) return null;
-  const { normalWakeMinute, alerts } = await readSettings(config, userId);
-  if (minute < normalWakeMinute || !alerts["several-measures"]) return null;
+  const { normalWakeMinute } = await readSettings(config, userId);
+  if (minute < normalWakeMinute) return null;
   const signal = earlySignal(await readDaily(config, userId, today), today);
   // Only what the Cảnh báo screen would show when it opens.
   if (signal.status !== "different-from-usual" || !signal.severalTogether) return null;

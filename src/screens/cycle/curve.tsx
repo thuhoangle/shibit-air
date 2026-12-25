@@ -49,7 +49,7 @@ function CurveDefinitions({ curve, x }: { readonly curve: CurveView; readonly x:
       </linearGradient>
       <linearGradient id="cycle-fade-ink" x1="0" x2="0" y1="0" y2="1">
         <stop offset="0" stopColor="#ffffff" />
-        <stop offset="1" stopColor="#ffffff" stopOpacity="0.12" />
+        <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
       </linearGradient>
       <mask id="cycle-fade">
         <rect width={WIDTH} height={HEIGHT} fill="url(#cycle-fade-ink)" />
@@ -65,7 +65,8 @@ export function CycleCurve({ curve, phase }: Props) {
   const { heights, day, ovulationDay, ovulationDate, nextDate, labels } = curve;
   const step = WIDTH / heights.length;
   const pointOn = (place: number): Point => [(place - 0.5) * step, heights[place - 1] ?? 0];
-  const seenDay = useTween(day);
+  // A shorter cycle can follow while the dot is still on its way from a later day.
+  const seenDay = Math.min(useTween(day), heights.length);
   const [fromX, fromY] = pointOn(Math.floor(seenDay));
   const [toX, toY] = pointOn(Math.ceil(seenDay));
   const share = seenDay % 1;
@@ -75,6 +76,7 @@ export function CycleCurve({ curve, phase }: Props) {
   const [, startY] = pointOn(1);
   const [endX, endY] = pointOn(heights.length);
   const points = heights.map((_, index) => pointOn(index + 1));
+  const columns = labels.map(({ days }) => `minmax(max-content, ${days}fr)`).join(" ");
   const line = smoothPath([[0, startY], ...points, [WIDTH, endY]]);
   return (
     <>
@@ -96,9 +98,9 @@ export function CycleCurve({ curve, phase }: Props) {
         </text>
         <circle className={`cycle-dot phase-${phase}`} cx={x} cy={y} r="10" />
       </svg>
-      <div className="cycle-phases" aria-hidden="true">
-        {labels.map(({ id, name, at }) => (
-          <span key={id} className={id === phase ? "current" : ""} style={{ left: `${at * 100}%` }}>
+      <div className="cycle-phases" aria-hidden="true" style={{ gridTemplateColumns: columns }}>
+        {labels.map(({ id, name }) => (
+          <span key={id} className={id === phase ? "current" : ""} data-name={name}>
             {name}
           </span>
         ))}

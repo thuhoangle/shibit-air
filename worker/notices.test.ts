@@ -264,18 +264,17 @@ test("switching off and on again sends nothing twice, and a silent phone is forg
   expect((await pushState(app.config)).devices).toEqual([]);
 });
 
-test("says nothing that the Cảnh báo screen would not show", async () => {
+test("a dismissed alert is not sent, and is once it is brought back", async () => {
   const app = createApp({ PUSH_KEY });
   addDays(app, ANNA);
   const calls = stubNetwork(accepts);
   await put(app.config, device());
   await callAs(ANNA, app.config, "PUT /api/alerts/2026-12-26/several-measures");
   await run(app.config, "26T09:22");
-  await callAs(ANNA, app.config, "DELETE /api/alerts/2026-12-26");
-  const alerts = { ...DEFAULT_SETTINGS.alerts, "several-measures": false };
-  await callAs(ANNA, app.config, "PUT /api/settings", { body: { ...DEFAULT_SETTINGS, alerts } });
-  await run(app.config, "26T10:22");
   expect(calls).toHaveLength(0);
+  await callAs(ANNA, app.config, "DELETE /api/alerts/2026-12-26");
+  await run(app.config, "26T10:22");
+  expect(calls).toHaveLength(1);
 });
 
 test("one measure alone is not sent, even three days in a row", async () => {

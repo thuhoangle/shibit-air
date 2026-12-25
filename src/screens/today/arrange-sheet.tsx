@@ -92,6 +92,8 @@ const isSameOrder = (a: readonly Block[], b: readonly Block[]) =>
 
 function useArranging({ settings, onSave }: Omit<SheetProps, "onClose">) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  // Another device can hide the held row, and then no finger is left to end the drag.
+  if (drag && settings.hiddenBlocks.includes(drag.block)) setDrag(null);
   const heldRow = useRef<HTMLElement>(null);
   const layout = { ...settings, blockOrder: drag?.order ?? settings.blockOrder };
   const visible = visibleBlocks(layout);

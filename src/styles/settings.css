@@ -1,6 +1,10 @@
 [data-theme="settings"] {
   --wake: #f0806f;
   --preparation: #ffab9c;
+  --preparation-sign: #f3b8a6;
+  --preparation-ink: #5c2414;
+  --normal-wake-sign: #d3d6fa;
+  --normal-wake-ink: #2f3488;
 }
 .settings-logo {
   display: block;
@@ -122,56 +126,53 @@
   margin-top: 14px;
 }
 .sleep-stepper {
+  --sign: var(--accent);
+  --sign-ink: #ffffff;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
   height: 48px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
   align-items: center;
-  justify-content: space-between;
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.7);
-  position: relative;
+}
+.sleep-stepper.preparationMinutes {
+  --sign: var(--preparation-sign);
+  --sign-ink: var(--preparation-ink);
 }
 .sleep-stepper.normalWakeMinute {
+  --sign: var(--normal-wake-sign);
+  --sign-ink: var(--normal-wake-ink);
   grid-column: 1 / -1;
 }
 .sleep-stepper button {
   height: 48px;
-  flex: 0 0 48px;
-  padding: 0 clamp(12px, calc(10vw - 23px), 16px);
-  text-align: left;
-  color: var(--accent-deep);
-  font-size: 24px;
-  line-height: 48px;
+  padding: 8px;
+  border-radius: 24px;
 }
-.sleep-stepper button:last-child {
-  text-align: right;
-}
-.sleep-stepper > span {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
+.stepper-sign {
+  height: 32px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--sign);
+  color: var(--sign-ink);
+}
+.sleep-stepper > span {
   font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: center;
 }
-.sleep-stepper .dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 5px;
-  background: var(--accent);
-}
-.sleep-stepper.preparationMinutes .dot {
-  background: var(--wake);
-}
-.sleep-stepper.normalWakeMinute .dot {
-  background: #9aa1ec;
+/* Side by side, "Chuẩn bị" would come closer than 8px to its buttons. */
+@media (max-width: 389px) {
+  .sleep-steppers {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .sleep-remark {
   min-height: 20px;
@@ -402,5 +403,10 @@
   .screen[data-theme="settings"] .sentence {
     font-size: 26px;
     letter-spacing: -1.1px;
+  }
+}
+@media (max-width: 339px) {
+  .screen[data-theme="settings"] .sentence {
+    font-size: 24px;
   }
 }

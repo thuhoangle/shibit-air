@@ -63,6 +63,7 @@
 }
 
 .alert-cards {
+  align-content: start;
   padding-top: 40px;
 }
 .alert-rules {

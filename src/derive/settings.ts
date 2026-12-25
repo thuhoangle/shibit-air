@@ -102,6 +102,8 @@ export type Grip = "bed" | "wake";
 export type Drag = {
   readonly grip: Grip;
   readonly key: SleepKey;
+  /** The setting when the handle was picked up. */
+  readonly value: number;
   /** Arc minutes the handle may reach. */
   readonly from: number;
   readonly to: number;
@@ -112,18 +114,21 @@ export type Drag = {
 
 export function startDrag(health: Health, grip: Grip): Drag {
   const { night } = sleepView(health);
+  const { targetMinutes, normalWakeMinute, preparationMinutes } = health.snapshot.settings;
   if (grip === "bed") {
     const { min, max } = LIMITS.targetMinutes;
-    const [from, to] = [night.wake - max, night.wake - min];
-    return { grip, key: "targetMinutes", from, to, base: night.wake, direction: -1 };
+    // Not the wake time: a night when the clocks change is an hour shorter or longer than it looks.
+    const base = night.bed + targetMinutes;
+    const [from, to, value] = [base - max, base - min, targetMinutes];
+    return { grip, key: "targetMinutes", value, from, to, base, direction: -1 };
   }
-  const { normalWakeMinute, preparationMinutes } = health.snapshot.settings;
   if (night.event !== null) {
     const { min, max, step } = LIMITS.preparationMinutes;
     const usualWake = normalWakeMinute + MIDNIGHT;
     const least = Math.max(min, (Math.floor((night.event - usualWake) / step) + 1) * step);
     const [from, to] = [night.event - max, night.event - least];
-    return { grip, key: "preparationMinutes", from, to, base: night.event, direction: -1 };
+    const [key, value] = ["preparationMinutes", preparationMinutes] as const;
+    return { grip, key, value, from, to, base: night.event, direction: -1 };
   }
   const { min, max, step } = LIMITS.normalWakeMinute;
   const { firstEvent, wake } = planTonight(health);
@@ -132,7 +137,8 @@ export function startDrag(health: Health, grip: Grip): Drag {
     : max;
   const latest = Math.max(min, Math.min(max, Math.floor(eventWake / step) * step));
   const [from, to] = [min + MIDNIGHT, latest + MIDNIGHT];
-  return { grip, key: "normalWakeMinute", from, to, base: -MIDNIGHT, direction: 1 };
+  const [key, value] = ["normalWakeMinute", normalWakeMinute] as const;
+  return { grip, key, value, from, to, base: -MIDNIGHT, direction: 1 };
 }
 
 type Dragged = {

@@ -123,11 +123,7 @@
   font-weight: 600;
   letter-spacing: -0.5px;
   text-align: right;
-}
-@media (min-width: 341px) {
-  .stage-time {
-    white-space: nowrap;
-  }
+  white-space: nowrap;
 }
 .stage-usual {
   display: block;
@@ -136,7 +132,6 @@
   font-size: 13px;
   line-height: 18px;
 }
-
 .text-panel,
 .latest-panel {
   padding: 18px 20px;
@@ -175,6 +170,27 @@
 }
 .latest-stage .stage-time {
   color: #ffffff;
+}
+/* Too narrow for a name and a time side by side, so every row stacks the same way. */
+@media (max-width: 359px) {
+  .stage-row,
+  .latest-stage {
+    display: grid;
+    justify-content: stretch;
+    gap: 0;
+  }
+  :is(.stage-row, .latest-stage) > :first-child {
+    display: contents;
+  }
+  :is(.stage-row, .latest-stage) .stage-time {
+    text-align: left;
+  }
+  .stage-row :is(.stage-time, .stage-usual) {
+    padding-left: 18px;
+  }
+  .stage-usual {
+    order: 1;
+  }
 }
 
 .night-chart {
@@ -483,8 +499,19 @@
   background: var(--accent);
 }
 
-@media (max-width: 380px) {
+/* Two usual times no longer fit side by side, so each stage gets a row of its own. */
+@media (max-width: 381px) {
+  .rhythm-stages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rhythm-stages > span {
+    min-height: 44px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: center;
+  }
   .rhythm-stages .usual {
-    display: block;
+    grid-column: 1 / -1;
   }
 }

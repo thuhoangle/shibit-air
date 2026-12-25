@@ -6,14 +6,11 @@ import { readHealth } from "#app/derive/health.ts";
 import { AlertsScreen } from "#app/screens/alerts.tsx";
 import type { Actions } from "#app/store.ts";
 import { createSample } from "#shared/sample.ts";
-import type { Settings } from "#shared/settings.ts";
-
-const saveSettings = vi.fn<(change: Partial<Settings>) => void>();
 
 function Harness() {
   const [snapshot, setSnapshot] = useState(createSample);
   const actions: Actions = {
-    saveSettings,
+    saveSettings: vi.fn(),
     logPeriod: vi.fn(),
     removePeriod: vi.fn(),
     saveFeelings: vi.fn(),
@@ -30,10 +27,7 @@ function Harness() {
   return <AlertsScreen health={readHealth(snapshot, 0)} actions={actions} />;
 }
 
-afterEach(() => {
-  cleanup();
-  saveSettings.mockClear();
-});
+afterEach(cleanup);
 
 const focused = () => document.activeElement?.getAttribute("aria-label");
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -51,10 +45,10 @@ test("dismissing moves focus to the next alert, then to the way back", () => {
   expect(focused()).toBe("Đã hiểu: Tim nghỉ cao, HRV thấp");
 });
 
-test("a switch saves every rule, with its own one flipped", () => {
+test("the only switches are the two kinds sent to the phone", () => {
   render(<Harness />);
-  fireEvent.click(screen.getByRole("switch", { name: /HRV thấp nhiều đêm/ }));
-  expect(saveSettings).toHaveBeenCalledWith({
-    alerts: { "several-measures": true, "sleep-owed": true, "low-hrv": true, bedtime: true },
-  });
+  expect(screen.getAllByRole("switch").map(({ textContent }) => textContent)).toEqual([
+    expect.stringContaining("Giờ ngủ tối nay"),
+    expect.stringContaining("Cơ thể khác thường"),
+  ]);
 });
