@@ -124,6 +124,19 @@ test("changes the target from the bedtime handle, in steps and within limits", (
   expect(dragTo(drag, 900)).toEqual({ minute: 330, step: 330, change: { targetMinutes: 360 } });
 });
 
+test("the bedtime handle starts at the setting when the clocks change that night", () => {
+  const snapshot = {
+    timeZone: "Europe/Paris",
+    sampleNow: Date.parse("2027-03-27T18:00:00+01:00"),
+    busyTimes: [],
+  };
+  const health = night({ settings: { targetMinutes: 435 }, snapshot });
+  const drag = startDrag(health, "bed");
+  const { bed } = sleepView(health).night;
+  expect(dragTo(drag, bed).change).toEqual({ targetMinutes: 435 });
+  expect(dragTo(drag, bed + 30).change).toEqual({ targetMinutes: 405 });
+});
+
 test("changes the preparation from the wake handle before an early event", () => {
   const drag = startDrag(night({ event: early }), "wake");
   expect(dragTo(drag, 676).change).toEqual({ preparationMinutes: 45 });
