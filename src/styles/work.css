@@ -104,7 +104,7 @@
 .slot-length {
   display: block;
   color: var(--sky-ink);
-  font-size: 32px;
+  font-size: min(32px, 9vw);
   line-height: 38px;
   font-weight: 600;
   letter-spacing: -1.1px;
