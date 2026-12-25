@@ -78,6 +78,14 @@ test("opens a name that is cut off, and closes it when another slot is chosen", 
   expect(screen.queryByRole("button", { expanded: true })).toBeNull();
 });
 
+test("looks again whether a name fits when the calendar renames the event", () => {
+  const view = render(<WorkScreen {...screenProps({ busyTimes: named("Tên ngắn") })} />);
+  pick(/^Họp 15:30/);
+  cutOffNames();
+  view.rerender(<WorkScreen {...screenProps({ busyTimes: named("Tên dài") })} />);
+  expect(screen.getByRole("button", { name: "Tên dài", expanded: false })).toBeTruthy();
+});
+
 const hint = () => screen.getByText(/^Đêm qua ngủ ít, nên/).getAttribute("aria-hidden");
 
 test("keeps the sleep hint with the free slot", () => {

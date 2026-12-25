@@ -55,8 +55,8 @@ function SlotFace({ slot: { kind, title }, isShown, sleepNote }: FaceProps) {
   return (
     <span className="slot-event">
       <span className={`kind-dot ${kind}`} />
-      {/* The key closes an open name when another slot is chosen. */}
-      {title && <SlotTitle key={`${isShown}`} title={title} />}
+      {/* The key closes the name when the choice changes, and measures a new name afresh. */}
+      {title && <SlotTitle key={`${isShown} ${title}`} title={title} />}
       <span className="slot-kind">{KIND_NAMES[kind]}</span>
     </span>
   );
