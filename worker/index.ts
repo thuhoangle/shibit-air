@@ -1,8 +1,24 @@
-import { createSample } from "#shared/sample.ts";
+import type { Config } from "#worker/config.ts";
+import { HttpError, errorResponse } from "#worker/http.ts";
+import { identify } from "#worker/identity.ts";
+import { route } from "#worker/routes.ts";
+
+async function answer(request: Request, config: Config): Promise<Response> {
+  try {
+    const userId = await identify(request, config);
+    return await route({ request, url: new URL(request.url), config, userId });
+  } catch (error) {
+    if (error instanceof HttpError) return errorResponse(error.status, error.code);
+    // The message could quote stored data, so only the kind of error is logged.
+    console.error("request-failed", error instanceof Error ? error.name : "unknown");
+    return errorResponse(500, "internal");
+  }
+}
 
 export default {
-  fetch(request) {
-    if (new URL(request.url).pathname === "/api/snapshot") return Response.json(createSample());
-    return new Response("Not found", { status: 404 });
+  async fetch(request, env) {
+    const response = await answer(request, env);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;

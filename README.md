@@ -17,10 +17,16 @@ npm run setup
 ```
 
 ```bash
+cp .dev.vars.example .dev.vars
+```
+
+```bash
 npm run dev
 ```
 
 App mở ở http://localhost:8797.
+
+Với `DATA_SOURCE=sample` trong `.dev.vars`, app dùng số bịa và hiện dấu "Số liệu mẫu" ở mọi màn.
 
 `npm run setup` bật hai hook của git. Mỗi lần clone phải chạy lại một lần, vì git không tự bật hook.
 

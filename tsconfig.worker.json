@@ -2,5 +2,5 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "lib": ["ES2024"], "types": ["vite/types/importMeta.d.ts"] },
   "include": ["worker-configuration.d.ts", "worker", "shared"],
-  "exclude": ["shared/**/*.test.ts"]
+  "exclude": ["**/*.test.ts", "worker/fake-d1.ts", "worker/test-helpers.ts"]
 }
