@@ -3,7 +3,7 @@
 [[rules]]
 id = "home-path"
 description = "Absolute path in someone's home folder"
-regex = '''(?:^|[^\w@.~/-])(?:file://)?(/(?:Users|home)/[A-Za-z0-9._-]+)'''
+regex = '''(/Users/[A-Za-z0-9._-]+)|(?:^|[^\w@.~/-])(?:file://)?(/home/[A-Za-z0-9._-]+)'''
 keywords = ["/users/", "/home/"]
 
 [[rules]]

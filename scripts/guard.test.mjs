@@ -66,6 +66,7 @@ for (const [name, path, text, rule] of [
   ["a Google client secret", "a.ts", `const s = "${CLIENT_SECRET}";\n`, /google-client-secret/],
   ["a home path", "a.md", `Xem ${HOME_PATH}/a.txt\n`, /home-path/],
   ["a home path without a slash after it", "a.md", `cd ${HOME_PATH.replace("/Documents", "")}\n`, /home-path/],
+  ["a home path in an editor link", "a.md", `vscode://file${HOME_PATH}\n`, /home-path/],
   ["a Linux home path", "a.md", `cd ${LINUX_PATH}/\n`, /home-path/],
   ["a Windows home path", "a.md", `${WINDOWS_PATH}\n`, /home-path/],
   ["a home path in a lock file", "package-lock.json", `"file:${HOME_PATH}/y.tgz"\n`, /home-path/],
