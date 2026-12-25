@@ -2,13 +2,19 @@ import { type LocalDate, localDate } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { type Health, average, datesEndingOn, median } from "#app/derive/health.ts";
 import { sleptLittle } from "#app/derive/learning.ts";
-import { type Span, isCovered, readSchedule, scheduleGap } from "#app/derive/schedule.ts";
+import {
+  type CalendarEvent,
+  type Span,
+  isCovered,
+  readSchedule,
+  scheduleGap,
+} from "#app/derive/schedule.ts";
 import {
   WORK_END,
   WORK_START,
   asSentence,
-  meetingsByDate,
-  totalMinutes,
+  eventsByDate,
+  meetingMinutes,
 } from "#app/derive/work.ts";
 import { clockOf, duration, shortWeekday, weekdayIndex, weekdayName } from "#shared/format.ts";
 
@@ -29,29 +35,32 @@ const SAME_SLEEP_MINUTES = 10;
 const WEEK_BAR_FILL = 0.82;
 const NIGHT_COUNTS = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy"];
 
-type Meetings = ReadonlyMap<LocalDate, readonly Span[]>;
+type Event = Pick<CalendarEvent, "start" | "end" | "kind">;
+type Events = ReadonlyMap<LocalDate, readonly Event[]>;
 type Day = {
   readonly date: LocalDate;
   readonly name: string;
-  readonly meetings: readonly Span[];
+  readonly events: readonly Event[];
+  /** Of meetings only. */
   readonly minutes: number;
 };
 type Wording = { readonly title: string; readonly text: string };
 
 /** Null when no calendar can say anything about meetings. */
-function readMeetings(health: Health): Meetings | null {
+function readEvents(health: Health): Events | null {
   const schedule = readSchedule(health);
-  return scheduleGap(schedule, health.today) ? null : meetingsByDate(health, schedule);
+  const isKnown = schedule.knowsMeetings && !scheduleGap(schedule, health.today);
+  return isKnown ? eventsByDate(health, schedule) : null;
 }
 
-type History = { readonly meetings: Meetings; readonly firstDate: LocalDate };
+type History = { readonly events: Events; readonly firstDate: LocalDate };
 
-/** The calendars say nothing about the time before their first entry, so that time is not zero. */
+/** A work calendar says nothing about the time before its first entry, so that time is not zero. */
 function readHistory(health: Health): History | null {
-  const meetings = readMeetings(health);
-  const [first] = readSchedule(health).busy;
-  return meetings && first
-    ? { meetings, firstDate: localDate(health.zone.stampAt(first.start)) }
+  const events = readEvents(health);
+  const first = readSchedule(health).events.find(({ kind }) => kind === "work");
+  return events && first
+    ? { events, firstDate: localDate(health.zone.stampAt(first.start)) }
     : null;
 }
 
@@ -67,25 +76,25 @@ function nextWeekdays(today: LocalDate): LocalDate[] {
 }
 
 /** Leaves out the days that the last read did not reach. */
-function readDays(health: Health, all: Meetings, dates: readonly LocalDate[]): Day[] {
+function readDays(health: Health, all: Events, dates: readonly LocalDate[]): Day[] {
   const schedule = readSchedule(health);
   return dates
     .filter((date) => isCovered(schedule, date))
     .map((date) => {
-      const meetings = all.get(date) ?? [];
-      return { date, name: weekdayName(date), meetings, minutes: totalMinutes(meetings) };
+      const events = all.get(date) ?? [];
+      return { date, name: weekdayName(date), events, minutes: meetingMinutes(events) };
     });
 }
 
 const lengthOf = ({ start, end }: Span) => end - start;
 
-function longestFree(meetings: readonly Span[], start: number, end: number): Span {
+function longestFree(events: readonly Span[], start: number, end: number): Span {
   let longest: Span = { start, end: start };
   let from = start;
-  for (const meeting of [...meetings, { start: end, end }]) {
-    const free = { start: from, end: Math.min(meeting.start, end) };
+  for (const event of [...events, { start: end, end }]) {
+    const free = { start: from, end: Math.min(event.start, end) };
     if (lengthOf(free) > lengthOf(longest)) longest = free;
-    from = Math.max(from, meeting.end);
+    from = Math.max(from, event.end);
   }
   return longest;
 }
@@ -93,9 +102,9 @@ function longestFree(meetings: readonly Span[], start: number, end: number): Spa
 type FreeTime = { readonly wholeHalf: "Sáng" | "Chiều" | null; readonly phrase: string };
 
 /** Morning and afternoon are looked at apart, so a free block never runs through lunch. */
-function longestFreeHalf({ meetings }: Day): FreeTime | null {
-  const morning = longestFree(meetings, WORK_START, NOON);
-  const afternoon = longestFree(meetings, AFTERNOON, WORK_END);
+function longestFreeHalf({ events }: Day): FreeTime | null {
+  const morning = longestFree(events, WORK_START, NOON);
+  const afternoon = longestFree(events, AFTERNOON, WORK_END);
   if (lengthOf(afternoon) === WORK_END - AFTERNOON) {
     return { wholeHalf: "Chiều", phrase: "cả buổi chiều trống" };
   }
@@ -118,12 +127,12 @@ function freeAdvice(day: Day): string {
 }
 
 /** When the afternoon meetings begin, if they crowd the afternoon and leave the morning usable. */
-function crowdedAfternoon({ meetings, minutes }: Day): number | null {
-  const later = meetings.filter(({ end }) => end > NOON);
+function crowdedAfternoon({ events, minutes }: Day): number | null {
+  const later = events.filter(({ end, kind }) => kind === "work" && end > NOON);
   const afternoon = later.reduce((sum, { start, end }) => sum + end - Math.max(start, NOON), 0);
   const isCrowded =
     afternoon >= AFTERNOON_HEAVY_MINUTES && afternoon >= minutes * AFTERNOON_HEAVY_SHARE;
-  const morning = lengthOf(longestFree(meetings, WORK_START, NOON));
+  const morning = lengthOf(longestFree(events, WORK_START, NOON));
   if (!isCrowded || morning < USEFUL_BLOCK_MINUTES) return null;
   return Math.max(NOON, later[0]?.start ?? NOON);
 }
@@ -163,7 +172,8 @@ function describeBusiest(day: Day, { lightest }: Ranking, when: string): Wording
 
 function describeDay(day: Day, ranking: Ranking, when: string): Wording {
   if (day.minutes === 0) {
-    return { title: `${day.name} không có họp`, text: "Cả ngày trống." };
+    const text = day.events.length === 0 ? "Cả ngày trống." : freeAdvice(day);
+    return { title: `${day.name} không có họp`, text };
   }
   if (day === ranking.busiest) return describeBusiest(day, ranking, when);
   if (day === ranking.lightest) {
@@ -205,18 +215,20 @@ const describeUnread = (name: string) => ({
   text: "App chưa đọc được lịch của ngày này.",
 });
 
-function describeAmount({ name, minutes }: Day): Pick<DayAhead, "amount" | "label"> {
-  if (minutes === 0) return { amount: "Trống", label: `${name}, không có họp` };
+function describeAmount({ name, events, minutes }: Day): Pick<DayAhead, "amount" | "label"> {
+  if (minutes === 0) {
+    return { amount: events.length === 0 ? "Trống" : "0\u00a0giờ", label: `${name}, không có họp` };
+  }
   const amount = duration(minutes);
   return { amount, label: `${name}, họp ${amount}` };
 }
 
 /** The next five weekdays, or null when the calendars cannot say. */
 export function readDaysAhead(health: Health): DaysAhead | null {
-  const meetings = readMeetings(health);
-  if (!meetings) return null;
+  const events = readEvents(health);
+  if (!events) return null;
   const dates = nextWeekdays(health.today);
-  const days = readDays(health, meetings, dates);
+  const days = readDays(health, events, dates);
   const ranking = days.length === dates.length ? rank(days) : UNRANKED;
   const most = Math.max(0, ...days.map(({ minutes }) => minutes));
   const nextMonday = addDays(mondayOf(health.today), 7);
@@ -238,12 +250,12 @@ export function readDaysAhead(health: Health): DaysAhead | null {
 
 /** After a short night, the first coming weekday with a whole half day free. */
 export function readHardTaskHint(health: Health): Wording | null {
-  const meetings = readMeetings(health);
+  const events = readEvents(health);
   // A calendar that could not be read may hold meetings in the half day this would suggest.
   const isSure = readSchedule(health).problems.length === 0;
-  if (!meetings || !isSure || !sleptLittle(health)) return null;
+  if (!events || !isSure || !sleptLittle(health)) return null;
   // A weekday without any meeting may be a day off.
-  const days = readDays(health, meetings, nextWeekdays(health.today)).filter(
+  const days = readDays(health, events, nextWeekdays(health.today)).filter(
     ({ minutes }) => minutes > 0,
   );
   for (const day of days) {
@@ -267,9 +279,9 @@ export type MeetingWeek = {
   readonly usual: { readonly minutes: string; readonly at: number } | null;
 };
 
-function minutesInWeek(meetings: Meetings, monday: LocalDate): number {
+function minutesInWeek(events: Events, monday: LocalDate): number {
   return datesEndingOn(addDays(monday, 6), 7).reduce(
-    (sum, date) => sum + totalMinutes(meetings.get(date) ?? []),
+    (sum, date) => sum + meetingMinutes(events.get(date) ?? []),
     0,
   );
 }
@@ -299,10 +311,10 @@ export function readMeetingWeek(health: Health): MeetingWeek | null {
   if (!history) return null;
   const monday = mondayOf(health.today);
   if (!isCovered(readSchedule(health), addDays(monday, 4))) return null;
-  const minutes = minutesInWeek(history.meetings, monday);
+  const minutes = minutesInWeek(history.events, monday);
   const hasUsual = mondayOf(history.firstDate) <= addDays(monday, -7 * USUAL_WEEKS);
   const earlier = Array.from({ length: USUAL_WEEKS }, (_, index) =>
-    minutesInWeek(history.meetings, addDays(monday, -7 * (index + 1))),
+    minutesInWeek(history.events, addDays(monday, -7 * (index + 1))),
   );
   const usual = hasUsual ? (median(earlier) ?? 0) : null;
   if (minutes === 0 && !usual) return null;
@@ -340,7 +352,7 @@ export function readMeetingSleep(health: Health): MeetingSleep | null {
     .filter((date) => date >= history.firstDate)
     .flatMap((date) => {
       const minutes = nightMinutes(health, date);
-      const isHeavy = totalMinutes(history.meetings.get(date) ?? []) > HEAVY_DAY_MINUTES;
+      const isHeavy = meetingMinutes(history.events.get(date) ?? []) > HEAVY_DAY_MINUTES;
       return minutes === null ? [] : [{ isHeavy, minutes }];
     });
   const group = (heavy: boolean) =>

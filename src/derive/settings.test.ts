@@ -34,7 +34,7 @@ function night({ settings, event, now = "2026-12-25T14:12", snapshot }: Case = {
     {
       ...sample,
       sampleNow: local(now),
-      busyTimes: event ? [{ sourceId, start, end: start + 3_600_000 }] : [],
+      busyTimes: event ? [{ sourceId, start, end: start + 3_600_000, title: null }] : [],
       settings: { ...LATE_RISER, ...settings },
       ...snapshot,
     },

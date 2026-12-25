@@ -70,6 +70,8 @@ export type BusyTime = {
   readonly sourceId: string;
   readonly start: number;
   readonly end: number;
+  /** Shown on screen only: never stored, never in a notification. Null for every real calendar. */
+  readonly title: string | null;
 };
 
 /** When the band measured a heart rate, and from when that was asked. */

@@ -1,11 +1,13 @@
 import type { Health } from "#app/derive/health.ts";
-import { type Workday, readWorkday } from "#app/derive/work.ts";
+import { KIND_NAMES, type Workday, readWorkday } from "#app/derive/work.ts";
 import { clockOf, duration } from "#shared/format.ts";
+import type { CalendarLabel } from "#shared/snapshot.ts";
 
 export type WorkBar = {
   readonly x: number;
   readonly width: number;
-  readonly kind: "past" | "free" | "ahead";
+  readonly phase: "past" | "free" | "ahead";
+  readonly isPersonal: boolean;
 };
 
 export type WorkCard = {
@@ -14,14 +16,22 @@ export type WorkCard = {
   readonly problem: string | null;
   /** What to press when nothing is known about today. */
   readonly choose: string;
-  /** Null when nothing is known about today's meetings. */
+  /** Null when nothing is known about today's events. */
   readonly day: {
-    readonly aside: string;
+    /** Null when no work calendar was read. */
+    readonly aside: string | null;
     readonly bars: readonly WorkBar[];
     readonly now: { readonly x: number; readonly labelX: number; readonly label: string } | null;
     readonly labels: { readonly start: string; readonly end: string };
     readonly next: { readonly x: number; readonly label: string } | null;
     readonly summary: string;
+  } | null;
+  /** The soonest event still to come today. */
+  readonly next: {
+    readonly lead: string;
+    readonly time: string;
+    readonly name: string;
+    readonly kind: CalendarLabel;
   } | null;
 };
 
@@ -39,28 +49,49 @@ const markNow = (x: number, minute: number) => ({
 const labelNext = (x: number, minute: number) =>
   x > LABEL_ROOM && x < WORK_WIDTH - 2 * LABEL_ROOM ? { x, label: clockOf(minute) } : null;
 
-function drawDay(day: Workday): WorkCard["day"] {
-  const { start, end, now, meetings, freeSlot, nextMeeting, meetingMinutes } = day;
-  const x = (minute: number) => ((minute - start) * WORK_WIDTH) / (end - start);
-  const bar = (from: number, to: number, kind: WorkBar["kind"]): WorkBar => ({
-    x: x(from),
-    width: x(to) - x(from),
-    kind,
-  });
+function describeTotal({ meetingMinutes, knowsMeetings }: Workday): string | null {
+  if (meetingMinutes > 0) return `Họp ${duration(meetingMinutes)}`;
+  return knowsMeetings ? "Không có họp" : null;
+}
+
+const NEXT_LEADS: Record<CalendarLabel, string> = {
+  work: "Buổi họp kế",
+  personal: "Việc cá nhân",
+};
+
+function readNext({ nextEvent }: Workday): WorkCard["next"] {
+  if (!nextEvent) return null;
+  const { start, title, kind } = nextEvent;
   return {
-    aside: meetingMinutes > 0 ? `Họp ${duration(meetingMinutes)}` : "Không có họp",
+    lead: NEXT_LEADS[kind],
+    time: clockOf(start),
+    name: title ?? KIND_NAMES[kind],
+    kind,
+  };
+}
+
+function drawDay(day: Workday): WorkCard["day"] {
+  const { start, end, now, events, freeSlot, nextEvent } = day;
+  const x = (minute: number) => ((minute - start) * WORK_WIDTH) / (end - start);
+  const place = (from: number, to: number) => ({ x: x(from), width: x(to) - x(from) });
+  return {
+    aside: describeTotal(day),
     bars: [
-      ...(freeSlot ? [bar(freeSlot.from, freeSlot.to, "free")] : []),
-      ...meetings.map((meeting) =>
-        bar(meeting.start, meeting.end, meeting.isPast ? "past" : "ahead"),
-      ),
+      ...(freeSlot
+        ? [{ ...place(freeSlot.from, freeSlot.to), phase: "free" as const, isPersonal: false }]
+        : []),
+      ...events.map((event) => ({
+        ...place(event.start, event.end),
+        phase: event.isPast ? ("past" as const) : ("ahead" as const),
+        isPersonal: event.kind === "personal",
+      })),
     ],
     now: now >= start && now <= end ? markNow(x(now), now) : null,
     labels: { start: clockOf(start), end: clockOf(end) },
-    next: nextMeeting && labelNext(x(nextMeeting.start), nextMeeting.start),
+    next: nextEvent && labelNext(x(nextEvent.start), nextEvent.start),
     summary: [
       `Lịch từ ${clockOf(start)} đến ${clockOf(end)}`,
-      ...meetings.map(({ label }) => label),
+      ...events.map(({ label }) => label),
     ].join(", "),
   };
 }
@@ -73,5 +104,6 @@ export function readWorkCard(health: Health): WorkCard {
     choose: day.state === "unreadable" ? "Mở Cài đặt" : "Chọn lịch",
     problem: day.problems[0] ?? null,
     day: day.isKnown ? drawDay(day) : null,
+    next: readNext(day),
   };
 }

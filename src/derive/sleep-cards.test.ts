@@ -25,7 +25,12 @@ test("tells tonight's bedtime and how it sits with the usual one", () => {
     note: "Mai 8:00 có lịch. Ngủ đúng giờ quen 23:28 thì còn dư 47\u00a0phút.",
   });
   const early = [
-    { sourceId: "mau-ca-nhan", start: time("2026-12-26T06:45"), end: time("2026-12-26T07:15") },
+    {
+      sourceId: "mau-ca-nhan",
+      start: time("2026-12-26T06:45"),
+      end: time("2026-12-26T07:15"),
+      title: null,
+    },
   ];
   expect(readTonightCard(withChange({ busyTimes: early })).note).toBe(
     "Mai 6:45 có lịch. Ngủ đúng giờ quen 23:28 thì thiếu 28\u00a0phút.",
