@@ -4,8 +4,8 @@ import { sleptLittle } from "#app/derive/learning.ts";
 import {
   type Schedule,
   type Span,
-  isCovered,
   readSchedule,
+  scheduleGap,
   unreadFrom,
 } from "#app/derive/schedule.ts";
 import type { Sentence } from "#app/derive/sentence.ts";
@@ -130,7 +130,7 @@ function findFree(day: Pick<Facts, "now" | "currentMeeting" | "nextMeeting">) {
 
 function readFacts(health: Health, schedule: Schedule): Facts {
   const now = localMinuteOfDay(health.now);
-  const spans = scheduleGap(health, schedule)
+  const spans = scheduleGap(schedule, health.today)
     ? []
     : (meetingsByDate(health, schedule).get(health.today) ?? []);
   const meetings = spans.map((part) => ({
@@ -154,17 +154,8 @@ function readFacts(health: Health, schedule: Schedule): Facts {
   };
 }
 
-/** Null when the calendars can answer for today. */
-export function scheduleGap(
-  { today }: Health,
-  schedule: Schedule,
-): "not-connected" | "all-off" | "unreadable" | null {
-  if (schedule.status !== "ok") return schedule.status;
-  return isCovered(schedule, today) ? null : "unreadable";
-}
-
 function readState(health: Health, schedule: Schedule, facts: Facts): WorkState {
-  const gap = scheduleGap(health, schedule);
+  const gap = scheduleGap(schedule, health.today);
   if (gap) return gap;
   if (isWeekend(health.today)) return "weekend";
   const { currentMeeting, nextMeeting, meetings, now } = facts;
@@ -251,17 +242,15 @@ const fixed = (sentence: string, headline: string, advice: string) => (): Wordin
   advice,
 });
 
+const noCalendar = fixed(
+  "App chưa đọc lịch nào, nên chưa biết hôm nay bạn trống lúc nào.",
+  "App chưa đọc lịch nào",
+  "Chọn lịch để biết hôm nay bạn trống lúc nào.",
+);
+
 const WORDING: Record<WorkState, (facts: Facts) => Wording> = {
-  "not-connected": fixed(
-    "App chưa đọc lịch nào, nên chưa biết hôm nay bạn trống lúc nào.",
-    "App chưa đọc lịch nào",
-    "Chọn lịch trong Cài đặt để biết hôm nay bạn trống lúc nào.",
-  ),
-  "all-off": fixed(
-    "Các lịch đang tắt, nên app chưa biết hôm nay bạn trống lúc nào.",
-    "Các lịch đang tắt",
-    "Bật lịch trong Cài đặt để biết hôm nay bạn trống lúc nào.",
-  ),
+  "not-connected": noCalendar,
+  "all-off": noCalendar,
   unreadable: fixed(
     "App chưa đọc được lịch, nên chưa biết hôm nay bạn trống lúc nào.",
     "App chưa đọc được lịch",
@@ -312,7 +301,7 @@ export function readWorkday(health: Health): Workday {
     ...shown,
     ...WORDING[state](facts),
     state,
-    isKnown: scheduleGap(health, schedule) === null,
+    isKnown: scheduleGap(schedule, health.today) === null,
     freeSlot,
     sleepNote: canWork && sleptLittle(health) ? "Đêm qua ngủ ít, nên làm một việc thôi." : null,
     problems: schedule.problems.map((source) => describeProblem(source, health)),

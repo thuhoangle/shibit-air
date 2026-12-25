@@ -7,7 +7,7 @@ import {
   planBedtime,
 } from "tinh-toan";
 import type { Health } from "#app/derive/health.ts";
-import { readSchedule } from "#app/derive/schedule.ts";
+import { readSchedule, scheduleGap } from "#app/derive/schedule.ts";
 import { clockTime, duration } from "#shared/format.ts";
 
 /** Before dawn a recorded sleep may be only the first part of the night. */
@@ -38,6 +38,10 @@ export function planTonight(health: Health): BedtimePlan {
     },
   );
 }
+
+/** Why the usual wake time is a guess: nothing is known about events on the wake date. */
+export const wakeGap = (health: Health, { wake }: BedtimePlan) =>
+  scheduleGap(readSchedule(health), localDate(wake));
 
 export const eventDay = ({ today }: Health, event: Stamp): "hôm nay" | "mai" =>
   localDate(event) === today ? "hôm nay" : "mai";

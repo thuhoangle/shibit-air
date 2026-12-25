@@ -8,7 +8,7 @@ import type { CalendarLabel, CalendarSource, Connection } from "#shared/snapshot
 
 const CALENDAR_NAMES: Record<CalendarLabel, string> = {
   personal: "Lịch cá nhân",
-  work: "Lịch công việc",
+  work: "Lịch công ty",
 };
 
 const CALENDAR_NOTES: Record<Schedule["status"], readonly string[]> = {
@@ -41,8 +41,7 @@ function describe(health: Health, { name, connection }: Source): string {
   const at = connection.lastSyncAt;
   const last = at === null ? "chưa lấy được số nào" : `lấy số lần cuối lúc ${syncTime(health, at)}`;
   if (connection.status === "ok") return `${name} ${last}.`;
-  const problem =
-    connection.status === "failing" ? "bị lỗi lần gần nhất" : "đã hết phiên đăng nhập";
+  const problem = connection.status === "failing" ? "bị lỗi lần gần nhất" : "đã hết hạn đăng nhập";
   return `${name} ${problem}, ${last}.`;
 }
 

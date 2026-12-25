@@ -138,6 +138,12 @@ svg {
 .sentence .strong {
   color: var(--sky-ink);
 }
+.sentence-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
 .pill {
   display: inline-block;
   height: 42px;

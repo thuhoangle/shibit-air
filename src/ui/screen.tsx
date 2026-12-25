@@ -23,6 +23,8 @@ type Props = {
   /** Right side of the header: a short note or a button. */
   readonly aside?: ReactNode;
   readonly before?: ReactNode;
+  /** Replaces the line about the connection. */
+  readonly notice?: ReactNode;
   /** The part painted on the coloured sky. */
   readonly hero: ReactNode;
   /** White cards below it. */
@@ -41,15 +43,15 @@ function useTheme(theme: Theme) {
 function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolean }) {
   const notice = connectionNotice(health, isOnSettings);
   if (!notice) return null;
-  if (isOnSettings) return <p className="notice">{notice}</p>;
+  if (isOnSettings || !notice.isForSettings) return <p className="notice">{notice.text}</p>;
   return (
     <Link to="/cai-dat" className="notice">
-      {notice}
+      {notice.text}
     </Link>
   );
 }
 
-export function Screen({ title, theme, health, aside, before, hero, children }: Props) {
+export function Screen({ title, theme, health, aside, before, notice, hero, children }: Props) {
   useTheme(theme);
   return (
     <main className="screen" data-theme={theme}>
@@ -60,7 +62,7 @@ export function Screen({ title, theme, health, aside, before, hero, children }: 
           {health.snapshot.source === "sample" && <span className="sample-mark">Số liệu mẫu</span>}
           <span className="aside">{aside}</span>
         </header>
-        <Notice health={health} isOnSettings={theme === "settings"} />
+        {notice ?? <Notice health={health} isOnSettings={theme === "settings"} />}
         {hero}
       </section>
       {children}

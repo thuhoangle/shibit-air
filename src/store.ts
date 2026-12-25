@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LocalDate } from "tinh-toan";
+import type { MissedRead } from "#app/derive/health.ts";
 import type { AlertRule, Settings } from "#shared/settings.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
 
 export type Loading =
   | { readonly status: "loading" }
   | { readonly status: "refused" }
-  | { readonly status: "failed" }
+  | { readonly status: MissedRead }
+  | {
+      readonly status: "ready";
+      readonly snapshot: Snapshot;
+      /** Set when the last read failed, so the numbers are older ones. */
+      readonly missedRead: MissedRead | null;
+    };
+
+type Loaded =
+  | { readonly status: "refused" | MissedRead }
   | { readonly status: "ready"; readonly snapshot: Snapshot };
 
 export type Actions = {
@@ -29,18 +39,23 @@ export type Store = {
 };
 
 const SETTLE_MS = 400;
+const OFFLINE_RETRY_MS = 30_000;
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-async function loadSnapshot(): Promise<Loading> {
+async function loadSnapshot(): Promise<Loaded> {
   try {
     const response = await fetch(
       `/api/snapshot?${new URLSearchParams({ timeZone: deviceTimeZone })}`,
+      { redirect: "manual" },
     );
+    // Cloudflare Access answers an expired sign-in with a redirect to its own page.
+    if (response.type === "opaqueredirect") return { status: "signed-out" };
     if (response.status === 401 || response.status === 403) return { status: "refused" };
     if (!response.ok) return { status: "failed" };
     return { status: "ready", snapshot: (await response.json()) as Snapshot };
-  } catch {
-    return { status: "failed" };
+  } catch (error) {
+    // `fetch` rejects with a TypeError only when no answer came; broken JSON is another error.
+    return { status: error instanceof TypeError ? "offline" : "failed" };
   }
 }
 
@@ -73,6 +88,7 @@ const withChange = (snapshot: Snapshot, { apply }: Change): Snapshot => ({
 type Ledger = {
   /** What the server is known to hold; null until the first load and once access is refused. */
   saved: Snapshot | null;
+  missedRead: MissedRead | null;
   /** In the order they were made, whatever order their saves finish in. */
   changes: Change[];
   finishedSaves: number;
@@ -82,6 +98,11 @@ type Ledger = {
 
 const shownBy = ({ saved, changes }: Ledger): Snapshot | null =>
   saved && changes.reduce(withChange, saved);
+
+function stateOf(ledger: Ledger): Extract<Loading, { status: "ready" }> | null {
+  const snapshot = shownBy(ledger);
+  return snapshot && { status: "ready", snapshot, missedRead: ledger.missedRead };
+}
 
 function finishChange(ledger: Ledger, change: Change, isSaved: boolean): void {
   ledger.finishedSaves += 1;
@@ -94,10 +115,7 @@ function finishChange(ledger: Ledger, change: Change, isSaved: boolean): void {
 }
 
 /** The status says whether numbers were read, even when older ones stay on screen. */
-async function loadInto(
-  ledger: Ledger,
-  show: (state: Loading) => void,
-): Promise<Loading["status"]> {
+async function loadInto(ledger: Ledger, show: (state: Loading) => void): Promise<Loaded["status"]> {
   ledger.startedLoads += 1;
   const { startedLoads: load, finishedSaves } = ledger;
   const loaded = await loadSnapshot();
@@ -107,13 +125,15 @@ async function loadInto(
     if (finishedSaves !== ledger.finishedSaves) return loadInto(ledger, show);
     ledger.shownLoad = load;
     ledger.saved = loaded.snapshot;
-    show({ status: "ready", snapshot: shownBy(ledger) ?? loaded.snapshot });
-  } else if (loaded.status === "refused" || !ledger.saved) {
-    if (loaded.status === "refused") ledger.shownLoad = load;
+    ledger.missedRead = null;
+  } else if (loaded.status === "refused") {
+    ledger.shownLoad = load;
     ledger.saved = null;
     ledger.changes = [];
-    show(loaded);
-  }
+  } else ledger.missedRead = loaded.status;
+  const state = stateOf(ledger);
+  if (state) show(state);
+  else if (loaded.status !== "ready") show({ status: loaded.status });
   return loaded.status;
 }
 
@@ -135,14 +155,15 @@ function useSnapshot() {
   const [saveFailed, setSaveFailed] = useState(false);
   const book = useRef<Ledger>({
     saved: null,
+    missedRead: null,
     changes: [],
     finishedSaves: 0,
     startedLoads: 0,
     shownLoad: 0,
   });
   const show = useCallback(() => {
-    const snapshot = shownBy(book.current);
-    if (snapshot) setState({ status: "ready", snapshot });
+    const next = stateOf(book.current);
+    if (next) setState(next);
   }, []);
   const reload = useCallback(() => loadInto(book.current, setState), []);
 
@@ -214,7 +235,7 @@ function actionsOn({ reload, add, finish, markUnread }: Snapshots): Omit<Actions
     finish(add(apply), send(...request));
   const readTimesAgain = async (id: string, isOn: boolean) => {
     const status = await reload();
-    if (isOn && status === "failed") markUnread(id);
+    if (isOn && status !== "ready") markUnread(id);
   };
   return {
     logPeriod: (date) =>
@@ -294,12 +315,24 @@ export function useStore(): Store {
       if (document.visibilityState === "visible") void reload();
       else flush();
     };
+    const onOnline = () => void reload();
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
     return () => {
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisibility);
       flush();
     };
   }, [reload, flush]);
+
+  const isOffline =
+    state.status === "offline" || (state.status === "ready" && state.missedRead === "offline");
+  useEffect(() => {
+    if (!isOffline) return;
+    // A phone on Wi-Fi without internet never fires `online`.
+    const timer = setInterval(() => void reload(), OFFLINE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [isOffline, reload]);
 
   const actions: Actions = { ...actionsOn(snapshots), saveSettings };
   return { state, saveFailed, reload: () => void reload(), actions };

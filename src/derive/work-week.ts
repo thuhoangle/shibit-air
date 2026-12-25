@@ -2,13 +2,12 @@ import { type LocalDate, localDate } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { type Health, average, datesEndingOn, median } from "#app/derive/health.ts";
 import { sleptLittle } from "#app/derive/learning.ts";
-import { type Span, isCovered, readSchedule } from "#app/derive/schedule.ts";
+import { type Span, isCovered, readSchedule, scheduleGap } from "#app/derive/schedule.ts";
 import {
   WORK_END,
   WORK_START,
   asSentence,
   meetingsByDate,
-  scheduleGap,
   totalMinutes,
 } from "#app/derive/work.ts";
 import { clockOf, duration, shortWeekday, weekdayIndex, weekdayName } from "#shared/format.ts";
@@ -42,7 +41,7 @@ type Wording = { readonly title: string; readonly text: string };
 /** Null when no calendar can say anything about meetings. */
 function readMeetings(health: Health): Meetings | null {
   const schedule = readSchedule(health);
-  return scheduleGap(health, schedule) ? null : meetingsByDate(health, schedule);
+  return scheduleGap(schedule, health.today) ? null : meetingsByDate(health, schedule);
 }
 
 type History = { readonly meetings: Meetings; readonly firstDate: LocalDate };

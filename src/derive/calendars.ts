@@ -33,7 +33,7 @@ export type HealthRow = {
 
 const NAMES: Record<CalendarLabel, string> = {
   personal: "Lịch cá nhân",
-  work: "Lịch công việc",
+  work: "Lịch công ty",
 };
 const LABELS = ["personal", "work"] as const satisfies readonly CalendarLabel[];
 
@@ -50,11 +50,11 @@ function rowName(source: CalendarSource, all: readonly CalendarSource[]): string
   return alike.length > 1 ? `${name} ${alike.indexOf(source) + 1}` : name;
 }
 
-function rowState(health: Health, { connection, isOn }: CalendarSource): string {
+function rowState(health: Health, { connection, isOn, label }: CalendarSource): string {
   if (connection.status === "blocked") {
-    return "Công ty không cho app này xem lịch. Các phần khác vẫn chạy.";
+    return label === "work" ? "Công ty chưa cho phép" : "Chưa được phép đọc";
   }
-  if (connection.status === "sign-in-expired") return "Google đã hết phiên đăng nhập.";
+  if (connection.status === "sign-in-expired") return "Google đã hết hạn đăng nhập.";
   if (!isOn) return "Đang tắt";
   if (connection.status === "failing") return "Lần đọc gần nhất bị lỗi.";
   return `Đọc lúc ${whenRead(health, connection.lastSyncAt)}`;
@@ -98,7 +98,7 @@ function summaryOf(health: Health): string {
   const labels = new Set(reading.map(({ label }) => label));
   if (labels.size === 1) {
     return labels.has("work")
-      ? "Chỉ đọc lịch công việc. Việc riêng không được tính."
+      ? "Chỉ đọc lịch công ty. Việc riêng không được tính."
       : "Chỉ đọc lịch cá nhân. Giờ họp công ty không được tính.";
   }
   const count = reading.length === 2 && total === 2 ? "cả hai" : `${reading.length} lịch`;
@@ -125,7 +125,7 @@ const HEALTH_STATE: Record<ReturnType<typeof freshness>, string> = {
   fresh: "Giấc ngủ, tim, vận động",
   stale: "Hơn nửa ngày chưa có số mới. Mở app Google Health để vòng gửi số.",
   never: "Chưa nối",
-  expired: "Google đã hết phiên đăng nhập.",
+  expired: "Google đã hết hạn đăng nhập.",
   failing: "Lần lấy số gần nhất bị lỗi.",
 };
 

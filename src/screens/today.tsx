@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { localMinuteOfDay } from "tinh-toan";
 import { readAlerts } from "#app/derive/alerts.ts";
 import { visibleBlocks } from "#app/derive/blocks.ts";
+import { connectionCard } from "#app/derive/connection.ts";
 import { readCycle } from "#app/derive/cycle.ts";
 import { type Health, valueOn } from "#app/derive/health.ts";
 import { readLatestNight } from "#app/derive/latest-night.ts";
@@ -11,6 +12,7 @@ import { missingVitalsCard, readMissingNight, syncCard } from "#app/derive/missi
 import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
+import { ConnectionCardView } from "#app/screens/today/connection-card.tsx";
 import { CycleBlock } from "#app/screens/today/cycle-block.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
 import { LatestNightBlock } from "#app/screens/today/latest-night-block.tsx";
@@ -75,6 +77,7 @@ export function TodayScreen({ health, actions }: ScreenProps) {
   const alertCount = readAlerts(health).length;
   const missing = readMissingNight(health);
   const sync = missing && syncCard(missing);
+  const connection = connectionCard(health);
   const isArranging = useSearch().get("sua") === "1";
   return (
     <Screen
@@ -90,6 +93,7 @@ export function TodayScreen({ health, actions }: ScreenProps) {
           <BellIcon size={23} />
         </Link>
       }
+      notice={connection && <ConnectionCardView {...connection} />}
       hero={
         <div className="today-message">
           <SentenceView sentence={nightSentence(health, readCycle(health)?.day ?? null)} />

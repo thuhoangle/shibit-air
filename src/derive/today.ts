@@ -1,10 +1,11 @@
 import type { Comparison, Position } from "tinh-toan";
+import { outdatedSince } from "#app/derive/connection.ts";
 import { type Health, lastSleep } from "#app/derive/health.ts";
 import { readLearning, sleptLittle } from "#app/derive/learning.ts";
 import { type MissingNight, missingSentence, readMissingNight } from "#app/derive/missing-night.ts";
 import type { Pill, Sentence, SentencePart } from "#app/derive/sentence.ts";
 import { balanceWords } from "#app/derive/sleep-words.ts";
-import { eventDay, lateWords, planTonight } from "#app/derive/tonight.ts";
+import { eventDay, lateWords, planTonight, wakeGap } from "#app/derive/tonight.ts";
 import { compareVital, signalOn } from "#app/derive/vitals.ts";
 import { clockTime, duration, wholeNumber } from "#shared/format.ts";
 
@@ -121,7 +122,8 @@ function stepParts(health: Health): SentencePart[] {
   const steps = stepsToday(health);
   if (steps === undefined) return ["."];
   if (steps >= STEP_GOAL) return [", bước chân đã đủ."];
-  return [", thêm ", stepsLeft(steps), " là đủ."];
+  const since = outdatedSince(health);
+  return [since ? `, tới ${since} còn ` : ", thêm ", stepsLeft(steps), " là đủ."];
 }
 
 /** The steps when nothing can be said about how hard to go today. */
@@ -130,7 +132,8 @@ function stepsAlone(health: Health, missing: MissingNight | null): SentencePart[
   // The band still holds steps it has not sent, so the count would be too low.
   if (steps === undefined || missing?.status === "not-synced") return [];
   if (steps >= STEP_GOAL) return [{ strong: "Bước chân đã đủ." }];
-  return [{ strong: "Thêm " }, stepsLeft(steps), " là đủ."];
+  const since = outdatedSince(health);
+  return [{ strong: since ? `Tới ${since} còn ` : "Thêm " }, stepsLeft(steps), " là đủ."];
 }
 
 function tonightParts(health: Health): SentencePart[] {
@@ -143,6 +146,11 @@ function tonightParts(health: Health): SentencePart[] {
   if (plan.wakeSetBy === "event" && plan.firstEvent) {
     const day = eventDay(health, plan.firstEvent);
     return [" Tối ", before, ` vì ${day} ${clockTime(plan.firstEvent)} có lịch.`];
+  }
+  const gap = wakeGap(health, plan);
+  if (gap) {
+    const link = gap === "unreadable" ? "chưa đọc được lịch" : "chưa đọc lịch nào";
+    return [" Tối ", before, " theo giờ dậy quen, vì app ", { link, to: "/cai-dat" }, "."];
   }
   return [" Tối ", before, ` để dậy ${clockTime(plan.wake)}.`];
 }

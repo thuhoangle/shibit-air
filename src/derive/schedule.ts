@@ -31,6 +31,15 @@ export function unreadFrom({ connection }: CalendarSource, { zone }: Clock): Loc
 export const isCovered = (schedule: Schedule, date: LocalDate): boolean =>
   schedule.unreadFrom !== null && date < schedule.unreadFrom;
 
+/** Null when the calendars can answer for the whole of `date`. */
+export function scheduleGap(
+  schedule: Schedule,
+  date: LocalDate,
+): "not-connected" | "all-off" | "unreadable" | null {
+  if (schedule.status !== "ok") return schedule.status;
+  return isCovered(schedule, date) ? null : "unreadable";
+}
+
 /** Overlapping times become one; back-to-back times stay apart. */
 export function mergeSpans(spans: readonly Span[]): Span[] {
   const merged: Span[] = [];

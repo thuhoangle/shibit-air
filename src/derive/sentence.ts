@@ -12,14 +12,19 @@ export type Pill = {
 };
 
 /** Plain text is drawn muted; `strong` text and pills carry the point of the sentence. */
-export type SentencePart = string | { readonly strong: string } | Pill;
+export type SentencePart =
+  | string
+  | { readonly strong: string }
+  | { readonly link: string; readonly to: Path }
+  | Pill;
 export type Sentence = readonly SentencePart[];
 
 export function plainText(sentence: Sentence): string {
   return sentence
     .map((part) => {
       if (typeof part === "string") return part;
-      return "strong" in part ? part.strong : part.pill;
+      if ("strong" in part) return part.strong;
+      return "link" in part ? part.link : part.pill;
     })
     .join("");
 }
