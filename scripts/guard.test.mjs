@@ -54,6 +54,8 @@ beforeEach(() => {
 test("lets ordinary work through, commit and push", () => {
   assert.equal(commit("a.ts", "export const a = 'ban@example.test';\n").status, 0);
   assert.equal(commit(".dev.vars.example", "TOKEN_KEY=\n").status, 0);
+  assert.equal(commit("tsconfig.worker.json", "{}\n").status, 0);
+  assert.equal(commit("packages/tinh-toan/package.json", "{}\n").status, 0);
   const ordinary = "/icon@2x.png git@github.com:a/b.git foo@1.0.0-beta.next /home";
   assert.equal(commit("b.md", `${ordinary}\n`).status, 0);
   mustGit("tag", "--annotate", "v1", "--message", "Bản đầu");
@@ -78,6 +80,10 @@ for (const [name, path, text, rule] of [
   ["a database", "x/health.sqlite", BINARY, /private-file/],
   ["a local screenshot", "screenshots/a.png", BINARY, /private-file/],
   ["a calendar export", "lich.ics", "x\n", /private-file/],
+  ["a health export as JSON", "src/sleep-2026.json", "{}\n", /private-file/],
+  ["a health export named like a config file", ".data/package.json", "{}\n", /private-file/],
+  ["a zipped export", "takeout.zip", BINARY, /private-file/],
+  ["a spreadsheet", "Giac-ngu.XLSX", BINARY, /private-file/],
 ]) {
   test(`refuses to commit ${name}`, () => {
     assertRefused(commit(path, text), rule);
