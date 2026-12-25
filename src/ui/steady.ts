@@ -15,9 +15,12 @@ export function useSteady(): (anchor: Element | null) => void {
     const { anchor, top } = held.current;
     held.current = null;
     if (!anchor.isConnected) return;
-    if (topOf(anchor) !== top) window.scrollBy(0, topOf(anchor) - top);
-    // The top of the page cannot scroll further, so the hero keeps the height it lost.
-    const missing = top - topOf(anchor);
+    const moved = topOf(anchor) - top;
+    // Safari reports a scroll past the top as done before it stops there, so measuring again lies.
+    const scrolled = Math.max(moved, -window.scrollY);
+    if (scrolled !== 0) window.scrollBy(0, scrolled);
+    // What the page cannot scroll, the hero keeps as height.
+    const missing = scrolled - moved;
     const hero = anchor.closest(".screen")?.querySelector<HTMLElement>(".hero");
     if (missing > 0.5 && hero && !hero.contains(anchor)) {
       hero.style.minHeight = `${hero.getBoundingClientRect().height + missing}px`;

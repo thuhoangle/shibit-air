@@ -15,8 +15,10 @@ const heroHeight = () => {
 /** Lays the page out as a browser would: the button sits under the hero, less the scroll. */
 function layOut({ scrolled }: { readonly scrolled: number }) {
   let scroll = scrolled;
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => scroll);
   vi.spyOn(window, "scrollBy").mockImplementation((...args: unknown[]) => {
-    scroll = Math.max(0, scroll + Number(args[1]));
+    expect(scroll + Number(args[1])).toBeGreaterThanOrEqual(0);
+    scroll += Number(args[1]);
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const isHero = this.classList.contains("hero");
