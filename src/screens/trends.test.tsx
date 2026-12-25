@@ -19,6 +19,7 @@ const actions: Actions = {
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/xu-huong?chi-so=tim-nghi");
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false });
   HTMLElement.prototype.setPointerCapture = () => {};
   HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 342, 150);
   render(<TrendsScreen health={readHealth(createSample(), 0)} actions={actions} />);
@@ -36,7 +37,7 @@ test("the query opens a metric and a tab replaces it without a history step", ()
   expect(screen.getByRole("button", { name: "Tim nghỉ" }).ariaPressed).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Giờ ngủ" }));
   expect(window.location.search).toBe("?chi-so=gio-ngu");
-  expect(document.querySelector("[aria-live]")?.textContent).toContain(
+  expect(document.querySelector("[aria-live] > [aria-hidden='false']")?.textContent).toContain(
     "Thường ngủ 6\u00a0giờ 42\u00a0phút",
   );
   expect(window.history.length).toBe(steps);
@@ -52,7 +53,9 @@ test("arrow keys start at last night and Escape clears", () => {
 });
 
 test("the drawn band is named as the current one", () => {
-  expect(document.querySelector(".trend-legend")?.textContent).toBe("Hiện quen 55–60 bpmLệch");
+  expect(document.querySelector("[aria-hidden='false'] > .trend-legend")?.textContent).toBe(
+    "Hiện quen 55–60 bpmLệch",
+  );
 });
 
 test("a tap picks the nearest night, a drag follows, a second tap clears", () => {

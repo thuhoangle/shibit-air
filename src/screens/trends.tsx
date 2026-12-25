@@ -2,8 +2,8 @@ import { useState } from "react";
 import type { LocalDate } from "tinh-toan";
 import {
   type LateNightsCard,
+  TREND_METRICS,
   TREND_TABS,
-  type TrendChart,
   readCycleNote,
   readLateNights,
   readTrend,
@@ -11,10 +11,11 @@ import {
   trendSearch,
 } from "#app/derive/trends.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
-import { TrendChartView } from "#app/screens/trends/trend-chart.tsx";
+import { type ChartView, TrendChartView } from "#app/screens/trends/trend-chart.tsx";
 import "#app/styles/trends.css";
 import { NextIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
+import { Marker } from "#app/ui/marker.tsx";
 import { replaceSearch, useSearch } from "#app/ui/router.ts";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
@@ -35,38 +36,38 @@ function Legend({ bandText }: { readonly bandText: string }) {
 }
 
 type SectionProps = {
-  readonly chart: TrendChart;
-  /** The band of every tab, so the tallest legend sets the height. */
-  readonly bandTexts: readonly string[];
+  readonly current: ChartView;
+  readonly views: readonly ChartView[];
 };
 
-function ChartSection({ chart, bandTexts }: SectionProps) {
+function ChartSection({ current, views }: SectionProps) {
   const [chosen, setChosen] = useState<LocalDate | null>(null);
-  const night = chart.nights.find(({ date }) => date === chosen);
-  const longest = chart.nights.reduce(
-    (long, { label }) => (label.length > long.length ? label : long),
-    chart.headline,
-  );
+  const nightOf = ({ chart }: ChartView) => chart.nights.find(({ date }) => date === chosen);
+  const longest = views
+    .flatMap(({ chart }) => [chart.headline, ...chart.nights.map(({ label }) => label)])
+    .reduce((long, text) => (text.length > long.length ? text : long), "");
   return (
     <>
-      <TrendChartView chart={chart} picked={night?.date ?? null} onPick={setChosen} />
+      <TrendChartView view={current} picked={nightOf(current)?.date ?? null} onPick={setChosen} />
       <div className="trend-reading">
-        <div className="trend-headline">
-          <p>{night?.label ?? chart.headline}</p>
-          <p className="sizer" aria-hidden="true">
-            {longest}
-          </p>
+        <div className="trend-headline faces">
+          {views.map((view) => (
+            <p key={view.metric} data-theme={view.metric} aria-hidden={view !== current}>
+              {nightOf(view)?.label ?? view.chart.headline}
+            </p>
+          ))}
+          <p aria-hidden="true">{longest}</p>
         </div>
-        {chart.band && (
-          <p className="trend-legends">
-            <Legend bandText={chart.band.text} />
-            {bandTexts.map((text) => (
-              <span key={text} className="sizer" aria-hidden="true">
-                <Legend bandText={text} />
-              </span>
-            ))}
-          </p>
-        )}
+        <div className="faces">
+          {views.map(
+            ({ metric, chart }) =>
+              chart.band && (
+                <p key={metric} data-theme={metric} aria-hidden={metric !== current.metric}>
+                  <Legend bandText={chart.band.text} />
+                </p>
+              ),
+          )}
+        </div>
       </div>
     </>
   );
@@ -100,40 +101,45 @@ function LateNights({ title, note, late, rest, isShorter }: LateNightsCard) {
 export function TrendsScreen({ health }: ScreenProps) {
   const metric = toTrendMetric(useSearch());
   const views = TREND_TABS.map((tab) => ({ ...tab, ...readTrend(health, tab.metric) }));
-  const { sentence, chart } =
-    views.find((view) => view.metric === metric) ?? readTrend(health, metric);
-  const bandTexts = views.flatMap((view) => view.chart?.band?.text ?? []);
+  const charts = views.flatMap(({ metric: id, chart }) => (chart ? [{ metric: id, chart }] : []));
+  const current = charts.find((view) => view.metric === metric);
   const lateNights = readLateNights(health);
   const cycleNote = readCycleNote(health);
   return (
     <Screen
       title="Xu hướng"
       theme={metric}
+      skies={TREND_METRICS}
       health={health}
       aside="14 đêm"
       hero={
         <>
-          <div className="trend-sentence">
-            <SentenceView sentence={sentence} lines={4} live />
+          <div className="faces" aria-live="polite">
             {views.map((view) => (
-              <div key={view.metric} className="sizer" aria-hidden="true">
-                <SentenceView sentence={view.sentence} />
+              <div key={view.metric} data-theme={view.metric} aria-hidden={view.metric !== metric}>
+                <SentenceView sentence={view.sentence} lines={4} />
               </div>
             ))}
           </div>
           <fieldset className="trend-tabs" aria-label="Chỉ số">
-            {TREND_TABS.map((tab) => (
-              <button
-                key={tab.metric}
-                type="button"
-                aria-pressed={tab.metric === metric}
-                onClick={() => replaceSearch(trendSearch(tab.metric))}
-              >
-                {tab.name}
-              </button>
-            ))}
+            <div className="choices">
+              {TREND_TABS.map((tab) => (
+                <button
+                  key={tab.metric}
+                  type="button"
+                  aria-pressed={tab.metric === metric}
+                  onClick={() => replaceSearch(trendSearch(tab.metric))}
+                >
+                  {tab.name}
+                </button>
+              ))}
+              <Marker
+                column={TREND_METRICS.indexOf(metric)}
+                labels={TREND_TABS.map(({ name }) => name)}
+              />
+            </div>
           </fieldset>
-          {chart && <ChartSection chart={chart} bandTexts={bandTexts} />}
+          {current && <ChartSection current={current} views={charts} />}
         </>
       }
     >

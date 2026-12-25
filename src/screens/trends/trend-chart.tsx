@@ -1,9 +1,12 @@
-import { type KeyboardEvent, type PointerEvent, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import type { LocalDate } from "tinh-toan";
-import { CHART, type ChartNight, type TrendChart } from "#app/derive/trends.ts";
+import { CHART, type ChartNight, type TrendChart, type TrendMetric } from "#app/derive/trends.ts";
+import { lineOf, useMorph } from "#app/screens/trends/use-morph.ts";
+
+export type ChartView = { readonly metric: TrendMetric; readonly chart: TrendChart };
 
 type Props = {
-  readonly chart: TrendChart;
+  readonly view: ChartView;
   readonly picked: LocalDate | null;
   readonly onPick: (date: LocalDate | null) => void;
 };
@@ -25,44 +28,62 @@ function nearestNight(nights: readonly ChartNight[], x: number): ChartNight | un
   return nights.toSorted((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
 }
 
-function Drawing({ chart, picked }: Pick<Props, "chart" | "picked">) {
-  const { nights, line, band } = chart;
+type DrawingProps = Pick<Props, "picked"> & {
+  readonly view: ChartView;
+  readonly isShown: boolean;
+};
+
+function Drawing({ view, isShown, picked }: DrawingProps) {
+  const { chart, metric } = view;
+  const shape = useMorph(chart, metric);
   return (
     <svg
       role="img"
       aria-label={`Từng đêm trong 14 đêm. ${chart.headline}.`}
+      aria-hidden={!isShown}
+      data-theme={metric}
       className="fluid"
       viewBox={`0 0 ${CHART.width} ${CHART.height}`}
     >
-      {band && (
+      {shape.band && (
         <rect
           className="trend-band"
           x="0"
-          y={band.y}
+          y={shape.band.y}
           width={CHART.width}
-          height={band.height}
+          height={shape.band.height}
           rx="12"
         />
       )}
-      <path className="trend-line" d={line} />
-      {nights.map(({ date, x, y, outside }) => {
-        const radius = outside ? 6.5 : 4.5;
-        return (
-          <circle
-            key={date}
-            className={outside ? "outside" : "inside"}
-            cx={x}
-            cy={y}
-            r={date === picked ? 9 : radius}
-          />
-        );
-      })}
+      <path className="trend-line" d={lineOf(shape)} />
+      {shape.dots.map(({ date, x, y, radius, outside }) => (
+        <circle
+          key={date}
+          className={outside ? "outside" : "inside"}
+          cx={x}
+          cy={y}
+          r={date === picked ? 9 : radius}
+        />
+      ))}
     </svg>
   );
 }
 
+/** Metrics with the same nights share a drawing and move; the others fade over each other. */
+const nightsKey = ({ nights, band }: TrendChart): string =>
+  [band ? "band" : "none", ...nights.map(({ date }) => date)].join();
+
+function useDrawings(view: ChartView): ReadonlyMap<string, ChartView> {
+  const [drawings, setDrawings] = useState<ReadonlyMap<string, ChartView>>(new Map());
+  const key = nightsKey(view.chart);
+  if (drawings.get(key)?.chart === view.chart) return drawings;
+  const next = new Map(drawings).set(key, view);
+  setDrawings(next);
+  return next;
+}
+
 /** Touch picks on the drawing; the slider under it serves the keyboard and VoiceOver. */
-function useTouchPick({ chart, picked, onPick }: Props) {
+function useTouchPick({ view: { chart }, picked, onPick }: Props) {
   const press = useRef<Press | null>(null);
 
   const nightAt = (event: PointerEvent<HTMLDivElement>) => {
@@ -115,9 +136,11 @@ function useTouchPick({ chart, picked, onPick }: Props) {
   };
 }
 
-export function TrendChartView({ chart, picked, onPick }: Props) {
+export function TrendChartView({ view, picked, onPick }: Props) {
+  const { chart } = view;
   const { nights } = chart;
-  const touch = useTouchPick({ chart, picked, onPick });
+  const touch = useTouchPick({ view, picked, onPick });
+  const drawings = useDrawings(view);
   const last = nights.length - 1;
   const index = nights.findIndex(({ date }) => date === picked);
   const night = nights[index];
@@ -130,7 +153,11 @@ export function TrendChartView({ chart, picked, onPick }: Props) {
   };
   return (
     <div className="trend-chart" {...touch}>
-      <Drawing chart={chart} picked={picked} />
+      <div className="faces">
+        {[...drawings].map(([key, drawing]) => (
+          <Drawing key={key} view={drawing} isShown={drawing.chart === chart} picked={picked} />
+        ))}
+      </div>
       <input
         type="range"
         aria-label="Chọn đêm"

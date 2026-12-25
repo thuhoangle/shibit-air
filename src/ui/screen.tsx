@@ -19,6 +19,8 @@ export type Theme =
 type Props = {
   readonly title: string;
   readonly theme: Theme;
+  /** Every theme this screen can turn to, so one sky fades into the next. */
+  readonly skies?: readonly Theme[];
   readonly health: Health;
   /** Right side of the header: a short note or a button. */
   readonly aside?: ReactNode;
@@ -65,11 +67,20 @@ function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolea
   );
 }
 
-export function Screen({ title, theme, health, aside, before, notice, hero, children }: Props) {
+export function Screen(props: Props) {
+  const { title, theme, skies = [], health, aside, before, notice, hero, children } = props;
   useTheme(theme);
   useNearEnd();
   return (
     <main className="screen" data-theme={theme}>
+      {skies.map((sky, index) => (
+        <div
+          key={sky}
+          className="sky"
+          data-theme={sky}
+          style={{ opacity: index <= skies.indexOf(theme) ? 1 : 0 }}
+        />
+      ))}
       <section className="hero" aria-label={title}>
         <header className="header">
           {before}

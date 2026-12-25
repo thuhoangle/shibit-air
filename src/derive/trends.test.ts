@@ -9,6 +9,7 @@ import {
   type TrendMetric,
   readCycleNote,
   readLateNights,
+  linePath,
   readTrend,
   toTrendMetric,
   trendSearch,
@@ -117,10 +118,11 @@ describe("missing nights", () => {
     const full = readTrend(health(), "hrv").chart;
     const withGap = sample.daily.hrv.filter(({ date }) => date !== "2026-12-20");
     const chart = readTrend(withHrv(withGap), "hrv").chart;
-    expect(chart?.nights).toHaveLength(13);
-    expect(chart?.line.match(/M/g)).toHaveLength(2);
-    expect(chart?.nights.at(-1)?.x).toBe(full?.nights.at(-1)?.x);
-    expect(chart?.headline).toBe("4 trên 13 đêm nằm ngoài mức quen");
+    if (!chart) throw new Error("no chart");
+    expect(chart.nights).toHaveLength(13);
+    expect(linePath(chart.nights).match(/M/g)).toHaveLength(2);
+    expect(chart.nights.at(-1)?.x).toBe(full?.nights.at(-1)?.x);
+    expect(chart.headline).toBe("4 trên 13 đêm nằm ngoài mức quen");
   });
 
   test.each(TREND_METRICS)("no %s at all gives a sentence and no chart", (metric) => {

@@ -122,6 +122,18 @@ svg {
   padding-bottom: calc(82px + max(34px, env(safe-area-inset-bottom)));
   background: var(--sky) no-repeat;
 }
+/* Each sky lies over the ones before it, so a fade never shows the page behind. */
+.screen:has(> .sky) {
+  position: relative;
+  isolation: isolate;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sky) no-repeat;
+  transition: opacity var(--slide);
+}
 .hero {
   padding: calc(max(4px, env(safe-area-inset-top))) 24px 0;
   color: var(--sky-ink);
@@ -263,6 +275,65 @@ svg {
 }
 .sizer {
   visibility: hidden;
+}
+
+/* Versions of one thing in one place: the tallest sets the height, the others wait unseen. */
+.faces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.faces > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 150ms ease-out,
+    visibility 0s;
+}
+.faces > [aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 150ms;
+}
+
+.choices {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--gap, 0);
+}
+.marker {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  grid-area: 1 / 1 / 2 / 2;
+  transition:
+    opacity 150ms ease-out,
+    scale 200ms var(--ease-out),
+    background-color var(--slide);
+}
+.marker.slides {
+  transition:
+    translate var(--slide),
+    opacity 150ms ease-out,
+    scale 200ms var(--ease-out),
+    background-color var(--slide);
+}
+.marker-labels {
+  height: 100%;
+  display: grid;
+  grid-auto-rows: 100%;
+  gap: var(--gap, 0);
+}
+.slides > .marker-labels {
+  transition: translate var(--slide);
+}
+.marker-labels > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.choices:has(> [aria-pressed="true"]:active) > .marker {
+  scale: 0.96;
 }
 
 .cards {
