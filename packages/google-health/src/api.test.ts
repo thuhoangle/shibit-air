@@ -58,3 +58,11 @@ test("stops retrying after four attempts", async () => {
   await expect(createRequest("token", fetchImpl, noWait)("identity")).rejects.toThrow();
   expect(calls()).toBe(4);
 });
+
+test("shares eight retries between all reads of one sync", async () => {
+  const { fetchImpl, calls } = respondWith([503, {}]);
+  const request = createRequest("token", fetchImpl, noWait);
+  const reads = await Promise.allSettled(Array.from({ length: 12 }, () => request("identity")));
+  expect(reads.every(({ status }) => status === "rejected")).toBe(true);
+  expect(calls()).toBe(12 + 8);
+});

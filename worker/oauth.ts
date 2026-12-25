@@ -1,8 +1,10 @@
+import { createRequest } from "google-health/api.ts";
+import { readHealthUserId } from "google-health/identity.ts";
 import { type TokenResponse, requestToken } from "google-health/token.ts";
 import type { ConnectFailure } from "#shared/connect-failure.ts";
 import type { Config } from "#worker/config.ts";
 import { logFailure, statusAfter } from "#worker/google-access.ts";
-import { saveHealthConnection } from "#worker/health-connection.ts";
+import { type HealthGrant, saveHealthConnection } from "#worker/health-connection.ts";
 import { redirect } from "#worker/http.ts";
 import { syncHealth } from "#worker/sync.ts";
 import { hasTokenKey } from "#worker/token-box.ts";
@@ -88,13 +90,15 @@ function takeSignIn(db: D1Database, userId: string, state: string): Promise<Sign
     .first<SignIn>();
 }
 
-type Exchange = { readonly refreshToken: string } | { readonly failure: ConnectFailure };
+type Exchange = HealthGrant | { readonly failure: ConnectFailure };
 
-function checkGrant(response: TokenResponse): Exchange {
+async function checkGrant(response: TokenResponse): Promise<Exchange> {
   const granted = new Set((response.scope ?? "").split(" "));
   if (!REQUIRED_SCOPES.every((scope) => granted.has(scope))) return { failure: "missing-scopes" };
   const { refresh_token: refreshToken } = response;
-  return refreshToken ? { refreshToken } : { failure: "no-refresh-token" };
+  if (!refreshToken) return { failure: "no-refresh-token" };
+  const healthUserId = await readHealthUserId(createRequest(response.access_token));
+  return { refreshToken, healthUserId };
 }
 
 async function exchangeCode(
@@ -113,7 +117,7 @@ async function exchangeCode(
         redirect_uri: redirectUri(url.origin),
       },
     );
-    return checkGrant(response);
+    return await checkGrant(response);
   } catch (error) {
     logFailure("sign-in-failed", error);
     return { failure: statusAfter(error) === "blocked" ? "blocked" : "google" };
@@ -132,7 +136,7 @@ async function completeSignIn(
   if (!code) return "not-granted";
   const exchange = await exchangeCode(config, url, signIn, code);
   if ("failure" in exchange) return exchange.failure;
-  const connection = await saveHealthConnection(config, userId, exchange.refreshToken);
+  const connection = await saveHealthConnection(config, userId, exchange);
   await syncHealth(config, connection, new Date());
   return null;
 }

@@ -13,7 +13,11 @@ const DAYS_BACK = 14;
 
 export interface SyncResult {
   days: Map<string, Day>;
-  /** Local wake dates, end excluded, whose sleep was read in full; null when that read failed. */
+  hasReadSleep: boolean;
+  /**
+   * Local wake dates, end excluded, whose sleep was read in full. Null when that read failed or
+   * found nothing, since an empty answer must not delete two weeks of nights.
+   */
   sleepRange: { start: string; end: string } | null;
   failures: string[];
 }
@@ -102,6 +106,11 @@ export async function readDays(
     temperature,
     steps,
   });
-  const sleepRange = (await sleepReading).status === "error" ? null : { start, end };
-  return { days, sleepRange, failures };
+  const { status } = await sleepReading;
+  return {
+    days,
+    hasReadSleep: status !== "error",
+    sleepRange: status === "ok" ? { start, end } : null,
+    failures,
+  };
 }

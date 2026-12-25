@@ -9,6 +9,7 @@ import {
   BINH,
   GOOGLE_DEVICES,
   GOOGLE_HEALTH,
+  GOOGLE_IDENTITY,
   GOOGLE_TOKEN,
   ORIGIN,
   callAs,
@@ -33,7 +34,8 @@ const granted = {
   refresh_token: REFRESH_TOKEN,
   scope: [...HEALTH_SCOPES, BAND_SCOPE].join(" "),
 };
-const google = (token: unknown) => ({
+const google = (token: unknown, healthUserId: unknown = "invented-user-1") => ({
+  [GOOGLE_IDENTITY]: () => ({ healthUserId }),
   [GOOGLE_HEALTH]: () => ({}),
   [GOOGLE_DEVICES]: () => ({}),
   [GOOGLE_TOKEN]: () => token,
@@ -200,6 +202,31 @@ test("signing in again after an ended sign-in keeps the stored days", async () =
   stubNetwork(google(granted));
   expect(await connect(config)).toBe("/cai-dat");
   expect(await healthOf(config)).toBe("ok");
+  expect(await stepsOf(config)).toEqual([7421]);
+});
+
+test("signing in with a different Google account starts from nothing", async () => {
+  const { config, sqlite } = createApp();
+  await connect(config);
+  await connect(config, "health", BINH);
+  storeDay(sqlite, ANNA, TODAY, { summary: { steps: 7421 } });
+  storeDay(sqlite, BINH, TODAY, { summary: { steps: 5000 } });
+  stubNetwork(google(granted, "invented-user-2"));
+  expect(await connect(config)).toBe("/cai-dat");
+  expect(await stepsOf(config)).toEqual([]);
+  expect(sqlite.prepare("SELECT user_id FROM days").all()).toEqual([{ user_id: BINH }]);
+  const stored = JSON.stringify(sqlite.prepare("SELECT * FROM health_connections").all());
+  expect(stored).not.toContain("invented-user");
+});
+
+test("a sign-in that does not say whose data it is changes nothing", async () => {
+  const { config, sqlite } = createApp();
+  await connect(config);
+  storeDay(sqlite, ANNA, TODAY, { summary: { steps: 7421 } });
+  const before = sqlite.prepare("SELECT * FROM health_connections").all();
+  stubNetwork(google(granted, null));
+  expect(await connect(config)).toBe("/cai-dat?loi=google");
+  expect(sqlite.prepare("SELECT * FROM health_connections").all()).toEqual(before);
   expect(await stepsOf(config)).toEqual([7421]);
 });
 

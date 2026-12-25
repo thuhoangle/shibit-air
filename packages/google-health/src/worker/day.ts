@@ -84,16 +84,23 @@ function summarizeHeartRate(windows: RawHeartRateWindow[]) {
 
 type DayOf = (date: string) => Day;
 
-/** Returns the local wake date of each session by the UTC date it ended on. */
-function addSleep(dayOf: DayOf, points: RawSleepPoint[]): Map<string, string> {
-  const wakeDates = new Map<string, string>();
+/**
+ * Returns the local wake date of the night that ended on each UTC date. It is null when two nights
+ * did, such as waking at 7:20 and then at 6:40 in Vietnam, because nothing tells them apart.
+ */
+function addSleep(dayOf: DayOf, points: RawSleepPoint[]): Map<string, string | null> {
+  const wakeDates = new Map<string, string | null>();
   const oldestFirst = points.toSorted(
     (a, b) => Date.parse(a.sleep.interval.startTime) - Date.parse(b.sleep.interval.startTime),
   );
   for (const point of oldestFirst) {
     const session = parseSleep(point);
     const { summary, detail } = dayOf(session.wakeDate);
-    wakeDates.set(session.utcEndDate, session.wakeDate);
+    if (!session.isNap) {
+      const other = wakeDates.get(session.utcEndDate) ?? session.wakeDate;
+      const isShared = wakeDates.get(session.utcEndDate) === null || other !== session.wakeDate;
+      wakeDates.set(session.utcEndDate, isShared ? null : session.wakeDate);
+    }
     (summary.sleep ??= []).push({
       start: session.localStart,
       end: session.localEnd,
@@ -158,7 +165,7 @@ export function buildDays(data: GoogleData): Map<string, Day> {
   const spo2 = parseDaily(data.spo2, "dailyOxygenSaturation", "averagePercentage");
   for (const { date, value } of spo2) {
     const wakeDate = wakeDates.get(date);
-    if (wakeDate !== undefined) dayOf(wakeDate).summary.spo2Percent = value;
+    if (wakeDate) dayOf(wakeDate).summary.spo2Percent = value;
   }
   for (const { date, value } of parseSteps(data.steps)) dayOf(date).summary.steps = value;
   return days;

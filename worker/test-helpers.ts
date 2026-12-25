@@ -99,6 +99,7 @@ export function stubNetwork(replies: Readonly<Record<string, Reply>> = {}): Outg
 }
 
 export const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
+export const GOOGLE_IDENTITY = "https://health.googleapis.com/v4/users/me/identity";
 export const GOOGLE_DEVICES = "https://health.googleapis.com/v4/users/me/pairedDevices";
 export const GOOGLE_HEALTH = "https://health.googleapis.com/v4/users/me/dataTypes/";
 
