@@ -1,0 +1,360 @@
+import { type LocalDate, localDate } from "tinh-toan";
+import { addDays } from "tinh-toan/time.ts";
+import { type Health, average, datesEndingOn, median, sleptLittle } from "#app/derive/health.ts";
+import { type Span, isCovered, readSchedule } from "#app/derive/schedule.ts";
+import {
+  WORK_END,
+  WORK_START,
+  asSentence,
+  meetingsByDate,
+  scheduleGap,
+  totalMinutes,
+} from "#app/derive/work.ts";
+import { clockOf, duration, shortWeekday, weekdayIndex, weekdayName } from "#shared/format.ts";
+
+const DAYS_AHEAD = 5;
+const NOON = 720;
+const AFTERNOON = 780;
+/** The scale never drops below this, so one short meeting does not draw a full bar. */
+const FULL_BAR_MINUTES = 180;
+const AFTERNOON_HEAVY_MINUTES = 120;
+const AFTERNOON_HEAVY_SHARE = 0.75;
+const USEFUL_BLOCK_MINUTES = 60;
+const USUAL_WEEKS = 4;
+const SAME_WEEK_MINUTES = 30;
+const HEAVY_DAY_MINUTES = 180;
+const COMPARED_NIGHTS = 14;
+const NIGHTS_PER_GROUP = 5;
+const SAME_SLEEP_MINUTES = 10;
+const WEEK_BAR_FILL = 0.82;
+const NIGHT_COUNTS = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy"];
+
+type Meetings = ReadonlyMap<LocalDate, readonly Span[]>;
+type Day = {
+  readonly date: LocalDate;
+  readonly name: string;
+  readonly meetings: readonly Span[];
+  readonly minutes: number;
+};
+type Wording = { readonly title: string; readonly text: string };
+
+/** Null when no calendar can say anything about meetings. */
+function readMeetings(health: Health): Meetings | null {
+  const schedule = readSchedule(health);
+  return scheduleGap(health, schedule) ? null : meetingsByDate(health, schedule);
+}
+
+type History = { readonly meetings: Meetings; readonly firstDate: LocalDate };
+
+/** The calendars say nothing about the time before their first entry, so that time is not zero. */
+function readHistory(health: Health): History | null {
+  const meetings = readMeetings(health);
+  const [first] = readSchedule(health).busy;
+  return meetings && first
+    ? { meetings, firstDate: localDate(health.zone.stampAt(first.start)) }
+    : null;
+}
+
+/** Monday of the week that holds `date`. */
+export function mondayOf(date: LocalDate): LocalDate {
+  return addDays(date, -((weekdayIndex(date) + 6) % 7));
+}
+
+function nextWeekdays(today: LocalDate): LocalDate[] {
+  return Array.from({ length: DAYS_AHEAD + 4 }, (_, index) => addDays(today, index + 1))
+    .filter((date) => weekdayIndex(date) % 6 !== 0)
+    .slice(0, DAYS_AHEAD);
+}
+
+/** Leaves out the days that the last read did not reach. */
+function readDays(health: Health, all: Meetings, dates: readonly LocalDate[]): Day[] {
+  const schedule = readSchedule(health);
+  return dates
+    .filter((date) => isCovered(schedule, date))
+    .map((date) => {
+      const meetings = all.get(date) ?? [];
+      return { date, name: weekdayName(date), meetings, minutes: totalMinutes(meetings) };
+    });
+}
+
+const lengthOf = ({ start, end }: Span) => end - start;
+
+function longestFree(meetings: readonly Span[], start: number, end: number): Span {
+  let longest: Span = { start, end: start };
+  let from = start;
+  for (const meeting of [...meetings, { start: end, end }]) {
+    const free = { start: from, end: Math.min(meeting.start, end) };
+    if (lengthOf(free) > lengthOf(longest)) longest = free;
+    from = Math.max(from, meeting.end);
+  }
+  return longest;
+}
+
+type FreeTime = { readonly wholeHalf: "Sáng" | "Chiều" | null; readonly phrase: string };
+
+/** Morning and afternoon are looked at apart, so a free block never runs through lunch. */
+function longestFreeHalf({ meetings }: Day): FreeTime | null {
+  const morning = longestFree(meetings, WORK_START, NOON);
+  const afternoon = longestFree(meetings, AFTERNOON, WORK_END);
+  if (lengthOf(afternoon) === WORK_END - AFTERNOON) {
+    return { wholeHalf: "Chiều", phrase: "cả buổi chiều trống" };
+  }
+  if (lengthOf(morning) === NOON - WORK_START) {
+    return { wholeHalf: "Sáng", phrase: "sáng trống 3 giờ" };
+  }
+  const longest = lengthOf(morning) >= lengthOf(afternoon) ? morning : afternoon;
+  if (lengthOf(longest) < USEFUL_BLOCK_MINUTES) return null;
+  return {
+    wholeHalf: null,
+    phrase: `trống từ ${clockOf(longest.start)} đến ${clockOf(longest.end)}`,
+  };
+}
+
+function freeAdvice(day: Day): string {
+  const free = longestFreeHalf(day);
+  if (!free) return "Không có khoảng nào trống đủ một giờ.";
+  if (free.wholeHalf === "Sáng") return asSentence(`${free.phrase} liền, để dành cho việc khó`);
+  return asSentence(`${free.phrase}, hợp để làm việc khó`);
+}
+
+/** When the afternoon meetings begin, if they crowd the afternoon and leave the morning usable. */
+function crowdedAfternoon({ meetings, minutes }: Day): number | null {
+  const later = meetings.filter(({ end }) => end > NOON);
+  const afternoon = later.reduce((sum, { start, end }) => sum + end - Math.max(start, NOON), 0);
+  const isCrowded =
+    afternoon >= AFTERNOON_HEAVY_MINUTES && afternoon >= minutes * AFTERNOON_HEAVY_SHARE;
+  const morning = lengthOf(longestFree(meetings, WORK_START, NOON));
+  if (!isCrowded || morning < USEFUL_BLOCK_MINUTES) return null;
+  return Math.max(NOON, later[0]?.start ?? NOON);
+}
+
+type Ranking = {
+  readonly busiest: Day | undefined;
+  /** Among days that have meetings: a weekday without any may be a day off. */
+  readonly lightest: Day | undefined;
+  readonly hasEmptyDay: boolean;
+};
+
+const UNRANKED: Ranking = { busiest: undefined, lightest: undefined, hasEmptyDay: false };
+
+function onlyDayWith(days: readonly Day[], minutes: number): Day | undefined {
+  const matches = days.filter((day) => day.minutes === minutes);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function rank(days: readonly Day[]): Ranking {
+  const amounts = days.map(({ minutes }) => minutes);
+  const withMeetings = days.filter(({ minutes }) => minutes > 0);
+  const least = Math.min(...withMeetings.map(({ minutes }) => minutes));
+  const most = Math.max(...amounts);
+  return {
+    busiest: most > 0 ? onlyDayWith(days, most) : undefined,
+    lightest: least < most ? onlyDayWith(days, least) : undefined,
+    hasEmptyDay: withMeetings.length < days.length,
+  };
+}
+
+function describeBusiest(day: Day, { lightest }: Ranking, when: string): Wording {
+  const title = `${day.name}${when} họp nhiều nhất`;
+  if (!lightest) return { title, text: freeAdvice(day) };
+  const free = longestFreeHalf(lightest)?.phrase ?? `họp ${duration(lightest.minutes)}`;
+  return { title, text: `${lightest.name} nhẹ hơn, ${free}.` };
+}
+
+function describeDay(day: Day, ranking: Ranking, when: string): Wording {
+  if (day.minutes === 0) {
+    return { title: `${day.name} không có họp`, text: "Cả ngày trống." };
+  }
+  if (day === ranking.busiest) return describeBusiest(day, ranking, when);
+  if (day === ranking.lightest) {
+    return {
+      title: `${day.name} ${ranking.hasEmptyDay ? "họp ít" : "nhẹ nhất"}`,
+      text: freeAdvice(day),
+    };
+  }
+  const crowdedFrom = crowdedAfternoon(day);
+  if (crowdedFrom === null) {
+    return { title: `${day.name} họp ${duration(day.minutes)}`, text: freeAdvice(day) };
+  }
+  return {
+    title: `${day.name} họp dồn buổi chiều`,
+    text: `Việc cần tập trung thì làm trước ${clockOf(crowdedFrom)}.`,
+  };
+}
+
+export type DayAhead = Wording & {
+  readonly date: LocalDate;
+  readonly short: string;
+  readonly amount: string;
+  readonly label: string;
+  /** Bar height, 0 to 1. */
+  readonly share: number;
+};
+
+export type DaysAhead = {
+  readonly days: readonly DayAhead[];
+  /** The day with the most meetings, shown first. */
+  readonly firstDate: LocalDate | null;
+};
+
+const describeUnread = (name: string) => ({
+  amount: "Chưa rõ",
+  label: `${name}, chưa rõ giờ họp`,
+  share: 0,
+  title: `${name} chưa rõ giờ họp`,
+  text: "App chưa đọc được lịch của ngày này.",
+});
+
+function describeAmount({ name, minutes }: Day): Pick<DayAhead, "amount" | "label"> {
+  if (minutes === 0) return { amount: "Trống", label: `${name}, không có họp` };
+  const amount = duration(minutes);
+  return { amount, label: `${name}, họp ${amount}` };
+}
+
+/** The next five weekdays, or null when the calendars cannot say. */
+export function readDaysAhead(health: Health): DaysAhead | null {
+  const meetings = readMeetings(health);
+  if (!meetings) return null;
+  const dates = nextWeekdays(health.today);
+  const days = readDays(health, meetings, dates);
+  const ranking = days.length === dates.length ? rank(days) : UNRANKED;
+  const most = Math.max(0, ...days.map(({ minutes }) => minutes));
+  const nextMonday = addDays(mondayOf(health.today), 7);
+  return {
+    days: dates.map((date) => {
+      const day = days.find((known) => known.date === date);
+      const shown = { date, short: shortWeekday(date) };
+      if (!day) return { ...shown, ...describeUnread(weekdayName(date)) };
+      return {
+        ...shown,
+        ...describeAmount(day),
+        share: day.minutes / Math.max(FULL_BAR_MINUTES, most),
+        ...describeDay(day, ranking, date >= nextMonday ? " tuần sau" : ""),
+      };
+    }),
+    firstDate: days.find(({ minutes }) => minutes === most)?.date ?? dates[0] ?? null,
+  };
+}
+
+/** After a short night, the first coming weekday with a whole half day free. */
+export function readHardTaskHint(health: Health): Wording | null {
+  const meetings = readMeetings(health);
+  // A calendar that could not be read may hold meetings in the half day this would suggest.
+  const isSure = readSchedule(health).problems.length === 0;
+  if (!meetings || !isSure || !sleptLittle(health)) return null;
+  // A weekday without any meeting may be a day off.
+  const days = readDays(health, meetings, nextWeekdays(health.today)).filter(
+    ({ minutes }) => minutes > 0,
+  );
+  for (const day of days) {
+    const half = longestFreeHalf(day)?.wholeHalf;
+    if (!half) continue;
+    const nights = (Date.parse(day.date) - Date.parse(health.today)) / 86_400_000;
+    const count = NIGHT_COUNTS[nights] ?? nights;
+    return {
+      title: `Để việc khó cho ${half.toLowerCase()} ${day.name}`,
+      text: `Đêm qua bạn ngủ ít. ${half} ${day.name} trống, và còn ${count} đêm để ngủ bù.`,
+    };
+  }
+  return null;
+}
+
+export type MeetingWeek = {
+  readonly title: string;
+  readonly minutes: string;
+  readonly fill: number;
+  /** Null until the calendars cover four earlier weeks. */
+  readonly usual: { readonly minutes: string; readonly at: number } | null;
+};
+
+function minutesInWeek(meetings: Meetings, monday: LocalDate): number {
+  return datesEndingOn(addDays(monday, 6), 7).reduce(
+    (sum, date) => sum + totalMinutes(meetings.get(date) ?? []),
+    0,
+  );
+}
+
+function weekTitle(minutes: number, usual: number | null): string {
+  if (usual === null) return `Tuần này họp ${duration(minutes)}`;
+  const difference = minutes - usual;
+  if (Math.abs(difference) < SAME_WEEK_MINUTES) return "Tuần này họp như mọi khi";
+  const direction = difference > 0 ? "nhiều hơn" : "ít hơn";
+  return `Tuần này họp ${direction} ${duration(Math.abs(difference))}`;
+}
+
+function weekBar(minutes: number, usual: number | null): Pick<MeetingWeek, "fill" | "usual"> {
+  const full = Math.max(minutes, usual ?? 0) / WEEK_BAR_FILL;
+  return {
+    fill: minutes / full,
+    usual: usual === null ? null : { minutes: duration(usual), at: usual / full },
+  };
+}
+
+/**
+ * This whole week, including meetings still to come, against the four weeks before it. Null when the
+ * calendars were not read as far as Friday.
+ */
+export function readMeetingWeek(health: Health): MeetingWeek | null {
+  const history = readHistory(health);
+  if (!history) return null;
+  const monday = mondayOf(health.today);
+  if (!isCovered(readSchedule(health), addDays(monday, 4))) return null;
+  const minutes = minutesInWeek(history.meetings, monday);
+  const hasUsual = mondayOf(history.firstDate) <= addDays(monday, -7 * USUAL_WEEKS);
+  const earlier = Array.from({ length: USUAL_WEEKS }, (_, index) =>
+    minutesInWeek(history.meetings, addDays(monday, -7 * (index + 1))),
+  );
+  const usual = hasUsual ? (median(earlier) ?? 0) : null;
+  if (minutes === 0 && !usual) return null;
+  return {
+    title: weekTitle(minutes, usual),
+    minutes: duration(minutes),
+    ...weekBar(minutes, usual),
+  };
+}
+
+type SleepGroup = { readonly time: string; readonly share: number };
+
+export type MeetingSleep = {
+  readonly title: string;
+  readonly note: string;
+  readonly heavy: SleepGroup;
+  readonly other: SleepGroup;
+};
+
+function sleepTitle(difference: number): string {
+  if (Math.abs(difference) < SAME_SLEEP_MINUTES) return "Trước ngày họp nhiều, ngủ như mọi khi";
+  return `Trước ngày họp nhiều, ngủ ${difference < 0 ? "ít" : "nhiều"} hơn`;
+}
+
+function nightMinutes(health: Health, date: LocalDate): number | null {
+  const night = health.nightOn(date);
+  return !night || night.provisional ? null : night.minutesAsleep;
+}
+
+/** Sleep of the night that ended on a heavy meeting day, against the other nights. */
+export function readMeetingSleep(health: Health): MeetingSleep | null {
+  const history = readHistory(health);
+  if (!history) return null;
+  const nights = datesEndingOn(health.today, COMPARED_NIGHTS)
+    .filter((date) => date >= history.firstDate)
+    .flatMap((date) => {
+      const minutes = nightMinutes(health, date);
+      const isHeavy = totalMinutes(history.meetings.get(date) ?? []) > HEAVY_DAY_MINUTES;
+      return minutes === null ? [] : [{ isHeavy, minutes }];
+    });
+  const group = (heavy: boolean) =>
+    nights.filter(({ isHeavy }) => isHeavy === heavy).map(({ minutes }) => minutes);
+  const heavy = group(true);
+  const other = group(false);
+  if (Math.min(heavy.length, other.length) < NIGHTS_PER_GROUP) return null;
+  const heavyMinutes = Math.round(average(heavy) ?? 0);
+  const otherMinutes = Math.round(average(other) ?? 0);
+  const full = Math.max(health.snapshot.settings.targetMinutes, heavyMinutes, otherMinutes);
+  return {
+    title: sleepTitle(heavyMinutes - otherMinutes),
+    note: `${heavy.length} ngày họp trên 3 giờ, so với ${other.length} ngày khác.`,
+    heavy: { time: duration(heavyMinutes), share: heavyMinutes / full },
+    other: { time: duration(otherMinutes), share: otherMinutes / full },
+  };
+}
