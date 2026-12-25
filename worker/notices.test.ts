@@ -3,10 +3,13 @@ import { base64url, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jos
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PushDevice, PushState } from "#shared/push.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
+import { addCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
 import {
   ANNA,
   BINH,
+  GOOGLE_FREE_BUSY,
+  GOOGLE_TOKEN,
   ORIGIN,
   type Outgoing,
   callAs,
@@ -124,7 +127,7 @@ test("tells the bedtime once in the evening, signed and readable only by the pho
     web_push: 8030,
     notification: {
       title: "Tối nay ngủ trước 23:45",
-      body: "Theo giờ dậy quen, vì app chưa đọc được lịch.",
+      body: "Để dậy 7:00.",
       navigate: `${ORIGIN}/`,
     },
   });
@@ -221,24 +224,110 @@ test("someone no longer invited gets nothing", async () => {
   expect(calls).toHaveLength(0);
 });
 
-test("follows the phone to another time zone", async () => {
+test("follows a phone to another time zone, whatever other devices do", async () => {
   const { config } = createApp({ PUSH_KEY });
   const calls = stubNetwork(accepts);
   await put(config, device());
-  await callAs(ANNA, config, "GET /api/snapshot?timeZone=Europe/Paris");
+  await callAs(ANNA, config, "GET /api/snapshot?timeZone=UTC");
+  const place = { endpoint: device().endpoint, timeZone: "Europe/Paris" };
+  const move = (email: string, body: unknown) =>
+    callAs(email, config, "PUT /api/push/time-zone", { body });
+  expect((await move(ANNA, { ...place, timeZone: "Moon/Base" })).status).toBe(400);
+  await move(BINH, { ...place, timeZone: "UTC" });
+  expect((await move(ANNA, place)).status).toBe(204);
   await run(config, "26T20:22");
   expect(calls).toHaveLength(0);
   await run(config, "27T02:22");
   expect(calls).toHaveLength(1);
 });
 
-test("a link on another site cannot move the phone to another time zone", async () => {
+test("switching off and on again sends nothing twice, and a silent phone is forgotten", async () => {
+  const app = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  const off = device({ switches: { bedtime: false, body: false } });
+  await put(app.config, device());
+  await run(app.config, "26T20:22");
+  await put(app.config, off);
+  await put(app.config, device());
+  await run(app.config, "26T21:22");
+  expect(calls).toHaveLength(1);
+  await put(app.config, off);
+  await run(app.config, "28T20:22");
+  expect(calls).toHaveLength(1);
+  expect((await pushState(app.config)).devices).toEqual([]);
+});
+
+test("says nothing that the Cảnh báo screen would not show", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA);
+  const calls = stubNetwork(accepts);
+  await put(app.config, device());
+  await callAs(ANNA, app.config, "PUT /api/alerts/2026-12-26/several-measures");
+  await run(app.config, "26T09:22");
+  await callAs(ANNA, app.config, "DELETE /api/alerts/2026-12-26");
+  const alerts = { ...DEFAULT_SETTINGS.alerts, "several-measures": false };
+  await callAs(ANNA, app.config, "PUT /api/settings", { body: { ...DEFAULT_SETTINGS, alerts } });
+  await run(app.config, "26T10:22");
+  expect(calls).toHaveLength(0);
+});
+
+test("one measure alone is not sent, even three days in a row", async () => {
+  const app = createApp({ PUSH_KEY });
+  addDays(app, ANNA, { restingHeartRate: 66, hrvMs: 47 });
+  app.sqlite
+    .prepare("UPDATE days SET data = ? WHERE date IN ('2026-12-24', '2026-12-25')")
+    .run(JSON.stringify({ summary: { restingHeartRate: 66, hrvMs: 47 } }));
+  const calls = stubNetwork(accepts);
+  await put(app.config, device());
+  await run(app.config, "26T09:22");
+  expect(calls).toHaveLength(0);
+});
+
+test("a message does not outlive the bedtime it names", async () => {
   const { config } = createApp({ PUSH_KEY });
   const calls = stubNetwork(accepts);
+  const body = { ...DEFAULT_SETTINGS, targetMinutes: 600, preparationMinutes: 0 };
+  expect((await callAs(ANNA, config, "PUT /api/settings", { body })).status).toBe(204);
   await put(config, device());
-  await callAs(ANNA, config, "GET /api/snapshot?timeZone=Europe/Paris", { origin: null });
   await run(config, "26T20:22");
-  expect(calls).toHaveLength(1);
+  const [call] = calls;
+  if (!call) throw new Error("nothing was sent");
+  const { title } = (await readMessage(call)).notification;
+  expect(title).toBe("Tối nay ngủ trước 21:00");
+  expect(new Headers(call.init?.headers).get("TTL")).toBe(String(38 * 60));
+});
+
+test.each([
+  ["an early event, without its time", "ok", "Vì mai có lịch sớm."],
+  ["an ended sign-in instead of old events", "sign-in-expired", "App chưa đọc được lịch mới nhất."],
+] as const)("explains the bedtime with %s", async (_, status, reason) => {
+  const app = createApp({ PUSH_KEY });
+  await addCalendar(app.config, ANNA, "work", "token-work");
+  const early = { start: at("27T06:00"), end: at("27T07:00") };
+  const calls = stubNetwork({
+    ...accepts,
+    [GOOGLE_TOKEN]: () => ({ access_token: "access" }),
+    [GOOGLE_FREE_BUSY]: () => ({
+      calendars: {
+        "anna@example.test": {
+          busy: [
+            {
+              start: new Date(early.start).toISOString(),
+              end: new Date(early.end).toISOString(),
+            },
+          ],
+        },
+      },
+    }),
+  });
+  app.sqlite
+    .prepare("UPDATE calendars SET status = ?, last_sync_at = ?, busy_times = ?")
+    .run(status, at("21T08:00"), JSON.stringify([[early.start, early.end]]));
+  await put(app.config, device());
+  await run(app.config, "26T20:22");
+  const call = calls.find(({ url }) => url.origin === APPLE);
+  if (!call) throw new Error("nothing was sent");
+  expect((await readMessage(call)).notification.body).toBe(reason);
 });
 
 test("keeps five phones for each person, and lets those five change", async () => {
@@ -261,7 +350,9 @@ test("people see and change only their own phones", async () => {
     { endpoint: device().endpoint, switches: { bedtime: true, body: true } },
   ]);
   await put(config, off);
-  expect((await pushState(config)).devices).toEqual([]);
+  expect((await pushState(config)).devices).toEqual([
+    { endpoint: off.endpoint, switches: off.switches },
+  ]);
 });
 
 test.each([

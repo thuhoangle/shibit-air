@@ -1,21 +1,21 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { usePhoneTimeZone } from "#app/push.ts";
 import { PhoneCard } from "#app/screens/alerts/phone-card.tsx";
 import type { PushState } from "#shared/push.ts";
 
 const ENDPOINT = "https://web.push.apple.com/phone-1";
 const requestPermission = vi.fn<() => Promise<NotificationPermission>>();
-const unsubscribe = vi.fn(async () => true);
 let permission: NotificationPermission = "default";
 let subscription: object | null = null;
 let state: PushState;
 let saved: unknown[] = [];
 let isRefused = false;
+let isOffline = false;
 
 const address = {
   endpoint: ENDPOINT,
-  unsubscribe,
   toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }),
 };
 
@@ -24,6 +24,7 @@ beforeEach(() => {
   subscription = null;
   saved = [];
   isRefused = false;
+  isOffline = false;
   state = { publicKey: "key", devices: [] };
   requestPermission.mockImplementation(async () => (permission = "granted"));
   const pushManager = {
@@ -47,7 +48,8 @@ beforeEach(() => {
     },
   });
   vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
-    if (!init) return Response.json(state);
+    if (isOffline) throw new TypeError("no network");
+    if (init?.method !== "PUT") return Response.json(state);
     saved.push(JSON.parse(String(init.body)));
     return new Response(null, { status: isRefused ? 500 : 204 });
   });
@@ -65,7 +67,7 @@ const whenReady = () =>
   waitFor(() => expect(bedtime().getAttribute("aria-disabled")).toBe("false"));
 
 test("asks for permission only when a switch is turned on, and saves only that one", async () => {
-  render(<PhoneCard />);
+  render(<PhoneCard isBodyRuleOn />);
   await whenReady();
   expect(requestPermission).not.toHaveBeenCalled();
   fireEvent.click(bedtime());
@@ -73,20 +75,46 @@ test("asks for permission only when a switch is turned on, and saves only that o
   expect(saved).toMatchObject([{ endpoint: ENDPOINT, switches: { bedtime: true, body: false } }]);
 });
 
-test("turning the last switch off gives up the address", async () => {
+test("turning the last switch off tells the server", async () => {
   permission = "granted";
   subscription = address;
   state = { ...state, devices: [{ endpoint: ENDPOINT, switches: { bedtime: true, body: false } }] };
-  render(<PhoneCard />);
+  render(<PhoneCard isBodyRuleOn />);
   await waitFor(() => expect(checked()).toBe("true"));
   fireEvent.click(bedtime());
   await waitFor(() => expect(checked()).toBe("false"));
-  expect(unsubscribe).toHaveBeenCalledOnce();
+  expect(saved).toMatchObject([{ switches: { bedtime: false, body: false } }]);
+});
+
+test("a tap reads the switches again after they could not be read", async () => {
+  isOffline = true;
+  render(<PhoneCard isBodyRuleOn />);
+  expect(await screen.findByText(/Chưa xem được/)).toBeTruthy();
+  isOffline = false;
+  fireEvent.click(bedtime());
+  await waitFor(() => expect(screen.queryByText(/Chưa xem được/)).toBeNull());
+  expect(requestPermission).not.toHaveBeenCalled();
+});
+
+test("says that nothing is sent while the alert itself is off", async () => {
+  render(<PhoneCard isBodyRuleOn={false} />);
+  await whenReady();
+  expect(screen.getByRole("switch", { name: /Không gửi khi mục này/ })).toBeTruthy();
+});
+
+test("tells the server where the phone is each time the app opens", async () => {
+  permission = "granted";
+  subscription = address;
+  renderHook(usePhoneTimeZone);
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  await waitFor(() => expect(saved).toEqual([{ endpoint: ENDPOINT, timeZone }]));
+  document.dispatchEvent(new Event("visibilitychange"));
+  await waitFor(() => expect(saved).toHaveLength(2));
 });
 
 test("stays off and says why when iPhone blocks it", async () => {
   requestPermission.mockImplementation(async () => (permission = "denied"));
-  render(<PhoneCard />);
+  render(<PhoneCard isBodyRuleOn />);
   await whenReady();
   fireEvent.click(bedtime());
   expect(await screen.findByText(/iPhone đang chặn/)).toBeTruthy();
@@ -96,7 +124,7 @@ test("stays off and says why when iPhone blocks it", async () => {
 
 test("stays off when the server does not save it", async () => {
   isRefused = true;
-  render(<PhoneCard />);
+  render(<PhoneCard isBodyRuleOn />);
   await whenReady();
   fireEvent.click(bedtime());
   expect(await screen.findByText(/Chưa đổi được/)).toBeTruthy();
@@ -105,7 +133,7 @@ test("stays off when the server does not save it", async () => {
 
 test("explains how to install the app where notifications do not exist", async () => {
   Reflect.deleteProperty(navigator, "serviceWorker");
-  render(<PhoneCard />);
+  render(<PhoneCard isBodyRuleOn />);
   expect(await screen.findByText(/thêm app ra màn hình chính/)).toBeTruthy();
   fireEvent.click(bedtime());
   expect(requestPermission).not.toHaveBeenCalled();

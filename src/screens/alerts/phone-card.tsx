@@ -47,7 +47,9 @@ export function PhoneCard({ isBodyRuleOn }: Props) {
         >
           <span>
             <span className="rule-name">{name}</span>
-            <span className="rule-when">{kind === "body" && !isBodyRuleOn ? BODY_RULE_OFF : when}</span>
+            <span className="rule-when">
+              {kind === "body" && !isBodyRuleOn ? BODY_RULE_OFF : when}
+            </span>
           </span>
           <SwitchMark on={switches[kind]} />
         </button>

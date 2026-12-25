@@ -33,7 +33,10 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 async function readView(): Promise<View> {
   if (!canReceive()) return { ...START, status: "unavailable", problem: "not-installed" };
-  const [response, subscription] = await Promise.all([fetch("/api/push", { redirect: "manual" }), currentSubscription()]);
+  const [response, subscription] = await Promise.all([
+    fetch("/api/push", { redirect: "manual" }),
+    currentSubscription(),
+  ]);
   if (!response.ok) throw new Error(`push settings ${response.status}`);
   const { publicKey, devices } = (await response.json()) as PushState;
   if (publicKey === null) return { ...START, status: "unavailable", problem: "not-ready" };
@@ -99,11 +102,17 @@ export function usePush(): Push {
   const [view, setView] = useState(START);
   const [isBusy, setIsBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setView(await readView().catch((): View => ({ ...START, status: "failed", problem: "not-loaded" })));
-  }, []);
+  const load = useCallback(
+    () =>
+      readView()
+        .catch((): View => ({ ...START, status: "failed", problem: "not-loaded" }))
+        .then(setView),
+    [],
+  );
   const isFailed = view.status === "failed";
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
   useEffect(() => {
     if (!isFailed) return;
     const again = () => void load();
