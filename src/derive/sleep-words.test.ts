@@ -2,6 +2,7 @@ import type { SleepSession } from "tinh-toan";
 import { expect, test } from "vitest";
 import { readHealth, sleptLittle } from "#app/derive/health.ts";
 import { plainText } from "#app/derive/sentence.ts";
+import { readSleepNight } from "#app/derive/sleep-night.ts";
 import { nightSentence } from "#app/derive/today.ts";
 import { createSample } from "#shared/sample.ts";
 
@@ -23,6 +24,13 @@ const sleepWith = (extra: SleepSession[], processed = true) => [
   ...extra,
 ];
 const healthOf = (sleep: SleepSession[]) => readHealth({ ...sample, sleep }, 0);
+
+function bothScreens(sleep: SleepSession[]): [string, string] {
+  const health = healthOf(sleep);
+  const night = readSleepNight(health);
+  if (!("joined" in night)) throw new Error(`expected a night, got ${night.status}`);
+  return [plainText(nightSentence(health, null)), plainText(night.joined.sentence)];
+}
 
 test.each<[string, SleepSession[], string]>([
   ["no nap", sleepWith([]), "ngủ 6\u00a0giờ 15\u00a0phút, thiếu 1\u00a0giờ."],
@@ -47,8 +55,10 @@ test.each<[string, SleepSession[], string]>([
     sleepWith([nap({ minutesAsleep: null })], false),
     "ngủ chừng 6\u00a0giờ 15\u00a0phút, Google còn đang tính.",
   ],
-])("says the length of the night alone with %s", (_, sleep, words) => {
-  expect(plainText(nightSentence(healthOf(sleep), null))).toContain(`Đêm qua bạn ${words}`);
+])("says the same length on both screens with %s", (_, sleep, words) => {
+  const [today, sleepScreen] = bothScreens(sleep);
+  expect(today).toContain(`Đêm qua bạn ${words}`);
+  expect(sleepScreen).toContain(`Bạn ${words}`);
 });
 
 test("counts a nap when judging whether the day was short", () => {

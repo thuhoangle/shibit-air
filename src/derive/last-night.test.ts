@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { readLastNight } from "#app/derive/last-night.ts";
+import { plainText } from "#app/derive/sentence.ts";
+import { readSleepNight } from "#app/derive/sleep-night.ts";
 import { createSample } from "#shared/sample.ts";
 import type { NightDetail, Snapshot } from "#shared/snapshot.ts";
 
@@ -29,15 +31,14 @@ test("counts a measured night without a waking as unbroken", () => {
   expect(titles({ nightDetails })).toContain("Tỉnh 8\u00a0phút");
 });
 
-test("needs enough recent nights after a break", () => {
+test("needs as many recent nights as the sleep screen after a break", () => {
   const sleep = sample.sleep.filter(
     ({ id }) => id < "mau-2026-11-20" || id.startsWith(`mau-${TODAY}`) || id > "mau-2026-12-22~",
   );
-  expect(readLastNight(withChange({ sleep }))).toEqual({
-    status: "not-enough-data",
-    have: 2,
-    need: 14,
-  });
+  const health = withChange({ sleep });
+  expect(readLastNight(health)).toEqual({ status: "not-enough-data", have: 2, need: 14 });
+  const night = readSleepNight(health);
+  expect("joined" in night && plainText(night.joined.sentence)).toContain("Thêm 12 đêm nữa");
 });
 
 test("leaves unfinished nights out of the usual", () => {

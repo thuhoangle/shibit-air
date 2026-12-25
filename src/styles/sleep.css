@@ -1,0 +1,441 @@
+.screen[data-theme="sleep"] {
+  --sky: var(--page);
+  --sky-quiet: #c9cdf5;
+  --pill-ink: #2b2f7a;
+  --night-panel: rgba(18, 20, 58, 0.3);
+  --night-pressed: rgba(255, 255, 255, 0.14);
+  --night-soft: #e3e6fb;
+  --stage-deep: #ffffff;
+  --stage-rem: #c9a9ff;
+  --stage-light: #8b95f7;
+  --stage-awake: #ffb08a;
+  --night-heart: #e03e52;
+  --night-heart-band: #fbe3e6;
+  --night-period: #a8285a;
+  --night-bar: #c6cbf4;
+  --night-line: #d5d8f5;
+  isolation: isolate;
+}
+[data-theme="sleep"] .hero {
+  position: relative;
+  min-height: 380px;
+  padding-bottom: 40px;
+}
+/* Measured from the end of the hero, so the dawn stays under it however tall the text makes it. */
+[data-theme="sleep"] .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -256px;
+  background:
+    radial-gradient(
+      300px 90px at 72% calc(100% - 174px),
+      rgba(255, 226, 190, 0.95) 0%,
+      rgba(255, 200, 160, 0.35) 55%,
+      rgba(255, 190, 150, 0) 100%
+    ),
+    linear-gradient(
+      180deg,
+      #15162f 0,
+      #262a66 calc(212px + max(4px, env(safe-area-inset-top))),
+      #3f4595 calc(100% - 334px),
+      #5c57a6 calc(100% - 264px),
+      #c79bbd calc(100% - 212px),
+      #ffd0b3 calc(100% - 168px),
+      #fff0e4 calc(100% - 108px),
+      #fafafc 100%
+    );
+}
+[data-theme="sleep"] .hero :focus-visible {
+  outline-color: #ffffff;
+}
+[data-theme="sleep"] .pill {
+  padding: 0 14px;
+}
+
+.stage-deep {
+  background: var(--stage-deep);
+  fill: var(--stage-deep);
+}
+.stage-rem {
+  background: var(--stage-rem);
+  fill: var(--stage-rem);
+}
+.stage-light {
+  background: var(--stage-light);
+  fill: var(--stage-light);
+}
+.stage-awake {
+  background: var(--stage-awake);
+  fill: var(--stage-awake);
+}
+
+.sleep-panels {
+  margin-top: 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.sleep-panel {
+  border-radius: 28px;
+  background: var(--night-panel);
+}
+.stage-rows {
+  display: grid;
+  padding: 8px;
+}
+.stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 9px;
+  border-radius: 20px;
+  text-align: left;
+}
+.stage-row[aria-pressed="true"],
+.cycle[aria-pressed="true"] {
+  background: var(--night-pressed);
+}
+.stage-row .stage-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--night-soft);
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.stage-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 5px;
+}
+.stage-time {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  text-align: right;
+}
+@media (min-width: 341px) {
+  .stage-time {
+    white-space: nowrap;
+  }
+}
+.stage-usual {
+  display: block;
+  margin-top: 1px;
+  color: #bcc1ea;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.night-chart {
+  padding: 16px 20px 14px;
+}
+.night-chart-head {
+  min-height: 48px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.night-chart-head p {
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.night-chart-head p span {
+  display: block;
+}
+.night-chart-head .picked span {
+  color: var(--night-soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+.night-chart-head button {
+  height: 44px;
+  margin: -10px -4px 0 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--night-soft);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.night-views {
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.night-views > div {
+  grid-area: 1 / 1;
+  transition:
+    opacity 150ms ease-out,
+    visibility 150ms;
+}
+.night-views > [aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+}
+.whole-night {
+  padding-top: 8px;
+}
+.whole-night text {
+  fill: #ffffff;
+  font-size: 14px;
+}
+.whole-night rect {
+  transition: opacity 150ms ease-out;
+}
+.whole-night .dimmed {
+  opacity: 0.25;
+}
+.whole-night .uncounted {
+  opacity: 0.2;
+}
+.stage-steps {
+  fill: none;
+  stroke: #ffffff;
+  stroke-opacity: 0.28;
+  stroke-width: 1.5;
+}
+.night-ends {
+  margin: 6px 0 0 23%;
+  display: flex;
+  justify-content: space-between;
+  color: #e8eafc;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cycles {
+  display: grid;
+  grid-template-columns: 60px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  font-size: 14px;
+  line-height: 20px;
+}
+.cycle,
+.cycle-names {
+  display: grid;
+  grid-template-rows: 66px 72px 28px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+}
+.cycle {
+  border-radius: 14px;
+  justify-items: center;
+}
+.cycle-part {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  font-weight: 600;
+}
+.cycle-names small {
+  display: block;
+  font-size: inherit;
+  opacity: 0.72;
+}
+.cycle-bar {
+  width: min(30px, 100% - 6px);
+  border-radius: 7px;
+  transition: opacity 150ms ease-out;
+}
+.cycle-bar.uncounted {
+  opacity: 0.3;
+}
+.cycle-start {
+  height: 20px;
+  white-space: nowrap;
+}
+
+.crowded .cycle-start {
+  font-size: 12px;
+}
+
+.night-note {
+  padding: 4px;
+  color: var(--night-soft);
+  font-size: 15px;
+  line-height: 21px;
+}
+.join-row {
+  min-height: 44px;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 21px;
+}
+.join-row button {
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+}
+
+.sleep-cards {
+  padding-top: 78px;
+}
+.heart-chart {
+  margin-top: 14px;
+  fill: var(--quiet);
+  font-size: 13px;
+}
+.heart-chart polygon {
+  fill: var(--night-heart-band);
+}
+.heart-chart polyline {
+  fill: none;
+  stroke: var(--night-heart);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.heart-chart circle {
+  fill: var(--night-heart);
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+.heart-chart .lowest {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.heart-legend {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.heart-legend span {
+  width: 22px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--night-heart-band);
+}
+
+.breath-values {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 20px;
+}
+.breath-values span {
+  display: block;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+}
+.cycle-link {
+  min-height: 44px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--night-period);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rhythm .card-note {
+  min-height: 42px;
+}
+.rhythm-stages {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 21px;
+  white-space: nowrap;
+}
+.rhythm-stages > span > span {
+  display: block;
+}
+.rhythm-stages strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rhythm-estimate {
+  margin-top: 8px;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 20px;
+}
+.rhythm-chart {
+  position: relative;
+  height: 120px;
+  margin-top: 14px;
+}
+.usual-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--night-line);
+}
+.usual-time {
+  position: absolute;
+  right: 0;
+  margin-top: -9px;
+  padding-left: 4px;
+  background: #ffffff;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+.night-strip {
+  position: absolute;
+  inset: 0 46px 0 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  touch-action: pan-y;
+}
+.night-strip > * {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 120px;
+}
+.night-strip button {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  border-radius: 8px;
+  touch-action: pan-y;
+}
+.night-strip button > span {
+  width: 11px;
+  border-radius: 6px;
+  background: var(--night-bar);
+}
+.night-strip button[aria-pressed="true"] > span {
+  background: var(--accent);
+}
+
+@media (max-width: 380px) {
+  .rhythm-stages .usual {
+    display: block;
+  }
+}
