@@ -34,9 +34,22 @@
 .sleep-arc .arc-sleep {
   stroke: var(--accent);
   stroke-linecap: round;
+  transition: stroke 150ms var(--ease-out);
+}
+.sleep-arc[data-held="night"] .arc-sleep {
+  stroke: var(--accent-deep);
 }
 .sleep-arc .arc-preparation {
   stroke: var(--preparation);
+}
+.sleep-arc .arc-hold {
+  stroke: transparent;
+  stroke-width: 44;
+  pointer-events: stroke;
+  cursor: grab;
+}
+.sleep-arc .arc-hold:active {
+  cursor: grabbing;
 }
 .sleep-arc-centre {
   position: absolute;
@@ -58,6 +71,21 @@
   line-height: 56px;
   font-weight: 600;
   letter-spacing: -2.3px;
+}
+.sleep-arc[data-held="night"] .sleep-arc-centre > :not(.centre-night) {
+  visibility: hidden;
+}
+.centre-night {
+  position: absolute;
+  inset: 0;
+  color: var(--sky-ink);
+  font-size: 32px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+.centre-night > span {
+  display: block;
 }
 .sleep-grip {
   position: absolute;

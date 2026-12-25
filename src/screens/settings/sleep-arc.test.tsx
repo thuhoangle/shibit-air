@@ -3,18 +3,23 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
-import { arcShare, sleepView } from "#app/derive/settings.ts";
+import { arcClock, arcShare, sleepView, startDrag } from "#app/derive/settings.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { SettingsScreen } from "#app/screens/settings.tsx";
 import { arcPoint } from "#app/ui/curve.ts";
 import { createSample } from "#shared/sample.ts";
 import type { Settings } from "#shared/settings.ts";
+import type { Snapshot } from "#shared/snapshot.ts";
 
 const saveSettings = vi.fn<(change: Partial<Settings>) => void>();
 let isStill = false;
 
-function Page({ now = 0 }: { readonly now?: number }) {
-  const [snapshot, setSnapshot] = useState(createSample);
+const freeDay = (): Snapshot => ({ ...createSample(), busyTimes: [] });
+
+type PageProps = { readonly now?: number; readonly create?: () => Snapshot };
+
+function Page({ now = 0, create = createSample }: PageProps) {
+  const [snapshot, setSnapshot] = useState(create);
   const actions = {
     saveSettings: (change: Partial<Settings>) => {
       saveSettings(change);
@@ -28,7 +33,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   isStill = false;
   vi.stubGlobal("matchMedia", () => ({ matches: isStill }));
-  HTMLElement.prototype.setPointerCapture = () => {};
+  Element.prototype.setPointerCapture = () => {};
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
     new DOMRect(0, 0, 342, 206),
   );
@@ -47,18 +52,21 @@ function finger(minute: number, pointerId = 1) {
   return { clientX, clientY, pointerId, button: 0 };
 }
 
-function openArc() {
-  const { container, rerender } = render(<Page />);
+function openArc(create = createSample) {
+  const { container, rerender } = render(<Page create={create} />);
   const find = (selector: string) => {
     const found = container.querySelector<HTMLElement>(selector);
     if (!found) throw new Error(`No ${selector}`);
     return found;
   };
-  const { night } = sleepView(readHealth(createSample(), 0));
+  const { night } = sleepView(readHealth(create(), 0));
   return {
     night,
+    find,
     rerender,
     grip: (name: "bed" | "wake") => find(`.sleep-grip.${name}`),
+    band: () => find(".arc-hold"),
+    both: () => [find(".centre-bed").textContent, find(".centre-wake").textContent],
     sentence: () => find(".sentence").textContent,
     centre: () => find(".sleep-arc-centre").textContent,
     drawing: () => find(".arc-sleep").getAttribute("d"),
@@ -179,4 +187,67 @@ test("the steppers change the sentence at once and glide the arc", () => {
   fireEvent.click(screen.getByRole("button", { name: "Bớt ngủ" }));
   act(() => vi.advanceTimersByTime(300));
   expect(drawing()).toBe(start);
+});
+
+/** Length of the drawn night, which only depends on how far apart its two ends are. */
+function drawnLength(path: string | null): number {
+  const [x1 = 0, y1 = 0, , , , , , x2 = 0, y2 = 0] = (path?.match(/-?[\d.]+/g) ?? []).map(Number);
+  return Math.hypot(x2 - x1, y2 - y1);
+}
+
+test.each([
+  ["preparationMinutes", createSample],
+  ["normalWakeMinute", freeDay],
+] as const)("dragging the middle moves the whole night and saves %s once", (key, create) => {
+  const { night, band, both, sentence, drawing } = openArc(create);
+  const [words, length] = [sentence(), drawnLength(drawing())];
+  const middle = (night.bed + night.wake) / 2;
+  fireEvent.pointerDown(band(), finger(middle));
+  for (const by of [-10, -20, -30]) {
+    fireEvent.pointerMove(band(), finger(middle + by));
+    nextFrame();
+    expect(drawnLength(drawing())).toBeCloseTo(length, 0);
+  }
+  expect(both()).toEqual([`Ngủ ${arcClock(night.bed - 30)}`, `Dậy ${arcClock(night.wake - 30)}`]);
+  expect(sentence()).toBe(words);
+  expect(saveSettings).not.toHaveBeenCalled();
+
+  fireEvent.pointerUp(band(), finger(middle - 30));
+  comeToRest();
+  expect(saveSettings).toHaveBeenCalledOnce();
+  expect(Object.keys(saveSettings.mock.calls[0]?.[0] ?? {})).toEqual([key]);
+  expect(both()).toEqual(["", ""]);
+});
+
+test.each([
+  ["with an early event", createSample],
+  ["on a free day", freeDay],
+] as const)("the middle stops where the wake handle stops %s", (_, create) => {
+  const { night, band, both } = openArc(create);
+  const middle = (night.bed + night.wake) / 2;
+  const { to } = startDrag(readHealth(create(), 0), "wake");
+  fireEvent.pointerDown(band(), finger(middle));
+  fireEvent.pointerMove(band(), finger(950));
+  nextFrame();
+  expect(both()[1]).toBe(`Dậy ${arcClock(to)}`);
+});
+
+test("a cancelled drag of the middle puts the night back", () => {
+  const { night, band, centre, drawing } = openArc();
+  const before = [centre(), drawing()];
+  const middle = (night.bed + night.wake) / 2;
+  fireEvent.pointerDown(band(), finger(middle));
+  fireEvent.pointerMove(band(), finger(middle - 60));
+  nextFrame();
+  fireEvent.pointerCancel(band(), finger(middle - 60));
+  comeToRest();
+  expect([centre(), drawing()]).toEqual(before);
+  expect(saveSettings).not.toHaveBeenCalled();
+});
+
+test("only a touch on the sleep section holds the page still", () => {
+  const { band, find } = openArc();
+  expect(fireEvent.touchStart(band())).toBe(false);
+  expect(fireEvent.touchStart(find(".arc-base"))).toBe(true);
+  expect(fireEvent.touchStart(find(".sleep-arc-centre"))).toBe(true);
 });

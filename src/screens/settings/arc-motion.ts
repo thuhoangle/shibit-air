@@ -1,5 +1,6 @@
 import {
   type Drag,
+  type Grip,
   type Night,
   type SleepView,
   arcClock,
@@ -20,7 +21,11 @@ export type Finger = {
   readonly clientY: number;
 };
 
+/** What the finger holds: one end, or the whole night, which moves as the wake handle does. */
+export type Hold = Grip | "night";
+
 type Held = {
+  readonly hold: Hold;
   readonly drag: Drag;
   readonly pointerId: number;
   readonly box: DOMRect;
@@ -31,7 +36,7 @@ type Held = {
   minute: number;
 };
 
-type Centre = { readonly label: string; readonly time: string; readonly reason: string };
+type Centre = Readonly<Record<"label" | "time" | "reason" | "bed" | "wake", string>>;
 
 function minuteUnder({ clientX, clientY }: Finger, box: DOMRect): number {
   const scale = 342 / box.width;
@@ -56,11 +61,14 @@ function paintCentre(arc: HTMLElement, centre: Centre): void {
 }
 
 function centreOf(view: SleepView, held: Held | null): Centre {
-  if (!held) return { label: "Dậy lúc", time: view.wakeTime, reason: view.reason };
-  const time = arcClock(dragTo(held.drag, held.minute).step);
-  return held.drag.grip === "bed"
-    ? { label: "Ngủ lúc", time, reason: "" }
-    : { label: "Dậy lúc", time, reason: view.reason };
+  const waking = { label: "Dậy lúc", reason: view.reason, bed: "", wake: "" };
+  if (!held) return { ...waking, time: view.wakeTime };
+  const { step } = dragTo(held.drag, held.minute);
+  const time = arcClock(step);
+  if (held.hold === "bed") return { ...waking, label: "Ngủ lúc", time, reason: "" };
+  if (held.hold === "wake") return { ...waking, time };
+  const { bed } = heldNight(held.night, held.drag.grip, step);
+  return { ...waking, time, bed: `Ngủ ${arcClock(bed)}`, wake: `Dậy ${time}` };
 }
 
 const isSame = (a: Night, b: Night) => a.bed === b.bed && a.wake === b.wake;
@@ -88,14 +96,14 @@ export class ArcMotion {
     else this.#draw();
   }
 
-  pickUp(finger: Finger, drag: Drag): boolean {
+  pickUp(finger: Finger, drag: Drag, hold: Hold): boolean {
     if (this.#held || !this.#arc || !this.#view) return false;
     this.stop();
     const box = this.#arc.getBoundingClientRect();
     const night = this.#moving ?? this.#view.night;
     const minute = night[drag.grip];
     const offset = minute - minuteUnder(finger, box);
-    this.#held = { drag, pointerId: finger.pointerId, box, offset, night, minute };
+    this.#held = { hold, drag, pointerId: finger.pointerId, box, offset, night, minute };
     this.#draw();
     return true;
   }
@@ -166,7 +174,9 @@ export class ArcMotion {
   #draw(): void {
     if (!this.#arc || !this.#view) return;
     const { bed, wake, event } = this.#moving ?? this.#view.night;
+    this.#arc.dataset["held"] = this.#held?.hold ?? "";
     paintBand(this.#arc, "sleep", bed, wake);
+    paintBand(this.#arc, "hold", bed, wake);
     if (event !== null) paintBand(this.#arc, "preparation", wake, event);
     paintHandle(this.#arc, "bed", bed);
     paintHandle(this.#arc, "wake", wake);

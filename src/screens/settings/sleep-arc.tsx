@@ -1,14 +1,25 @@
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Grip, type SleepView, arcShare, startDrag } from "#app/derive/settings.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
-import { ArcMotion } from "#app/screens/settings/arc-motion.ts";
+import { ArcMotion, type Hold } from "#app/screens/settings/arc-motion.ts";
 import { arcPath, arcPoint } from "#app/ui/curve.ts";
 
 type Props = ScreenProps & { readonly view: SleepView };
 
 const GRIPS: readonly Grip[] = ["bed", "wake"];
 
-function ArcDrawing({ view }: { readonly view: SleepView }) {
+const keepPageStill = (event: TouchEvent) => event.preventDefault();
+
+/** Safari spreads `touch-action` over the box around a curve; a touch only lands on the curve. */
+function holdPage(path: SVGPathElement) {
+  path.addEventListener("touchstart", keepPageStill, { passive: false });
+  return () => path.removeEventListener("touchstart", keepPageStill);
+}
+
+type ArcHandlers = ReturnType<ReturnType<typeof useArcDrag>["handlers"]>;
+type DrawingProps = { readonly view: SleepView; readonly nightHandlers: ArcHandlers };
+
+function ArcDrawing({ view, nightHandlers }: DrawingProps) {
   const event = view.night.event === null ? null : arcShare(view.night.event);
   const [eventX, eventY] = arcPoint(event ?? 0);
   const preparation = event === null ? "" : `, đoạn hồng cam là chuẩn bị trước ${view.eventTime}`;
@@ -40,6 +51,7 @@ function ArcDrawing({ view }: { readonly view: SleepView }) {
       <text x="317" y="203" textAnchor="middle">
         12:00
       </text>
+      <path className="arc-hold" ref={holdPage} {...nightHandlers} />
     </svg>
   );
 }
@@ -50,32 +62,37 @@ function useArcDrag({ health, actions, view }: Props) {
   useLayoutEffect(() => motion.show(arc.current, view));
   useEffect(() => () => motion.stop(), [motion]);
 
-  const handlers = (grip: Grip) => ({
-    onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0 || !motion.pickUp(event, startDrag(health, grip))) return;
+  const dragOf = (hold: Hold) => startDrag(health, hold === "bed" ? "bed" : "wake");
+  const handlers = (hold: Hold) => ({
+    onPointerDown: (event: PointerEvent<Element>) => {
+      if (event.button !== 0 || !motion.pickUp(event, dragOf(hold), hold)) return;
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
     },
-    onPointerMove: (event: PointerEvent<HTMLElement>) => motion.follow(event),
-    onPointerUp: (event: PointerEvent<HTMLElement>) => {
+    onPointerMove: (event: PointerEvent<Element>) => motion.follow(event),
+    onPointerUp: (event: PointerEvent<Element>) => {
       const change = motion.letGo(event);
       if (change) actions.saveSettings(change);
     },
-    onPointerCancel: (event: PointerEvent<HTMLElement>) => motion.cancel(event),
+    onPointerCancel: (event: PointerEvent<Element>) => motion.cancel(event),
   });
   return { arc, handlers };
 }
 
-/** `ArcMotion` fills in what moves: the two paths without a shape, the times and the handles. */
+/** `ArcMotion` fills in what moves: the paths without a shape, the times and the handles. */
 export function SleepArc(props: Props) {
   const { arc, handlers } = useArcDrag(props);
   return (
     <div className="sleep-arc" ref={arc}>
-      <ArcDrawing view={props.view} />
+      <ArcDrawing view={props.view} nightHandlers={handlers("night")} />
       <div className="sleep-arc-centre">
         <span className="centre-label" />
         <strong className="centre-time" />
         <span className="centre-reason" />
+        <div className="centre-night">
+          <span className="centre-bed" />
+          <span className="centre-wake" />
+        </div>
       </div>
       {GRIPS.map((grip) => (
         <span key={grip} className={`sleep-grip ${grip}`} aria-hidden="true" {...handlers(grip)}>
