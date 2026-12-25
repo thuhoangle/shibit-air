@@ -47,11 +47,17 @@ button {
   font: inherit;
   cursor: pointer;
 }
+/* Safari lifts a held link to drag it elsewhere. */
+a,
+img {
+  -webkit-user-drag: none;
+}
 a,
 button {
   touch-action: manipulation;
   -webkit-touch-callout: none;
 }
+a,
 button {
   user-select: none;
   -webkit-user-select: none;
