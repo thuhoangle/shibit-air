@@ -65,7 +65,8 @@ export function CycleCurve({ curve, phase }: Props) {
   const { heights, day, ovulationDay, ovulationDate, nextDate, labels } = curve;
   const step = WIDTH / heights.length;
   const pointOn = (place: number): Point => [(place - 0.5) * step, heights[place - 1] ?? 0];
-  const seenDay = useTween(day);
+  // A shorter cycle can follow while the dot is still on its way from a later day.
+  const seenDay = Math.min(useTween(day), heights.length);
   const [fromX, fromY] = pointOn(Math.floor(seenDay));
   const [toX, toY] = pointOn(Math.ceil(seenDay));
   const share = seenDay % 1;
