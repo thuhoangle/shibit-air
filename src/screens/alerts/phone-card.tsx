@@ -20,6 +20,12 @@ const PROBLEMS: Record<PushProblem, string> = {
   failed: "Chưa đổi được. Kiểm tra mạng rồi thử lại nhé.",
 };
 
+/** Without this, a page scrolled to its end moves the switch when the line under it goes away. */
+function keepPageHeight(control: Element): void {
+  const cards = control.closest<HTMLElement>(".cards");
+  if (cards) cards.style.minHeight = `${cards.offsetHeight}px`;
+}
+
 export function PhoneCard() {
   const { status, switches, problem, isBusy, flip } = usePush();
   const isLocked = status === "loading" || status === "unavailable" || isBusy;
@@ -37,8 +43,10 @@ export function PhoneCard() {
           aria-checked={switches[kind]}
           aria-disabled={isLocked}
           className={status === "unavailable" ? "locked" : ""}
-          onClick={() => {
-            if (!isLocked) flip(kind);
+          onClick={({ currentTarget }) => {
+            if (isLocked) return;
+            keepPageHeight(currentTarget);
+            flip(kind);
           }}
         >
           <span>

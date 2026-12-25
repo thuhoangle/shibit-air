@@ -58,6 +58,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   Reflect.deleteProperty(navigator, "serviceWorker");
 });
 
@@ -114,6 +115,29 @@ test("stays off and says why when iPhone blocks it", async () => {
   expect(await screen.findByText(/iPhone đang chặn/)).toBeTruthy();
   expect(checked()).toBe("false");
   expect(saved).toEqual([]);
+});
+
+test("the page keeps its height when the problem line goes away", async () => {
+  requestPermission.mockImplementation(async () => (permission = "denied"));
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.querySelector(".phone-problem")?.textContent ? 571 : 500;
+  });
+  const { container } = render(
+    <div className="cards">
+      <PhoneCard />
+    </div>,
+  );
+  await whenReady();
+  fireEvent.click(bedtime());
+  await screen.findByText(/iPhone đang chặn/);
+  await whenReady();
+  requestPermission.mockImplementation(async () => (permission = "granted"));
+  fireEvent.click(bedtime());
+  await waitFor(() => expect(checked()).toBe("true"));
+  expect(screen.queryByText(/iPhone đang chặn/)).toBeNull();
+  expect(container.querySelector<HTMLElement>(".cards")?.style.minHeight).toBe("571px");
 });
 
 test("stays off when the server does not save it", async () => {
