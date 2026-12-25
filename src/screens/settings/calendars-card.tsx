@@ -3,6 +3,7 @@ import { type CalendarRow, calendarsView } from "#app/derive/calendars.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import type { Actions } from "#app/store.ts";
 import { Card } from "#app/ui/screen.tsx";
+import { useSteady } from "#app/ui/steady.ts";
 import { SwitchMark } from "#app/ui/switch.tsx";
 
 type RowProps = { readonly row: CalendarRow; readonly actions: Actions };
@@ -40,6 +41,7 @@ function CalendarItem({ row, actions }: RowProps) {
   const { id, name, state, isOn, isBlocked, reconnect, canDisconnect } = row;
   const [step, setStep] = useState<"idle" | "asking" | "kept">("idle");
   const ask = useRef<HTMLButtonElement>(null);
+  const hold = useSteady();
   useEffect(() => {
     if (step === "kept") ask.current?.focus();
   }, [step]);
@@ -60,8 +62,10 @@ function CalendarItem({ row, actions }: RowProps) {
         aria-checked={isOn}
         aria-disabled={isBlocked}
         className={isBlocked ? "calendar-switch blocked" : "calendar-switch"}
-        onClick={() => {
-          if (!isBlocked) actions.switchCalendar(id, !isOn);
+        onClick={({ currentTarget }) => {
+          if (isBlocked) return;
+          hold(currentTarget.parentElement);
+          actions.switchCalendar(id, !isOn);
         }}
       >
         <span>

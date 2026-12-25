@@ -147,6 +147,8 @@
   cursor: default;
 }
 .cycle-week-head h2 {
+  flex: 1;
+  text-align: center;
   font-size: 15px;
   letter-spacing: 0;
 }
@@ -164,7 +166,8 @@
   gap: 5px;
   border-radius: 24px;
 }
-.cycle-day[aria-pressed="true"] {
+.cycle-days .marker {
+  border-radius: 24px;
   background: #fdeef4;
 }
 .cycle-day .weekday {
@@ -233,6 +236,9 @@
   font-size: 16px;
   line-height: 40px;
   font-weight: 600;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
 }
 .cycle-log-day[aria-pressed="true"] .number {
   background: var(--pill);
@@ -362,6 +368,13 @@
   color: var(--ink);
   font-size: 16px;
   font-weight: 500;
+}
+/* While it is held, the quick press from the base styles stays in charge. */
+.cycle-feelings button:not(:active) {
+  transition:
+    scale 200ms var(--ease-out),
+    color 150ms ease-out,
+    background-color 150ms ease-out;
 }
 .cycle-feelings button[aria-pressed="true"] {
   background: var(--pill);

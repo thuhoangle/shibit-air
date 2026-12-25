@@ -10,11 +10,13 @@ const ROW_GAP = 10;
 
 type Drag = {
   readonly block: Block;
+  readonly pointerId: number;
   readonly startY: number;
   readonly from: number;
-  readonly offset: number;
   readonly order: readonly Block[];
 };
+
+const shiftedBy = (offset: number) => `0px ${offset}px`;
 
 type RowProps = {
   readonly block: Block;
@@ -34,7 +36,7 @@ function Row({ block, index, count, offset, isHeld, isOpen, ...on }: RowProps) {
   return (
     <li
       className={`arrange-row row-${block} ${isHeld ? "held" : ""}`}
-      style={{ transform: `translateY(${offset}px)${isHeld ? " scale(1.03)" : ""}` }}
+      style={{ translate: shiftedBy(offset) }}
     >
       <span className="handle" aria-hidden="true" onPointerDown={on.onGrab}>
         <HandleIcon size={20} weight={2.4} />
@@ -85,55 +87,96 @@ type SheetProps = {
   readonly onClose: () => void;
 };
 
+const isSameOrder = (a: readonly Block[], b: readonly Block[]) =>
+  a.every((block, index) => block === b[index]);
+
 function useArranging({ settings, onSave }: Omit<SheetProps, "onClose">) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  const heldRow = useRef<HTMLElement>(null);
   const layout = { ...settings, blockOrder: drag?.order ?? settings.blockOrder };
   const visible = visibleBlocks(layout);
   const last = visible.length - 1;
 
   const grab = (block: Block) => (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || drag) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const from = visible.indexOf(block);
-    const start = { block, startY: event.clientY, from, offset: from * ROW_STEP };
-    setDrag({ ...start, order: settings.blockOrder });
+    heldRow.current = event.currentTarget.closest("li");
+    setDrag({
+      block,
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      from: visible.indexOf(block),
+      order: settings.blockOrder,
+    });
   };
-  const follow = (event: PointerEvent) => {
-    if (!drag) return;
+  /** Moves the held row itself, so only a new order costs a render. */
+  const follow = (event: PointerEvent): readonly Block[] | null => {
+    if (drag?.pointerId !== event.pointerId) return null;
     const wanted = drag.from * ROW_STEP + event.clientY - drag.startY;
     const offset = Math.max(0, Math.min(last * ROW_STEP, wanted));
+    if (heldRow.current) heldRow.current.style.translate = shiftedBy(offset);
     const order = moveBlock(layout, drag.block, Math.round(offset / ROW_STEP));
-    setDrag({ ...drag, offset, order });
+    if (!isSameOrder(order, drag.order)) setDrag({ ...drag, order });
+    return order;
   };
-  const drop = () => {
-    if (drag) onSave({ blockOrder: drag.order });
+  /** Back to the place React last wrote, or it would skip a row that ends where it began. */
+  const letGo = ({ from }: Drag) => {
+    if (heldRow.current) heldRow.current.style.translate = shiftedBy(from * ROW_STEP);
     setDrag(null);
   };
-  const cancel = () => setDrag(null);
+  const drop = (event: PointerEvent) => {
+    const order = follow(event);
+    if (!order || !drag) return;
+    if (!isSameOrder(order, settings.blockOrder)) onSave({ blockOrder: order });
+    letGo(drag);
+  };
+  const cancel = (event: PointerEvent) => {
+    if (drag?.pointerId === event.pointerId) letGo(drag);
+  };
   const move = (block: Block, to: number) => {
     if (to >= 0 && to <= last) onSave({ blockOrder: moveBlock(settings, block, to) });
   };
   return { drag, visible, grab, follow, drop, cancel, move };
 }
 
-export function ArrangeSheet({ settings, onSave, onClose }: SheetProps) {
+function useSheet() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  useEffect(() => {
+    const sheet = dialog.current;
+    if (!isLeaving || !sheet) return;
+    const wayOut = sheet.getAnimations().map(({ finished }) => finished);
+    void Promise.allSettled(wayOut).then(() => sheet.close());
+  }, [isLeaving]);
+  return { dialog, isLeaving, leave: () => setIsLeaving(true) };
+}
+
+export function ArrangeSheet({ settings, onSave, onClose }: SheetProps) {
+  const { dialog, isLeaving, leave } = useSheet();
   const [open, setOpen] = useState<Block | null>(null);
   const { drag, visible, grab, follow, drop, cancel, move } = useArranging({ settings, onSave });
   const hidden = settings.blockOrder.filter((block) => settings.hiddenBlocks.includes(block));
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
   return (
-    <dialog ref={dialog} className="sheet" aria-labelledby="arrange-title" onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className={isLeaving ? "sheet leaving" : "sheet"}
+      aria-labelledby="arrange-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        leave();
+      }}
+      onClose={onClose}
+    >
       <header className="sheet-head">
         <div>
           <h2 id="arrange-title">Sửa Hôm nay</h2>
           <p>Kéo để đổi chỗ, hoặc chạm một phần</p>
         </div>
-        <button type="button" className="sheet-done" onClick={() => dialog.current?.close()}>
+        <button type="button" className="sheet-done" onClick={leave}>
           Xong
         </button>
       </header>
@@ -162,7 +205,7 @@ export function ArrangeSheet({ settings, onSave, onClose }: SheetProps) {
                   block={block}
                   index={index}
                   count={visible.length}
-                  offset={isHeld ? drag.offset : index * ROW_STEP}
+                  offset={(isHeld ? drag.from : index) * ROW_STEP}
                   isHeld={isHeld}
                   isOpen={open === block}
                   onToggle={() => setOpen(open === block ? null : block)}

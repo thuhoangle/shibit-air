@@ -4,14 +4,14 @@ import { Card } from "#app/ui/screen.tsx";
 
 type Props = { readonly view: CycleView };
 
-export function AdviceCard({ view: { adviceTitle, advice } }: Props) {
+export function AdviceCard({ view: { phaseName, adviceTitle, advice } }: Props) {
   const rows = [
     { name: "Vận động", text: advice.move, Icon: MoveIcon },
     { name: "Công việc", text: advice.work, Icon: WorkIcon },
     { name: "Giấc ngủ", text: advice.sleep, Icon: SleepIcon },
   ];
   return (
-    <Card title={adviceTitle} className="cycle-advice">
+    <Card title={adviceTitle} className="cycle-advice" about={phaseName}>
       {rows.map(({ name, text, Icon }) => (
         <div key={name} className="cycle-advice-row">
           <span className="cycle-advice-icon">
@@ -30,7 +30,12 @@ export function AdviceCard({ view: { adviceTitle, advice } }: Props) {
 
 export function BodyCard({ view: { phaseName, about, body } }: Props) {
   return (
-    <Card title={`${phaseName}, cơ thể thế nào`} note={about} className="cycle-body">
+    <Card
+      title={`${phaseName}, cơ thể thế nào`}
+      note={about}
+      className="cycle-body"
+      about={phaseName}
+    >
       <h3>Riêng bạn, so với mức quen</h3>
       {body.length === 0 ? (
         <p className="card-note">

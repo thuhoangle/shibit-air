@@ -81,7 +81,7 @@
   background: var(--night-panel);
 }
 .stage-rows {
-  display: grid;
+  grid-auto-rows: 1fr;
   padding: 8px;
 }
 .stage-row {
@@ -93,8 +93,13 @@
   border-radius: 20px;
   text-align: left;
 }
-.stage-row[aria-pressed="true"],
-.cycle[aria-pressed="true"] {
+.stage-rows .marker {
+  border-radius: 20px;
+  background: var(--night-pressed);
+}
+.cycles .marker {
+  grid-column: 2 / 3;
+  border-radius: 14px;
   background: var(--night-pressed);
 }
 .stage-row .stage-name {
@@ -188,10 +193,10 @@
   font-weight: 600;
   letter-spacing: -0.3px;
 }
-.night-chart-head p span {
+.night-chart-head p .faces span {
   display: block;
 }
-.night-chart-head .picked span {
+.night-chart-head .picked > span {
   color: var(--night-soft);
   font-size: 15px;
   font-weight: 400;
@@ -200,27 +205,18 @@
   height: 44px;
   margin: -10px -4px 0 0;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
   color: var(--night-soft);
   font-size: 15px;
   white-space: nowrap;
 }
+.night-chart-head button .faces > * {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
 .night-views {
   margin-top: 4px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.night-views > div {
-  grid-area: 1 / 1;
-  transition:
-    opacity 150ms ease-out,
-    visibility 150ms;
-}
-.night-views > [aria-hidden="true"] {
-  opacity: 0;
-  visibility: hidden;
 }
 .whole-night {
   padding-top: 8px;
@@ -481,6 +477,7 @@
   width: 11px;
   border-radius: 6px;
   background: var(--night-bar);
+  transition: background-color 150ms ease-out;
 }
 .night-strip button[aria-pressed="true"] > span {
   background: var(--accent);

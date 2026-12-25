@@ -7,7 +7,6 @@ html {
   background: var(--sky-top, var(--page));
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
 }
 body {
   margin: 0;
@@ -16,6 +15,20 @@ body {
   font-family: "Inter Variable", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+}
+@media (pointer: coarse) {
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* iOS paints the bounce at both ends in the body colour: sky above the top, page below the end. */
+@media (max-width: 480px) {
+  html:not([data-near-end]) body {
+    background: var(--sky-top, var(--page));
+  }
 }
 h1,
 h2,
@@ -34,18 +47,53 @@ button {
   font: inherit;
   cursor: pointer;
 }
+/* Safari lifts a held link to drag it elsewhere. */
+a,
+img {
+  -webkit-user-drag: none;
+}
 a,
 button {
   touch-action: manipulation;
   -webkit-touch-callout: none;
 }
+a,
 button {
   user-select: none;
   -webkit-user-select: none;
 }
-button:active,
-a:active {
-  opacity: 0.7;
+button,
+a {
+  transition: scale 200ms var(--ease-out);
+}
+:is(button, a):active {
+  scale: 0.96;
+  transition-duration: 0s;
+}
+:is(.icon-button, .tab, .sleep-stepper button):active {
+  scale: 0.86;
+}
+/* Holding a row lifts it already. */
+.row-name:active {
+  scale: 1;
+}
+/* Wide enough to start a scroll on, so the press waits until the finger is not scrolling.
+   Reduce Motion must not remove the wait, hence !important. */
+:is(
+  .card-link,
+  .notice,
+  .work-block,
+  .night-rows,
+  .vital,
+  .body-block,
+  .stage-row,
+  .night-block.latest,
+  .preview-switch,
+  .calendar-switch,
+  .alert-rules button
+):active {
+  scale: 0.985;
+  transition: scale 120ms var(--ease-out) 100ms !important;
 }
 :focus-visible {
   outline: 3px solid var(--accent);
@@ -74,6 +122,18 @@ svg {
   margin: 0 auto;
   padding-bottom: calc(82px + max(34px, env(safe-area-inset-bottom)));
   background: var(--sky) no-repeat;
+}
+/* Each sky lies over the ones before it, so a fade never shows the page behind. */
+.screen:has(> .sky) {
+  position: relative;
+  isolation: isolate;
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sky) no-repeat;
+  transition: opacity var(--slide);
 }
 .hero {
   padding: calc(max(4px, env(safe-area-inset-top))) 24px 0;
@@ -127,13 +187,34 @@ svg {
   margin-right: -10px;
 }
 
-.sentence {
+.sentence-turn {
+  position: relative;
   margin-top: 8px;
+}
+.sentence {
+  /* A new line in the wording is a line break, so other values keep the lines as they are. */
+  white-space: pre-line;
+  /* New wording must not make the browser scroll to keep its old words in place. */
+  overflow-anchor: none;
   color: var(--sky-quiet);
   font-size: 30px;
   line-height: 51px;
   font-weight: 600;
   letter-spacing: -1.2px;
+}
+.sentence {
+  transition: opacity 160ms ease-out;
+}
+.sentence.leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+}
+@starting-style {
+  .sentence.later {
+    opacity: 0;
+  }
 }
 .sentence .strong {
   color: var(--sky-ink);
@@ -175,6 +256,77 @@ svg {
 }
 .pill-move {
   background: var(--move);
+}
+
+/* Versions of one thing in one place: the tallest sets the height, the others wait unseen. */
+.faces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.faces > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 150ms ease-out,
+    visibility 0s;
+}
+button .faces {
+  display: inline-grid;
+}
+.faces > [aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 150ms;
+}
+
+.choices {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--gap, 0);
+}
+.marker {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  grid-area: 1 / 1 / 2 / 2;
+  transition:
+    opacity 150ms ease-out,
+    scale 200ms var(--ease-out),
+    background-color var(--slide);
+}
+.marker.slides {
+  transition:
+    translate var(--slide),
+    opacity 150ms ease-out,
+    scale 200ms var(--ease-out),
+    background-color var(--slide);
+}
+/* With the names on it, the highlight covers the plain ones. */
+.marker:has(> .marker-labels) {
+  z-index: auto;
+  overflow: hidden;
+}
+.marker-labels {
+  height: 100%;
+  display: grid;
+  grid-auto-rows: 100%;
+  gap: var(--gap, 0);
+}
+.slides > .marker-labels {
+  transition: translate var(--slide);
+}
+.marker-labels > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.choices:has(> [aria-pressed="true"]:active) > .marker {
+  scale: 0.96;
+}
+.stage-rows:has(> [aria-pressed="true"]:active) > .marker {
+  scale: 0.985;
+  transition: scale 120ms var(--ease-out) 100ms !important;
 }
 
 .cards {
@@ -260,6 +412,13 @@ svg {
   display: flex;
   padding: 4px 20px max(32px, env(safe-area-inset-bottom));
   background: rgba(252, 252, 253, 0.94);
+}
+/* Safari gives its toolbar the colour of this bar, but skips it when the bar itself has the blur. */
+.nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
@@ -270,6 +429,15 @@ svg {
   align-items: center;
   justify-content: center;
   color: #74748a;
+}
+/* While it is held, the quick press from the base styles stays in charge. */
+.tab:not(:active) {
+  transition:
+    scale 200ms var(--ease-out),
+    color 150ms ease-out;
+}
+.tab svg {
+  transition: stroke-width 150ms ease-out;
 }
 .tab.current {
   color: var(--accent);
@@ -288,7 +456,29 @@ svg {
   line-height: 24px;
   text-align: center;
 }
+/* The page behind keeps the sky of the last screen. */
+.waiting[aria-busy="false"] {
+  background: var(--page);
+}
+/* A quick answer replaces the screen before the words would only flash. */
+.waiting[aria-busy="true"] output {
+  animation: words-in 200ms var(--ease-out) 300ms backwards;
+}
+@keyframes words-in {
+  from {
+    opacity: 0;
+  }
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
 .toast {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
   position: fixed;
   z-index: 6;
   left: 16px;

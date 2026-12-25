@@ -149,7 +149,6 @@ export type ChartNight = {
 
 export type TrendChart = {
   readonly nights: readonly ChartNight[];
-  readonly line: string;
   readonly band: { readonly y: number; readonly height: number; readonly text: string } | null;
   readonly headline: string;
 };
@@ -269,7 +268,7 @@ function chartNights(scope: Scope, toY: (value: number) => number): ChartNight[]
 }
 
 /** Straight segments between neighbouring nights; a missing night breaks the line. */
-function linePath(nights: readonly ChartNight[]): string {
+export function linePath(nights: readonly Pick<ChartNight, "date" | "x" | "y">[]): string {
   let previous: LocalDate | undefined;
   let path = "";
   for (const { date, x, y } of nights) {
@@ -297,7 +296,7 @@ function trendChart(scope: Scope, last: JudgedNight): TrendChart {
           }).band,
         }
       : null;
-  return { nights, line: linePath(nights), band, headline: headlineOf(scope) };
+  return { nights, band, headline: headlineOf(scope) };
 }
 
 export function readTrend(health: Health, chosen: TrendMetric): TrendView {

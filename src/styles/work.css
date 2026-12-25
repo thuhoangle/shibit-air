@@ -23,6 +23,11 @@
 .slot-arc {
   stroke-width: 24;
 }
+.slot-arc {
+  transition:
+    stroke 150ms ease-out,
+    stroke-opacity 150ms ease-out;
+}
 .day-arc {
   stroke: #ffffff;
   stroke-opacity: 0.38;
@@ -72,19 +77,19 @@
   white-space: nowrap;
 }
 .slots {
-  display: grid;
-  gap: 8px;
+  --gap: 8px;
   margin-top: 16px;
+  font-size: 16px;
+  font-weight: 600;
 }
 .slots button {
   height: 48px;
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.5);
   color: var(--work-ink);
-  font-size: 16px;
-  font-weight: 600;
 }
-.slots button[aria-pressed="true"] {
+.slots .marker {
+  border-radius: 24px;
   background: var(--work-ink);
   color: #ffffff;
 }
@@ -119,15 +124,6 @@
   font-size: 14px;
   line-height: 20px;
 }
-.day-words {
-  display: grid;
-}
-.day-words > div {
-  grid-area: 1 / 1;
-}
-.waiting-words {
-  visibility: hidden;
-}
 .days {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -146,6 +142,12 @@
 .days button[aria-pressed="true"] {
   color: var(--ink);
   font-weight: 600;
+}
+/* On the parts, because a transition on the button itself would slow its press. */
+.days button > span {
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out;
 }
 .day-bar {
   width: 48px;

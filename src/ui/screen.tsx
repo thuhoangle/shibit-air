@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { connectionNotice } from "#app/derive/connection.ts";
 import type { Health } from "#app/derive/health.ts";
 import { Link } from "#app/ui/link.tsx";
+import { useSettle } from "#app/ui/settle.ts";
 
 export type Theme =
   | "today"
@@ -19,6 +20,8 @@ export type Theme =
 type Props = {
   readonly title: string;
   readonly theme: Theme;
+  /** Every theme this screen can turn to, so one sky fades into the next. */
+  readonly skies?: readonly Theme[];
   readonly health: Health;
   /** Right side of the header: a short note or a button. */
   readonly aside?: ReactNode;
@@ -32,12 +35,26 @@ type Props = {
 };
 
 function useTheme(theme: Theme) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset["theme"] = theme;
     const top = getComputedStyle(root).getPropertyValue("--sky-top").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", top);
   }, [theme]);
+}
+
+/** Tells the styles which end of the page is nearer, because that is where it can bounce. */
+function useNearEnd() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const mark = () => {
+      const middle = (root.scrollHeight - window.innerHeight) / 2;
+      root.toggleAttribute("data-near-end", middle > 0 && window.scrollY > middle);
+    };
+    mark();
+    window.addEventListener("scroll", mark, { passive: true });
+    return () => window.removeEventListener("scroll", mark);
+  }, []);
 }
 
 function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolean }) {
@@ -51,10 +68,20 @@ function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolea
   );
 }
 
-export function Screen({ title, theme, health, aside, before, notice, hero, children }: Props) {
+export function Screen(props: Props) {
+  const { title, theme, skies = [], health, aside, before, notice, hero, children } = props;
   useTheme(theme);
+  useNearEnd();
   return (
     <main className="screen" data-theme={theme}>
+      {skies.map((sky, index) => (
+        <div
+          key={sky}
+          className="sky"
+          data-theme={sky}
+          style={{ opacity: index <= skies.indexOf(theme) ? 1 : 0 }}
+        />
+      ))}
       <section className="hero" aria-label={title}>
         <header className="header">
           {before}
@@ -75,11 +102,14 @@ type CardProps = {
   readonly note?: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;
+  /** What the card is about, so its content eases in when that changes. */
+  readonly about?: string;
 };
 
-export function Card({ title, note, children, className = "" }: CardProps) {
+export function Card({ title, note, children, className = "", about }: CardProps) {
+  const box = useSettle(about);
   return (
-    <section className={`card ${className}`}>
+    <section ref={box} className={`card ${className}`}>
       <h2>{title}</h2>
       {note && <p className="card-note">{note}</p>}
       {children}

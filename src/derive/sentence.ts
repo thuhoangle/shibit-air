@@ -11,7 +11,7 @@ export type Pill = {
   readonly search?: string;
 };
 
-/** Plain text is drawn muted; `strong` text and pills carry the point of the sentence. */
+/** Plain text is drawn muted, and a new line in it breaks the line; `strong` text and pills carry the point of the sentence. */
 export type SentencePart =
   | string
   | { readonly strong: string }
@@ -26,5 +26,6 @@ export function plainText(sentence: Sentence): string {
       if ("strong" in part) return part.strong;
       return "link" in part ? part.link : part.pill;
     })
-    .join("");
+    .join("")
+    .replaceAll("\n", " ");
 }
