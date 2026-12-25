@@ -64,6 +64,14 @@ test("uses the usual wake time without an early event, and says why", () => {
   expect(sleepView(night({ snapshot: { calendars: [] } })).reason).toBe("Giờ dậy quen");
 });
 
+test("does not promise a free morning while one calendar was never read", () => {
+  const [first, ...others] = createSample().calendars;
+  if (!first) throw new Error("the sample has no calendar");
+  const calendars = [{ ...first, connection: { status: "blocked" } as const }, ...others];
+  expect(others.some(({ isOn }) => isOn)).toBe(true);
+  expect(sleepView(night({ snapshot: { calendars } })).reason).toBe("Giờ dậy quen");
+});
+
 test("stays calm once the bedtime has passed", () => {
   const view = sleepView(night({ now: "2026-12-26T04:00" }));
   expect(plainText(view.sentence)).toContain("Ngủ luôn được 6\u00a0giờ.");

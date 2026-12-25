@@ -40,17 +40,19 @@ export type Store = {
 
 const SETTLE_MS = 400;
 const OFFLINE_RETRY_MS = 30_000;
-const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 async function loadSnapshot(): Promise<Loaded> {
+  // Asked every time: an app kept open keeps running through a flight.
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   try {
-    const response = await fetch(
-      `/api/snapshot?${new URLSearchParams({ timeZone: deviceTimeZone })}`,
-      { redirect: "manual" },
-    );
+    const response = await fetch(`/api/snapshot?${new URLSearchParams({ timeZone })}`, {
+      redirect: "manual",
+    });
     // Cloudflare Access answers an expired sign-in with a redirect to its own page.
-    if (response.type === "opaqueredirect") return { status: "signed-out" };
-    if (response.status === 401 || response.status === 403) return { status: "refused" };
+    if (response.type === "opaqueredirect" || response.status === 401) {
+      return { status: "signed-out" };
+    }
+    if (response.status === 403) return { status: "refused" };
     if (!response.ok) return { status: "failed" };
     return { status: "ready", snapshot: (await response.json()) as Snapshot };
   } catch (error) {
