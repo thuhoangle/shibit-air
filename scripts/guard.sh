@@ -2,6 +2,7 @@
 # Stops keys and personal traces before they enter the history.
 #   guard.sh staged              what is about to be committed
 #   guard.sh commits <range...>  every commit that `git log <range...>` lists
+#   guard.sh tag <object>        an annotated tag: its tagger and message
 #   guard.sh text                text on standard input, such as a branch name
 set -euo pipefail
 
@@ -12,7 +13,25 @@ if ! command -v gitleaks >/dev/null; then
   exit 1
 fi
 
-scan=(--config .gitleaks.toml --redact --no-banner --log-level warn --verbose)
+configs=(.gitleaks.toml .gitleaks-private.toml)
+options=(--redact --no-banner --log-level warn --verbose --ignore-gitleaks-allow)
+private_files='(^|/)(\.env(\.[^/]+)?|\.dev\.vars(\.[^/]+)?|(\.data|\.wrangler|exports|screenshots?)/.+|[^/]+\.(sqlite3?(-[a-z]+)?|db|ics|csv|fit|tcx|gpx|pem|key|p12))$'
+example_files='(^|/)\.(env|dev\.vars)\.example$'
+
+scan_text() {
+  local text config
+  text=$(cat)
+  for config in "${configs[@]}"; do
+    gitleaks stdin --config "$config" "${options[@]}" <<<"$text"
+  done
+}
+
+scan_git() {
+  local config
+  for config in "${configs[@]}"; do
+    gitleaks git --config "$config" "${options[@]}" "$@" .
+  done
+}
 
 refuse_real_addresses() {
   local real
@@ -23,25 +42,45 @@ refuse_real_addresses() {
   fi
 }
 
+# gitleaks never sees the path of a binary or a renamed file, so paths are read from git.
+refuse_private_files() {
+  local paths private
+  paths=$(tr '\0' '\n')
+  private=$(grep -Ei "$private_files" <<<"$paths" | grep -Eiv "$example_files" || true)
+  if [[ -n "$private" ]]; then
+    echo "guard: loại file này không được commit (private-file):" >&2
+    echo "$private" >&2
+    return 1
+  fi
+  scan_text <<<"$paths"
+}
+
 case "${1:-}" in
 staged)
   git var GIT_AUTHOR_IDENT | sed -E 's/.*<(.*)>.*/\1/' | refuse_real_addresses
   git var GIT_COMMITTER_IDENT | sed -E 's/.*<(.*)>.*/\1/' | refuse_real_addresses
-  gitleaks git --staged "${scan[@]}" .
+  git diff --cached --name-only -z --no-renames --diff-filter=d | refuse_private_files
+  scan_git --staged
   ;;
 commits)
   shift
   # gitleaks exits 0 when git rejects the range, so git has to accept it first.
   git rev-list "$@" -- >/dev/null
   git log --format='%ae%n%ce' "$@" -- | refuse_real_addresses
-  git log --format='%an%n%cn%n%B' "$@" -- | gitleaks stdin "${scan[@]}"
-  gitleaks git --log-opts="$*" "${scan[@]}" .
+  git log --format='%an%n%cn%n%B' "$@" -- | scan_text
+  # Without -m, git shows nothing for a merge, which hides what was typed while resolving it.
+  git log -m --name-only -z --no-renames --diff-filter=d --format= "$@" -- | refuse_private_files
+  scan_git --log-opts="-m $*"
+  ;;
+tag)
+  git cat-file tag "$2" | sed -nE 's/^tagger .*<(.*)>.*/\1/p' | refuse_real_addresses
+  git cat-file tag "$2" | scan_text
   ;;
 text)
-  gitleaks stdin "${scan[@]}"
+  scan_text
   ;;
 *)
-  echo "usage: guard.sh staged | guard.sh commits <range...> | guard.sh text" >&2
+  echo "usage: guard.sh staged | commits <range...> | tag <object> | text" >&2
   exit 2
   ;;
 esac

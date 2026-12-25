@@ -1,4 +1,4 @@
-# Runs on top of the default rules. The repo may become public, so these also catch personal traces.
+# Keys and tokens: the default rules plus Google's.
 [extend]
 useDefault = true
 
@@ -19,27 +19,3 @@ id = "google-client-id"
 description = "Google OAuth client ID"
 regex = '''\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com'''
 keywords = ["googleusercontent"]
-
-[[rules]]
-id = "home-path"
-description = "Absolute path in someone's home folder"
-regex = '''(?:/Users|/home)/[A-Za-z0-9._-]+/'''
-keywords = ["/users/", "/home/"]
-
-[[rules]]
-id = "email-address"
-description = "Email address"
-regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'''
-keywords = ["@"]
-[[rules.allowlists]]
-description = "Reserved example domains and GitHub's private addresses"
-regexTarget = "match"
-regexes = ['''@(?:[a-z0-9-]+\.)*example\.(?:test|com|org)$''', '''@users\.noreply\.github\.com$''', '''^noreply@github\.com$''']
-
-[[rules]]
-id = "private-file"
-description = "File kind that holds keys, health data, calendars or local screenshots"
-path = '''(?i)(?:^|/)(?:\.env(?:\..+)?|\.dev\.vars(?:\..+)?|\.data/.+|\.wrangler/.+|exports/.+|screenshots?/.+|[^/]+\.(?:sqlite3?(?:-\w+)?|db|ics|csv|fit|tcx|gpx|pem|key|p12))$'''
-[[rules.allowlists]]
-description = "Examples with empty values"
-paths = ['''(?:^|/)\.(?:env|dev\.vars)\.example$''']

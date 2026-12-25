@@ -1,0 +1,30 @@
+# Personal traces. Kept apart from the default rules, because those come with an allowlist that skips
+# lock files, SVG and /home paths.
+[[rules]]
+id = "home-path"
+description = "Absolute path in someone's home folder"
+regex = '''(?:^|[^\w@.~/-])(?:file://)?(/(?:Users|home)/[A-Za-z0-9._-]+)'''
+keywords = ["/users/", "/home/"]
+
+[[rules]]
+id = "windows-home-path"
+description = "Absolute path in someone's Windows home folder"
+regex = '''[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z0-9._-]+'''
+keywords = ["users"]
+
+[[rules]]
+id = "email-address"
+description = "Email address"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'''
+keywords = ["@"]
+[[rules.allowlists]]
+description = "Example domains, GitHub's private addresses, clone URLs, image scales and package versions"
+regexTarget = "match"
+regexes = [
+  '''@(?:[a-z0-9-]+\.)*example\.(?:test|com|org)$''',
+  '''@users\.noreply\.github\.com$''',
+  '''^noreply@github\.com$''',
+  '''^git@github\.com$''',
+  '''@\d+x\.(?:png|jpe?g|webp|svg)$''',
+  '''@\d+\.\d+\.\d+[A-Za-z0-9.-]*$''',
+]

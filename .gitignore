@@ -28,5 +28,6 @@ exports/
 *.gpx
 
 # Ảnh chụp trên máy
+screenshot/
 screenshots/
 .DS_Store

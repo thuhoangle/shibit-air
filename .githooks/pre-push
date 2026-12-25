@@ -11,5 +11,8 @@ while read -r _ local_sha remote_ref _; do
   # Git sends only zeros when a remote branch is being deleted.
   [[ "$local_sha" =~ ^0+$ ]] && continue
   "$guard" text <<<"$remote_ref"
+  if [[ "$(git cat-file -t "$local_sha")" == tag ]]; then
+    "$guard" tag "$local_sha"
+  fi
   "$guard" commits "$local_sha" --not --remotes
 done
