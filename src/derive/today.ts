@@ -4,7 +4,7 @@ import type { Pill, Sentence, SentencePart } from "#app/derive/sentence.ts";
 import { balanceWords } from "#app/derive/sleep-words.ts";
 import { eventDay, lateWords, planTonight } from "#app/derive/tonight.ts";
 import { compareVital, signalOn } from "#app/derive/vitals.ts";
-import { clockTime, compactDuration, wholeNumber } from "#shared/format.ts";
+import { clockTime, duration, wholeNumber } from "#shared/format.ts";
 
 export const STEP_GOAL = 8000;
 
@@ -15,7 +15,7 @@ export function greeting(minuteOfDay: number): string {
 }
 
 const sleepPill = (minutes: number): Pill => ({
-  pill: compactDuration(minutes),
+  pill: duration(minutes),
   tone: "sleep",
   icon: "sleep",
   to: "/giac-ngu",

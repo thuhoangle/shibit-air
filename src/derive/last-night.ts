@@ -10,7 +10,7 @@ import {
   usualLowestMinute,
   usualOf,
 } from "#app/derive/sleep-usual.ts";
-import { clockOf, clockTime, spokenDuration } from "#shared/format.ts";
+import { clockOf, clockTime, duration } from "#shared/format.ts";
 import type { NightDetail } from "#shared/snapshot.ts";
 
 /** Differences smaller than these happen most nights and are not worth a line. */
@@ -39,7 +39,7 @@ function timingDifference(
   return [
     {
       time: clockTime(stamp),
-      title: title(minutes > 0, spokenDuration(Math.abs(minutes))),
+      title: title(minutes > 0, duration(Math.abs(minutes))),
       usual: `Thường ${clockOf(usual + NOON)}`,
     },
   ];
@@ -66,10 +66,8 @@ function awakeDifference(health: Health, detail: NightDetail): Compared {
   return [
     {
       time: clockTime(awake.start),
-      title: `Tỉnh ${spokenDuration(awake.minutes)}`,
-      usual: isUsuallyUnbroken
-        ? "Thường ngủ liền một mạch"
-        : `Thường tỉnh ${spokenDuration(usual)}`,
+      title: `Tỉnh ${duration(awake.minutes)}`,
+      usual: isUsuallyUnbroken ? "Thường ngủ liền một mạch" : `Thường tỉnh ${duration(usual)}`,
     },
   ];
 }
@@ -95,8 +93,8 @@ function lengthDifference(health: Health, night: SleepBlock): Compared {
   return [
     {
       time: clockTime(end),
-      title: `Ngủ ${spokenDuration(minutesAsleep)}`,
-      usual: `Thường ${spokenDuration(usual.middle)}`,
+      title: `Ngủ ${duration(minutesAsleep)}`,
+      usual: `Thường ${duration(usual.middle)}`,
     },
   ];
 }

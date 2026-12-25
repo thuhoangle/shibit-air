@@ -46,10 +46,10 @@ test("shows a much shorter or longer night as a difference", () => {
   expect(screen.queryByText(SAME)).toBeNull();
   expect(screen.getByText("Ngủ 3 giờ")).toBeDefined();
   expect(screen.getByText("2:35")).toBeDefined();
-  expect(screen.getByText(/^Thường 6g 5\dp$/)).toBeDefined();
+  expect(screen.getByText(/^Thường 6 giờ 5\d phút$/)).toBeDefined();
   cleanup();
   show({ end: at("09:30"), minutesAsleep: 590 });
-  expect(screen.getByText("Ngủ 9g 50p")).toBeDefined();
+  expect(screen.getByText("Ngủ 9 giờ 50 phút")).toBeDefined();
 });
 
 test.each<[string, Partial<SleepSession>, Partial<NightDetail> | null]>([

@@ -29,7 +29,7 @@ test("puts both heart measures outside usual today and on 18/12, as the mockup s
   expect(between).toMatchObject({ position: "within" });
 });
 
-test("owes 7g 24p over 14 nights once small differences are ignored", () => {
+test("owes 7\u00a0giờ 24\u00a0phút over 14 nights once small differences are ignored", () => {
   const balance = sleepBalance(stitchNights(sample.sleep), now);
   expect(balance).toMatchObject({ status: "ok", balanceMinutes: -444, missingDates: [] });
 });
