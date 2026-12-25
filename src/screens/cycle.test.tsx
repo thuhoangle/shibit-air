@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { CycleScreen } from "#app/screens/cycle.tsx";
 import type { Actions } from "#app/store.ts";
@@ -50,4 +50,25 @@ test("the connection notice leads to Settings", () => {
   render(<CycleScreen {...screenProps({ healthConnection: { status: "never-connected" } })} />);
   const link = screen.getByRole("link", { name: "Chưa nối Google Health. Mở Cài đặt để nối." });
   expect(link.getAttribute("href")).toBe("/cai-dat");
+});
+
+test("a late period asks for the day it started and drops every estimate", () => {
+  const logPeriod = vi.fn<Actions["logPeriod"]>();
+  const props = screenProps({ periodStarts: ["2026-10-29", "2026-11-25"] });
+  render(<CycleScreen {...props} actions={{ ...props.actions, logPeriod }} />);
+  expect(screen.getByRole("heading", { name: "App đang tạm ngừng dự đoán" })).toBeTruthy();
+  expect(screen.queryByText(/hợp với/)).toBeNull();
+  expect(screen.queryByText(/Rụng trứng/)).toBeNull();
+  press("Ngày 23/12");
+  press("Kỳ bắt đầu 23/12");
+  expect(logPeriod).toHaveBeenCalledWith("2026-12-23");
+});
+
+test("uneven cycles show a range and no phases", () => {
+  const periodStarts = ["2026-08-29", "2026-09-22", "2026-11-02", "2026-12-07"];
+  render(<CycleScreen {...screenProps({ periodStarts })} />);
+  expect(screen.getByRole("img", { name: /từ 31\/12 đến 17\/1/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Gợi ý theo giai đoạn đang tắt" })).toBeTruthy();
+  expect(screen.queryByText("Trước kỳ")).toBeNull();
+  expect(button("Kỳ bắt đầu hôm nay")).toBeTruthy();
 });

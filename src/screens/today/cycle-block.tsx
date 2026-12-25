@@ -5,12 +5,12 @@ import { WAVE_PATH, readCycleCard } from "#app/derive/today-cycle.ts";
 import { Link } from "#app/ui/link.tsx";
 
 export function CycleBlock({ health }: { readonly health: Health }) {
-  const { title, note, mark } = readCycleCard(health);
+  const { title, note, isEmpty, mark } = readCycleCard(health);
   return (
     <Link to="/chu-ky" className="body-block cycle">
       <span className="body-text">
         <span className="body-note">Chu kỳ</span>
-        <span className={mark ? "body-value" : "body-value plain"}>{title}</span>
+        <span className={isEmpty ? "body-value plain" : "body-value"}>{title}</span>
         <span className="body-note">{note}</span>
       </span>
       {mark && (

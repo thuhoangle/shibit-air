@@ -1,4 +1,4 @@
-import type { LocalDate } from "tinh-toan";
+import { type LocalDate, readCycleSpread } from "tinh-toan";
 import { addDays } from "tinh-toan/time.ts";
 import { type Health, median } from "#app/derive/health.ts";
 import { shortDate } from "#shared/format.ts";
@@ -48,8 +48,19 @@ export type CycleSummary = {
   /** No usable gap between two starts yet, so the length is only a first guess. */
   readonly isFirstGuess: boolean;
   readonly nextStart: LocalDate;
-  readonly phase: string;
+  /** Set when the lengths differ too much to name one day. */
+  readonly range: NextRange | null;
+  /** Null when the phase is not known. */
+  readonly phase: string | null;
   readonly lateDays: number;
+};
+
+export type NextRange = {
+  readonly from: LocalDate;
+  readonly to: LocalDate;
+  readonly lengths: readonly number[];
+  readonly shortest: number;
+  readonly longest: number;
 };
 
 export function daysBetween(from: LocalDate, to: LocalDate): number {
@@ -152,13 +163,37 @@ export function cycleOn(health: Health, date: LocalDate): CycleOnDate | null {
   };
 }
 
+function nextRange(starts: readonly LocalDate[]): NextRange | null {
+  const last = starts.at(-1);
+  const spread = readCycleSpread(finishedCycles(starts).map(({ length }) => length));
+  if (last === undefined || spread.status !== "irregular") return null;
+  const { lengths, shortest, longest } = spread;
+  return {
+    from: addDays(last, shortest),
+    to: addDays(last, longest),
+    lengths,
+    shortest,
+    longest,
+  };
+}
+
 /** Today's place in the cycle, or null when no start has been logged. */
 export function readCycle(health: Health): CycleSummary | null {
   const current = cycleOn(health, health.today);
   if (!current?.phase) return null;
-  const { start, day, length, nextStart, phase, lateDays } = current;
-  const isFirstGuess = usualLength(pastStarts(health)) === null;
-  return { start, day, length, isFirstGuess, nextStart, phase: phase.name, lateDays };
+  const { start, day, length, nextStart, phase } = current;
+  const starts = pastStarts(health);
+  const range = nextRange(starts);
+  return {
+    start,
+    day,
+    length,
+    isFirstGuess: usualLength(starts) === null,
+    nextStart,
+    range,
+    phase: range && phase.id !== "period" ? null : phase.name,
+    lateDays: range ? Math.max(0, daysBetween(range.to, health.today)) : current.lateDays,
+  };
 }
 
 export type PeriodAction =

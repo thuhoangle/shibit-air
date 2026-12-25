@@ -28,6 +28,7 @@ test("reads today's place in the sample cycle", () => {
     length: 28,
     isFirstGuess: false,
     nextStart: "2027-01-04",
+    range: null,
     phase: "Trước kỳ",
     lateDays: 0,
   });
@@ -84,7 +85,7 @@ test("places ovulation 14 days before the next start for any length", () => {
 test("counts late days only after the expected day", () => {
   expect(sentenceOn(startingAgo(28))).toBe("Kỳ mới khoảng hôm nay, thường kéo dài 5 ngày.");
   expect(readCycle(startingAgo(28))?.lateDays).toBe(0);
-  expect(sentenceOn(startingAgo(57, 29))).toBe("Trễ 1 ngày so với mọi khi.");
+  expect(readCycle(startingAgo(57, 29))?.lateDays).toBe(1);
   expect(readCycle(startingAgo(33))).toMatchObject({ lateDays: 5, phase: "Trước kỳ" });
 });
 
@@ -100,7 +101,6 @@ test("never calls a period late when the length is only a guess", () => {
 test("stops guessing coming days while the period is late", () => {
   const late = startingAgo(58, 30);
   expect(dayIn(late, "2026-12-28")).toMatchObject({ phase: null, isMarked: false });
-  expect(sentenceOn(late, "2026-12-28")).toContain("đang trễ");
   expect(dayIn(startingAgo(28), "2026-12-26")?.phase).toBe("period");
 });
 

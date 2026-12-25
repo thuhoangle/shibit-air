@@ -15,6 +15,16 @@ test("marks the cycle day, stops at the end when late, and asks for a first entr
   expect(readCycleCard(health({ periodStarts: [] })).mark).toBeNull();
 });
 
+test("gives a range of days, and no place on the wave, when the cycles differ a lot", () => {
+  const periodStarts = ["2026-08-29", "2026-09-22", "2026-11-02", "2026-12-07"];
+  expect(readCycleCard(health({ periodStarts }))).toEqual({
+    title: "Ngày 19",
+    note: "Kỳ tới 31/12 đến 17/1",
+    isEmpty: false,
+    mark: null,
+  });
+});
+
 test("does not call a period late when the length is only a guess", () => {
   const guessed = readCycleCard(health({ periodStarts: ["2026-11-10"] }));
   expect(guessed).toMatchObject({ title: "Ngày 46", note: "Chưa đủ số để đoán kỳ tới" });
