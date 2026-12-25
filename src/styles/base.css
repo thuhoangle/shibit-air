@@ -347,7 +347,9 @@ svg {
   transform: translateX(-50%);
   display: flex;
   padding: 4px 20px max(32px, env(safe-area-inset-bottom));
-  background: #fcfcfd;
+  background: rgba(252, 252, 253, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 .tab {
   flex: 1 1 0;
