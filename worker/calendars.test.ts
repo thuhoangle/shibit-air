@@ -90,6 +90,7 @@ test("asks for busy times in the range the screens use and returns nothing else"
       label: "work",
       isOn: true,
       connection: { status: "ok", lastSyncAt: NOW },
+      areNamesAllowed: null,
     },
   ]);
   expect(busyTimes).toEqual([{ sourceId: calendars[0].id, ...stretch(MEETING), title: null }]);
