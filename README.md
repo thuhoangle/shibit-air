@@ -1,6 +1,6 @@
 # Shibit Air
 
-A personal health app for iPhone. It reads a Fitbit Air band through Google Health and busy times from Google Calendar, and compares each number with your own usual range.
+A personal health app for iPhone. It reads a Fitbit Air band through Google Health and busy times and today's event names from Google Calendar, and compares each number with your own usual range.
 
 This is a personal project. It is not made by, affiliated with or endorsed by Fitbit or Google. It does not give medical advice.
 
@@ -59,7 +59,8 @@ One Cloudflare Worker serves the app and its API, with a D1 database.
 ## What is stored
 
 - Each person sees only their own data, and only invited people get in.
-- From the calendar only the start and end of busy times are stored, never a title, place or guest.
+- From the calendar only the start and end of busy times are stored, never a name, place or guest.
+- The names of today's events are read from Google when you open the app and shown to you. They are never stored, logged or put in a notification. Google asks for this separately (`calendar.events.owned.readonly`); without it the app shows busy times only (`calendar.freebusy`). Places, descriptions and guest names are never asked for.
 - Logs hold no tokens, health numbers or email addresses.
 
 ## Checks
