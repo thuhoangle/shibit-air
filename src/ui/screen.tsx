@@ -95,7 +95,7 @@ export function Screen(props: Props) {
       <section className="hero" aria-label={title}>
         <header className="header">
           {before}
-          <h1>{title}</h1>
+          <h1 tabIndex={-1}>{title}</h1>
           {health.snapshot.source === "sample" && <span className="sample-mark">Số liệu mẫu</span>}
           <span className="aside">{aside}</span>
         </header>
