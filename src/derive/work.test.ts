@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { plainText } from "#app/derive/sentence.ts";
 import { planTonight } from "#app/derive/tonight.ts";
+import { readWorkCard } from "#app/derive/today-work.ts";
 import { readSlots, readWorkday, totalMinutes } from "#app/derive/work.ts";
 import { createSample } from "#shared/sample.ts";
 import type { BusyTime, CalendarSource, Snapshot } from "#shared/snapshot.ts";
@@ -378,4 +379,52 @@ test("cutting busy time into named events changes the slots and nothing that is 
   expect(slots.find(({ id }) => id === firstId)?.title).toBe("B");
   const yesterday = read({ sampleNow: at("2026-12-24T12:00"), busyTimes, namedTimes });
   expect([yesterday.events, yesterday.named]).toEqual([[], []]);
+});
+
+const second = { ...work, id: "mau-cong-viec-2" };
+const slotsAt = (clock: string, change: Partial<Snapshot>) =>
+  readSlots(read({ sampleNow: at(`${TODAY}T${clock}`), ...change })).slots.flatMap(
+    ({ kind, name, title }) => (kind ? [`${name} ${title}`] : []),
+  );
+
+test("overlapping calendars of one kind keep each named event apart", () => {
+  const other = (from: string, to: string) => busy(from, to, TODAY, second.id);
+  const change = {
+    calendars: [personal, work, second],
+    busyTimes: [busy("09:00", "11:00"), other("09:30", "10:30"), busy("15:00", "16:00")],
+  };
+  const namedTimes = [piece(busy("09:00", "10:00"), "A"), piece(busy("10:00", "11:00"), "B")];
+  const known = [...namedTimes, piece(other("09:30", "10:30"), "C")];
+  const cut = ["9:00 A", "9:30 A, C", "10:00 B, C", "10:30 B", "15:00 null"];
+  expect(slotsAt("08:00", { ...change, namedTimes: known })).toEqual(cut);
+  expect(slotsAt("08:00", { ...change, namedTimes })).toEqual([
+    "9:00 A",
+    "9:30 A",
+    "10:00 B",
+    "10:30 B",
+    "15:00 null",
+  ]);
+  expect(slotsAt("08:00", change)).toEqual(["9:00 null", "15:00 null"]);
+
+  const nextAt = (clock: string) => {
+    const sampleNow = at(`${TODAY}T${clock}`);
+    const { next } = readWorkCard(
+      readHealth({ ...sample, ...change, namedTimes: known, sampleNow }, 0),
+    );
+    return [next?.time, next?.name];
+  };
+  expect(nextAt("09:15")).toEqual(["9:30", "C"]);
+  expect(nextAt("09:45")).toEqual(["10:00", "B"]);
+  expect(nextAt("10:15")).toEqual(["15:00", "Công việc"]);
+  const day = read({ ...change, namedTimes: known });
+  expect(totalMinutes(day.named)).toBe(totalMinutes(day.events));
+});
+
+test("a calendar never takes the names of another one", () => {
+  const errand = busy("09:00", "12:00", TODAY, personal.id);
+  const change = {
+    busyTimes: [errand, busy("10:00", "11:00")],
+    namedTimes: [piece(busy("10:00", "11:00"), "A")],
+  };
+  expect(slotsAt("08:00", change)).toEqual(["9:00 null", "10:00 A", "11:00 null"]);
 });
