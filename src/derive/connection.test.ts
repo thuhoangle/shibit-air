@@ -27,8 +27,8 @@ test("an expired Google sign-in dates the numbers and offers to connect again", 
   const health = expired("25T13:05");
   expect(connectionCard(health)).toEqual({
     title: "Google đã hết hạn đăng nhập",
-    note: "Bạn đang xem số lưu lúc 13:05 hôm nay. Kết nối lại thì số cũ vẫn còn.",
-    action: { label: "Kết nối lại Google", href: "/api/connect/health" },
+    note: "Bạn đang xem số lưu lúc 13:05 hôm nay. Liên kết lại thì số cũ vẫn còn.",
+    action: { label: "Liên kết lại Google", href: "/api/connect/health" },
   });
   expect(plainText(adviceSentence(health))).toContain("tới 13:05 còn 3.788 bước là đủ.");
   expect(readMoveCard(health)?.note).toBe("Tới 13:05, còn 7 phút");

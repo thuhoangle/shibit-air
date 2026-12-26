@@ -68,7 +68,7 @@ function rowState(
 function reconnectFor({ id, isOn, connection, areNamesAllowed }: CalendarSource): Connect | null {
   const href = `/api/connect/calendar?${new URLSearchParams({ id })}`;
   if (connection.status === "sign-in-expired" || connection.status === "failing") {
-    return { label: "Nối lại", href };
+    return { label: "Liên kết lại", href };
   }
   return isOn && areNamesAllowed === false ? { label: "Hiện tên việc", href } : null;
 }
@@ -99,7 +99,7 @@ export function readableCalendars({ snapshot }: Health): readonly CalendarSource
 function summaryOf(health: Health): string {
   const total = health.snapshot.calendars.length;
   const reading = readableCalendars(health);
-  if (total === 0) return "Chưa nối lịch nào. Giờ ngủ tính theo giờ dậy quen.";
+  if (total === 0) return "Chưa liên kết lịch nào. Giờ ngủ tính theo giờ dậy quen.";
   if (reading.length === 0) {
     return "Chưa đọc lịch nào. Giờ ngủ tính theo giờ dậy quen, còn màn Công việc tạm trống.";
   }
@@ -118,7 +118,7 @@ function summaryOf(health: Health): string {
 
 export function calendarsView(health: Health): CalendarsView {
   const { calendars, source } = health.snapshot;
-  const verb = calendars.length === 0 ? "Nối" : "Thêm";
+  const verb = calendars.length === 0 ? "Liên kết" : "Thêm";
   return {
     rows: calendars.map((calendar) => calendarRow(health, calendar)),
     summary: summaryOf(health),
@@ -135,7 +135,7 @@ export function calendarsView(health: Health): CalendarsView {
 const HEALTH_STATE: Record<ReturnType<typeof freshness>, string> = {
   fresh: "Giấc ngủ, tim, vận động",
   stale: "Hơn nửa ngày chưa có số mới. Mở app Google Health để vòng gửi số.",
-  never: "Chưa nối",
+  never: "Chưa liên kết",
   expired: "Google đã hết hạn đăng nhập.",
   failing: "Lần lấy số gần nhất bị lỗi.",
 };
@@ -156,18 +156,19 @@ export function healthRow(health: Health): HealthRow {
     connect:
       source === "sample" || isWorking
         ? null
-        : { label: state === "never" ? "Nối" : "Nối lại", href: "/api/connect/health" },
+        : { label: state === "never" ? "Liên kết" : "Liên kết lại", href: "/api/connect/health" },
   };
 }
 
 const CONNECT_ERRORS: Readonly<Record<ConnectFailure, string>> = {
-  "not-configured": "App chưa được cài để nối với Google, nên chưa nối được.",
-  state: "Lần nối này đã quá hạn. Bấm nối thêm lần nữa nhé.",
-  "not-granted": "Trang Google chưa cho phép nối. Khi nào muốn nối thì bấm lại nhé.",
-  blocked: "Công ty không cho app này nối vào tài khoản đó. Bạn có thể nối tài khoản khác.",
-  google: "Chưa nối được với Google. Thử lại sau ít phút nhé.",
-  "missing-scopes": "Google chưa nhận đủ quyền. Nối lại và chọn hết các ô nhé.",
-  "no-refresh-token": "Google chưa cho app giữ kết nối lâu dài. Bấm nối thêm lần nữa nhé.",
+  "not-configured": "App chưa được cài để liên kết với Google, nên chưa liên kết được.",
+  state: "Lần liên kết này đã quá hạn. Bấm liên kết thêm lần nữa nhé.",
+  "not-granted": "Trang Google chưa cho phép liên kết. Khi nào muốn liên kết thì bấm lại nhé.",
+  blocked:
+    "Công ty không cho app này liên kết vào tài khoản đó. Bạn có thể liên kết tài khoản khác.",
+  google: "Chưa liên kết được với Google. Thử lại sau ít phút nhé.",
+  "missing-scopes": "Google chưa nhận đủ quyền. Liên kết lại và chọn hết các ô nhé.",
+  "no-refresh-token": "Google chưa cho app giữ liên kết lâu dài. Bấm liên kết thêm lần nữa nhé.",
   removed: "Lịch này đã được ngắt khỏi app. Muốn dùng lại thì thêm lịch mới nhé.",
 };
 
@@ -177,5 +178,7 @@ const isConnectFailure = (code: string): code is ConnectFailure =>
 /** One sentence for the code a failed connection comes back with. */
 export function connectError(code: string | null): string | null {
   if (!code) return null;
-  return isConnectFailure(code) ? CONNECT_ERRORS[code] : "Chưa nối được. Thử lại sau ít phút nhé.";
+  return isConnectFailure(code)
+    ? CONNECT_ERRORS[code]
+    : "Chưa liên kết được. Thử lại sau ít phút nhé.";
 }

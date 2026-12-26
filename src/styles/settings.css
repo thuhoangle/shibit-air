@@ -389,9 +389,13 @@
 .data-row.first {
   margin-top: 12px;
 }
-.data-row .button {
-  margin-left: auto;
-  flex-shrink: 0;
+.data-row:has(.button) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+/* On a narrow phone the button drops below instead of squeezing the words. */
+.data-row:has(.button) > .data-icon + span {
+  flex: 1 1 124px;
 }
 .data-icon {
   width: 40px;
