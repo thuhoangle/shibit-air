@@ -44,7 +44,7 @@ export type StepDay = {
   readonly asOf: string | null;
   readonly sentence: Sentence;
   readonly chart: StepChart | null;
-  /** Says why there is no chart. */
+  /** What to do when today has no steps. */
   readonly note: string | null;
 };
 
@@ -180,8 +180,7 @@ function stepSentence(steps: number | null): Sentence {
 }
 
 function missingNote({ snapshot }: Health, steps: number | null): string | null {
-  if (steps !== null) return "Chưa có số bước theo từng giờ nên chưa vẽ được nhịp trong ngày.";
-  if (snapshot.healthConnection.status !== "ok") return null;
+  if (steps !== null || snapshot.healthConnection.status !== "ok") return null;
   return "Mở app Google Health để vòng gửi số.";
 }
 

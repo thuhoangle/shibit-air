@@ -8,9 +8,11 @@ import {
   readLateWorkouts,
   readWorkoutWeek,
 } from "#app/derive/active.ts";
-import { type ChartPoint, type StepChart, readSteps } from "#app/derive/move.ts";
+import { type ChartPoint, type StepChart, type StepDay, readSteps } from "#app/derive/move.ts";
 import { STEP_GOAL } from "#app/derive/today.ts";
+import { type StepWeek, readStepWeek } from "#app/derive/step-week.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
+import { StepWeekView } from "#app/screens/move/step-week.tsx";
 import { type Point, smoothPath, smoothPathHeight } from "#app/ui/curve.ts";
 import { BikeIcon, MoveIcon, NextIcon, RunIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
@@ -221,26 +223,35 @@ function WorkoutCard({ week }: { readonly week: WorkoutWeek }) {
   );
 }
 
+type StepsHeroProps = { readonly day: StepDay; readonly week: StepWeek | null };
+
+function StepsHero({ day, week }: StepsHeroProps) {
+  return (
+    <>
+      <SentenceView sentence={day.sentence} />
+      {day.chart && <Steps chart={day.chart} />}
+      {week && <StepWeekView week={week} />}
+      {day.note && <p className="step-note">{day.note}</p>}
+    </>
+  );
+}
+
 export function MoveScreen({ health }: ScreenProps) {
-  const { asOf, sentence, chart, note } = readSteps(health);
+  const day = readSteps(health);
+  const week = day.chart ? null : readStepWeek(health);
   const active = readActiveWeek(health);
   const workouts = readWorkoutWeek(health);
   const late = readLateWorkouts(health);
+  const isDrawn = day.chart !== null || week !== null;
   return (
     <Screen
       title="Vận động"
       theme="move"
       health={health}
-      aside={asOf}
-      hero={
-        <>
-          <SentenceView sentence={sentence} />
-          {chart && <Steps chart={chart} />}
-          {note && <p className="step-note">{note}</p>}
-        </>
-      }
+      aside={day.asOf}
+      hero={<StepsHero day={day} week={week} />}
     >
-      <div className={chart ? "cards move-cards" : "cards move-cards no-chart"}>
+      <div className={isDrawn ? "cards move-cards" : "cards move-cards no-chart"}>
         {active && <ActiveCard week={active} />}
         {workouts && <WorkoutCard week={workouts} />}
         {late && (

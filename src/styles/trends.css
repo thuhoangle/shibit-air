@@ -59,6 +59,9 @@
   fill: var(--inside);
   transition: fill var(--slide);
 }
+.trend-chart .waiting-night {
+  fill: var(--band);
+}
 .trend-chart .outside {
   fill: var(--outside);
   transition: fill var(--slide);
@@ -100,6 +103,44 @@
 
 .trend-cards {
   padding-top: 96px;
+}
+.trend-learning ul {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.trend-learning li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 16px;
+  line-height: 22px;
+}
+.trend-learning li:last-child {
+  padding-bottom: 0;
+}
+.trend-learning strong {
+  font-weight: 600;
+}
+.learning-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--band);
+}
+.learning-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--pill);
+}
+.learning-count {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 19px;
 }
 .late-nights {
   --shorter: #cf3048;

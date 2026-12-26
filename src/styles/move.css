@@ -50,6 +50,58 @@
 .step-hours button {
   border-radius: 8px;
 }
+.step-week {
+  position: relative;
+  min-width: 0;
+  margin: 26px 0 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.step-week::before {
+  --dots: color-mix(in srgb, var(--sky-quiet) 45%, transparent);
+  content: "";
+  position: absolute;
+  inset: calc(150px * (1 - var(--goal))) 0 auto;
+  height: 2px;
+  background: radial-gradient(circle, var(--dots) 1px, transparent 1.2px) 0 0 / 8px 2px;
+}
+.step-week button {
+  color: var(--sky-quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+.step-column {
+  position: relative;
+  height: 150px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.step-bar {
+  width: 26px;
+  min-height: 10px;
+  border-radius: 13px;
+  background: var(--active-some);
+  transition: opacity 150ms ease-out;
+}
+.step-bar.enough {
+  background: var(--move);
+}
+.step-bar.none {
+  width: 10px;
+  background: var(--sky-quiet);
+  opacity: 0.22;
+}
+.step-week button:is(:last-child, [aria-pressed="true"]) {
+  color: var(--sky-ink);
+  font-weight: 600;
+}
+.picking button[aria-pressed="false"] .step-bar:not(.none) {
+  opacity: 0.4;
+}
 .step-readout {
   margin-top: 14px;
   min-height: 72px;

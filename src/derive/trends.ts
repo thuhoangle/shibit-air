@@ -151,11 +151,25 @@ export type TrendChart = {
   readonly nights: readonly ChartNight[];
   readonly band: { readonly y: number; readonly height: number; readonly text: string } | null;
   readonly headline: string;
+  /** Where the nights without a value would be, while the usual range is not known yet. */
+  readonly waiting: readonly number[];
+};
+
+/** How far a metric is from having a usual range. */
+export type TrendLearning = {
+  readonly metric: TrendMetric;
+  readonly name: string;
+  /** The latest value with its unit. */
+  readonly value: string | null;
+  readonly have: number;
+  readonly need: number;
+  readonly progress: string;
 };
 
 export type TrendView = {
   readonly sentence: Sentence;
   readonly chart: TrendChart | null;
+  readonly learning: TrendLearning | null;
 };
 
 type Scope = {
@@ -167,6 +181,7 @@ type Scope = {
   readonly settled: readonly JudgedNight[];
   /** The band of the latest night, which is the one drawn. */
   readonly usual: UsualRange;
+  readonly learning: TrendLearning | null;
 };
 
 const isSettled = ({ provisional }: NightValue): boolean => !provisional;
@@ -224,8 +239,12 @@ function trendSentence(scope: Scope, last: JudgedNight): Sentence {
   ];
 }
 
-function headlineOf({ settled, usual }: Scope): string {
-  if (usual.status !== "ok") return `Cần thêm ${usual.need - usual.have} đêm để biết mức quen`;
+function headlineOf({ settled, learning }: Scope): string {
+  if (learning) {
+    return learning.have === learning.need
+      ? "Đã đủ đêm, từ đêm sau có mức quen"
+      : `${learning.progress} để biết mức quen`;
+  }
   const judged = settled.filter(({ position }) => position !== null);
   if (judged.length === 0) return "Chưa có đêm nào so được với mức quen";
   const outside = judged.filter(({ position }) => position !== "within").length;
@@ -245,6 +264,9 @@ function scaleOf({ metric, shown, usual }: Scope): (value: number) => number {
   return (value) => CHART.bottom - ((value - low) / (high - low)) * (CHART.bottom - CHART.top);
 }
 
+const nightX = (dates: readonly LocalDate[], date: LocalDate): number =>
+  ((dates.indexOf(date) + 0.5) * CHART.width) / NIGHTS;
+
 function chartNights(scope: Scope, toY: (value: number) => number): ChartNight[] {
   const { health, dates, shown } = scope;
   return shown.map((night) => {
@@ -257,7 +279,7 @@ function chartNights(scope: Scope, toY: (value: number) => number): ChartNight[]
     ].join(", ");
     return {
       date: night.date,
-      x: ((dates.indexOf(night.date) + 0.5) * CHART.width) / NIGHTS,
+      x: nightX(dates, night.date),
       y: toY(night.value),
       outside: night.position !== null && night.position !== "within",
       label,
@@ -295,7 +317,34 @@ function trendChart(scope: Scope, last: JudgedNight): TrendChart {
           }).band,
         }
       : null;
-  return { nights, band, headline: headlineOf(scope) };
+  const shownDates = new Set(nights.map(({ date }) => date));
+  const missing = scope.dates.filter((date) => !shownDates.has(date));
+  return {
+    nights,
+    band,
+    headline: headlineOf(scope),
+    waiting: band ? [] : missing.map((date) => nightX(scope.dates, date)),
+  };
+}
+
+function readLearning(
+  chosen: TrendMetric,
+  settled: readonly NightValue[],
+  usual: UsualRange,
+  last: JudgedNight | undefined,
+): TrendLearning | null {
+  if (usual.status === "ok") return null;
+  // What the night after the latest one will be compared with: the oldest nights drop out by then.
+  const next = last ? METRICS[chosen].usual(settled, addDays(last.date, 1)) : usual;
+  const have = next.status === "ok" ? usual.need : next.have;
+  return {
+    metric: chosen,
+    name: METRICS[chosen].name,
+    value: last?.text ?? null,
+    have,
+    need: usual.need,
+    progress: `Đã có ${have} trên ${usual.need} đêm`,
+  };
 }
 
 export function readTrend(health: Health, chosen: TrendMetric): TrendView {
@@ -308,6 +357,9 @@ export function readTrend(health: Health, chosen: TrendMetric): TrendView {
     .map(judgeNights(metric, values))
     .toSorted((a, b) => a.date.localeCompare(b.date));
   const last = shown.at(-1);
+  const finished = values.filter(isSettled);
+  const usual = metric.usual(finished, last?.date ?? health.today);
+  const learning = readLearning(chosen, finished, usual, last);
   if (!last) {
     return {
       sentence: [
@@ -315,11 +367,12 @@ export function readTrend(health: Health, chosen: TrendMetric): TrendView {
         "Đeo vòng khi ngủ để có số.",
       ],
       chart: null,
+      learning,
     };
   }
-  const usual = metric.usual(values.filter(isSettled), last.date);
-  const scope = { health, metric, dates, shown, settled: shown.filter(isSettled), usual };
-  return { sentence: trendSentence(scope, last), chart: trendChart(scope, last) };
+  const settled = shown.filter(isSettled);
+  const scope = { health, metric, dates, shown, settled, usual, learning };
+  return { sentence: trendSentence(scope, last), chart: trendChart(scope, last), learning };
 }
 
 export type LateNightsCard = {
