@@ -162,6 +162,9 @@
   background: var(--sign);
   color: var(--sign-ink);
 }
+.sleep-stepper button[aria-disabled="true"] .stepper-sign {
+  opacity: 0.35;
+}
 .sleep-stepper > span {
   font-size: 15px;
   line-height: 20px;
