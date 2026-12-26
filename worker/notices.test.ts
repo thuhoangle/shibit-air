@@ -53,6 +53,7 @@ beforeEach(() => {
   logs = captureLogs();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -64,6 +65,7 @@ const put = (config: Config, body: unknown, email = ANNA) =>
 async function run(config: Config, ...times: string[]): Promise<void> {
   const [time, ...later] = times;
   if (time === undefined) return;
+  vi.setSystemTime(at(time));
   await runCron(config, at(time), NOTICES_CRON);
   await run(config, ...later);
 }
@@ -422,9 +424,33 @@ test("sends nothing once bedtime has passed", async () => {
   expect(sent()).toHaveLength(0);
 });
 
+test("a run that starts late goes by the real time", async () => {
+  const { config, sent } = await appWithCalendars();
+  vi.setSystemTime(at("26T23:52"));
+  await runCron(config, at("26T23:32"), NOTICES_CRON);
+  expect(sent()).toHaveLength(0);
+});
+
+test("tells an early bedtime in the late afternoon", async () => {
+  const { config, titles } = await appWithCalendars({ busy: [["27T05:00", "27T06:00"]] });
+  const body = { ...DEFAULT_SETTINGS, targetMinutes: 9 * 60, preparationMinutes: 2 * 60 };
+  await callAs(ANNA, config, "PUT /api/settings", { body });
+  await run(config, "26T17:02", "26T17:17");
+  expect(await titles()).toEqual(["Tối nay ngủ trước 18:00"]);
+});
+
+test("an event just after midnight sends nothing in the afternoon", async () => {
+  const { config, reads, sent } = await appWithCalendars({ busy: [["27T00:00", "27T01:00"]] });
+  await readCalendars(config, ANNA, at("26T08:00"));
+  const before = reads().length;
+  await run(config, "26T09:02", "26T14:02", "26T15:17", "26T15:47");
+  expect(sent()).toHaveLength(0);
+  expect(reads()).toHaveLength(before);
+});
+
 test("asks Google once an hour in the evening and right before sending", async () => {
   const { config, reads, sent } = await appWithCalendars({ busy: [] });
-  await run(config, "26T12:02", "26T17:02", "26T17:47");
+  await run(config, "26T12:02", "26T16:02", "26T16:47");
   expect(reads()).toHaveLength(0);
   await run(config, "26T21:02", "26T21:17", "26T21:32", "26T21:47");
   expect(reads()).toHaveLength(1);

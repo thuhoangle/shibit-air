@@ -25,7 +25,8 @@ export default {
   },
   async scheduled(controller, env) {
     const { cron, scheduledTime } = controller;
-    if (cron === NOTICES_CRON) await sendNotices(env, scheduledTime);
+    // A run can start late, and a message must not go out after the bedtime it names.
+    if (cron === NOTICES_CRON) await sendNotices(env, Date.now());
     else await syncEveryone(env, new Date(scheduledTime));
   },
 } satisfies ExportedHandler<Env>;

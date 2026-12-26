@@ -32,7 +32,7 @@ const RUN_MINUTES = 15;
 export const NOTICES_CRON = "2,17,32,47 * * * *";
 
 const BEDTIME_LEAD_MS = 60 * MINUTE_MS;
-const EVENING_MINUTE = 18 * 60;
+const EVENING_MINUTE = 17 * 60;
 const DAYTIME = { from: 8 * 60, to: 20 * 60 } as const;
 const HISTORY_DAYS = 45;
 
@@ -74,7 +74,7 @@ function planNight(settings: Settings, snapshot: CalendarReading, now: number, t
 const isDue = ({ bedtime }: BedtimePlan, now: number): boolean =>
   bedtime.at > now && bedtime.at - now <= BEDTIME_LEAD_MS;
 
-/** A night is known by the date it ends on, which stays the same across midnight. */
+/** A night is known by the date it ends on: the event's, as the wake time can fall before midnight. */
 async function bedtimeNotice(
   config: Config,
   { userId, timeZone, bedtimeSentOn }: StoredDevice,
@@ -85,7 +85,7 @@ async function bedtimeNotice(
     storedCalendars(config, userId),
   ]);
   const known = planNight(settings, stored, now, timeZone);
-  const day = localDate(known.wake);
+  const day = localDate(known.firstEvent ?? known.wake);
   const evening = createZone(timeZone).instantOf(addDays(day, -1), EVENING_MINUTE);
   if (bedtimeSentOn === day || now < evening) return null;
   // Google is asked before sending, and once an hour in case a new event moved the bedtime forward.
