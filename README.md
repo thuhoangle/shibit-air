@@ -1,5 +1,7 @@
 # Shibit Air
 
+https://github.com/user-attachments/assets/6f438c33-dbf7-4965-9aa7-1260e877ef73
+
 A personal health app for iPhone. It reads a Fitbit Air band through Google Health and busy times and today's event names from Google Calendar, and compares each number with your own usual range.
 
 This is a personal project. It is not made by, affiliated with or endorsed by Fitbit or Google. It does not give medical advice.
