@@ -40,10 +40,20 @@ export function planTonight(health: Health): BedtimePlan {
 }
 
 /** Why the usual wake time is a guess: some calendar may hold an event not known here. */
-export function wakeGap(health: Health, { wake }: BedtimePlan): ReturnType<typeof scheduleGap> {
+export function wakeGap(
+  health: Health,
+  { wake }: BedtimePlan,
+): ReturnType<typeof scheduleGap> | "partly-unreadable" {
   const schedule = readSchedule(health);
+  const wakeDate = localDate(wake);
   const isNeverRead = schedule.problems.some((source) => unreadFrom(source, health) === null);
-  return scheduleGap(schedule, localDate(wake)) ?? (isNeverRead ? "unreadable" : null);
+  const gap = scheduleGap(schedule, wakeDate) ?? (isNeverRead ? "unreadable" : null);
+  if (gap !== "unreadable") return gap;
+  const isPartlyRead = health.snapshot.calendars.some((source) => {
+    const limit = source.isOn ? unreadFrom(source, health) : null;
+    return limit !== null && wakeDate < limit;
+  });
+  return isPartlyRead ? "partly-unreadable" : "unreadable";
 }
 
 export const eventDay = ({ today }: Health, event: Stamp): "hôm nay" | "mai" =>
