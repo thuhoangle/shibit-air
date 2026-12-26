@@ -4,6 +4,7 @@ import { connectionNotice } from "#app/derive/connection.ts";
 import type { Health } from "#app/derive/health.ts";
 import { Link } from "#app/ui/link.tsx";
 import { useSettle } from "#app/ui/settle.ts";
+import { APP_NAME } from "#shared/app-name.ts";
 
 export type Theme =
   | "today"
@@ -19,6 +20,8 @@ export type Theme =
 
 type Props = {
   readonly title: string;
+  /** For the browser, when the heading is not the name of the screen. */
+  readonly pageTitle?: string;
   readonly theme: Theme;
   /** Every theme this screen can turn to, so one sky fades into the next. */
   readonly skies?: readonly Theme[];
@@ -41,6 +44,12 @@ function useTheme(theme: Theme) {
     const top = getComputedStyle(root).getPropertyValue("--sky-top").trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", top);
   }, [theme]);
+}
+
+function usePageTitle(name: string) {
+  useLayoutEffect(() => {
+    document.title = `${name} · ${APP_NAME}`;
+  }, [name]);
 }
 
 /** Tells the styles which end of the page is nearer, because that is where it can bounce. */
@@ -70,6 +79,7 @@ function Notice({ health, isOnSettings }: { health: Health; isOnSettings: boolea
 
 export function Screen(props: Props) {
   const { title, theme, skies = [], health, aside, before, notice, hero, children } = props;
+  usePageTitle(props.pageTitle ?? title);
   useTheme(theme);
   useNearEnd();
   return (
@@ -85,7 +95,7 @@ export function Screen(props: Props) {
       <section className="hero" aria-label={title}>
         <header className="header">
           {before}
-          <h1>{title}</h1>
+          <h1 tabIndex={-1}>{title}</h1>
           {health.snapshot.source === "sample" && <span className="sample-mark">Số liệu mẫu</span>}
           <span className="aside">{aside}</span>
         </header>
