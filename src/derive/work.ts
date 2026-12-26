@@ -144,6 +144,10 @@ function findFree(day: Pick<Facts, "now" | "currentEvent" | "nextEvent">) {
   return { from: now, to: Math.min(nextEvent?.start ?? WORK_END, WORK_END) };
 }
 
+/** What was read of the meetings, as a total or as the least there can be. */
+export const meetingTotal = (day: Pick<Workday, "meetingMinutes" | "knowsMeetings">): string =>
+  `${day.knowsMeetings ? "" : "ít nhất "}${duration(day.meetingMinutes)}`;
+
 export const KIND_NAMES: Record<CalendarLabel, string> = { work: "Công việc", personal: "Cá nhân" };
 const TIME_NAMES: Record<CalendarLabel, string> = { work: "Họp", personal: "Việc cá nhân" };
 
@@ -171,15 +175,16 @@ function readFacts(health: Health, schedule: Schedule): Facts {
   };
   const missing = neverRead(schedule, health);
   const knowsMeetings = schedule.knowsMeetings && !missing.has("work");
+  const hasUnread = missing.size > 0;
   return {
     ...hours,
     events,
     blocks: joinTouching(parts.map(({ whole, kind }) => ({ ...whole, kind }))),
-    freeSlot: findFree(hours),
+    freeSlot: hasUnread ? null : findFree(hours),
     meetingMinutes: meetingMinutes(parts),
     knowsMeetings,
     emptyHeadline: describeEmpty(schedule, knowsMeetings),
-    hasUnread: missing.size > 0,
+    hasUnread,
   };
 }
 
@@ -203,7 +208,18 @@ const NEXT_NAMES: Record<CalendarLabel, string> = {
   personal: "việc cá nhân",
 };
 
-function describeFree({ freeSlot, nextEvent, now }: Facts): Wording {
+function describeNext({ kind, start }: Block): Wording {
+  const name = capitalize(NEXT_NAMES[kind]);
+  const time = clockOf(start);
+  return {
+    sentence: [`${name} lúc `, pill(time), `. ${FREE_UNKNOWN}`],
+    headline: `${name} lúc ${time}`,
+    advice: FREE_UNKNOWN,
+  };
+}
+
+function describeFree({ freeSlot, nextEvent, now, hasUnread }: Facts): Wording {
+  if (hasUnread && nextEvent) return describeNext(nextEvent);
   const to = freeSlot?.to ?? now;
   const until = nextEvent && nextEvent.start <= to ? NEXT_NAMES[nextEvent.kind] : "hết giờ làm";
   const advice = slotAdvice(to - now);
@@ -227,20 +243,31 @@ const STARTS_RIGHT_AFTER: Record<CalendarLabel, string> = {
   personal: "có việc cá nhân",
 };
 
-function whatFollows({ end, kind }: Block, next: Block | undefined): string {
-  if (!next) return BUSY_WORDS[kind].last;
-  return next.start > end ? `trống ${duration(next.start - end)}` : STARTS_RIGHT_AFTER[next.kind];
+function whatFollowsGap({ end, kind }: Block, next: Block | undefined): string {
+  if (!next) return `Sau đó ${BUSY_WORDS[kind].last}.`;
+  return `Sau đó trống ${duration(next.start - end)}.`;
+}
+
+function whatIsKnownNext(next: Block | undefined): string {
+  if (!next) return "Sau đó chưa rõ, vì có lịch chưa đọc được.";
+  return `${capitalize(NEXT_NAMES[next.kind])} lúc ${clockOf(next.start)}.`;
+}
+
+function whatFollows(block: Block, next: Block | undefined, facts: Facts): string {
+  if (next && next.start <= block.end) return `Sau đó ${STARTS_RIGHT_AFTER[next.kind]}.`;
+  const isLastMeeting = !next && block.kind === "work" && facts.knowsMeetings;
+  return facts.hasUnread && !isLastMeeting ? whatIsKnownNext(next) : whatFollowsGap(block, next);
 }
 
 const describeBusy =
   (kind: CalendarLabel) =>
-  ({ blocks, now }: Facts): Wording => {
+  (facts: Facts): Wording => {
+    const { blocks, now } = facts;
     const index = blocks.findIndex((block) => block.start <= now && now < block.end);
     const block = blocks[index] ?? { start: now, end: now, kind };
     const { doing, overnight } = BUSY_WORDS[kind];
     const end = clockOf(block.end);
-    const advice =
-      block.end > DAY_END ? overnight : `Sau đó ${whatFollows(block, blocks[index + 1])}.`;
+    const advice = block.end > DAY_END ? overnight : whatFollows(block, blocks[index + 1], facts);
     return {
       sentence: [`Bạn ${doing} tới `, pill(end), `. ${advice}`],
       headline: `${capitalize(doing)} tới ${end}`,
@@ -264,8 +291,14 @@ function describeOpenEnd(headline: string, { freeSlot, hasUnread }: Facts): Word
 
 const describeNoEvents = (facts: Facts): Wording => describeOpenEnd(facts.emptyHeadline, facts);
 
-const describeDone = (facts: Facts): Wording =>
-  describeOpenEnd(facts.meetingMinutes > 0 ? "Hôm nay hết họp rồi" : "Hôm nay hết lịch rồi", facts);
+function endOf({ meetingMinutes: minutes, knowsMeetings, hasUnread }: Facts): string {
+  if (minutes > 0) {
+    return knowsMeetings ? "Hôm nay hết họp rồi" : "Hôm nay chưa thấy buổi họp nào nữa";
+  }
+  return hasUnread ? "Hôm nay chưa thấy việc nào nữa" : "Hôm nay hết lịch rồi";
+}
+
+const describeDone = (facts: Facts): Wording => describeOpenEnd(endOf(facts), facts);
 
 function describeAfterWork(facts: Facts): Wording {
   const { meetingMinutes: minutes, nextEvent, knowsMeetings } = facts;
@@ -284,21 +317,26 @@ function describeAfterWork(facts: Facts): Wording {
     return { sentence: [`${headline}. ${advice}`], headline, advice };
   }
   return {
-    sentence: [`${headline}. Hôm nay bạn họp `, pill(duration(minutes)), "."],
+    sentence: [
+      `${headline}. Hôm nay bạn họp ${knowsMeetings ? "" : "ít nhất "}`,
+      pill(duration(minutes)),
+      ".",
+    ],
     headline,
-    advice: `Hôm nay bạn họp ${duration(minutes)}.`,
+    advice: `Hôm nay bạn họp ${meetingTotal(facts)}.`,
   };
 }
 
-function describeAmount({ meetingMinutes: minutes, events, knowsMeetings }: Facts): string {
-  if (minutes > 0) return `Hôm nay họp ${duration(minutes)}.`;
+function describeAmount(facts: Facts): string {
+  const { meetingMinutes: minutes, events, knowsMeetings } = facts;
+  if (minutes > 0) return `Hôm nay họp ${meetingTotal(facts)}.`;
   return knowsMeetings ? "Hôm nay không có họp." : `Hôm nay có ${events.length} việc cá nhân.`;
 }
 
 function describeBeforeWork(facts: Facts): Wording {
-  const { events, nextEvent, now } = facts;
+  const { events, nextEvent, now, knowsMeetings } = facts;
   const next = clockOf(nextEvent?.start ?? now);
-  const isFirstMeeting = nextEvent === events.find(({ kind }) => kind === "work");
+  const isFirstMeeting = knowsMeetings && nextEvent === events.find(({ kind }) => kind === "work");
   const name = isFirstMeeting
     ? "Buổi họp đầu tiên"
     : capitalize(NEXT_NAMES[nextEvent?.kind ?? "work"]);

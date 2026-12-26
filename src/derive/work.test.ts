@@ -142,7 +142,7 @@ test("tells not connected, all off and never read apart", () => {
 test("names a blocked or expired calendar and still uses the rest", () => {
   const busyTimes = [busy("15:00", "15:30", TODAY, personal.id)];
   const blocked = read({ busyTimes, calendars: withWork({ status: "blocked" }) });
-  expect(blocked).toMatchObject({ isKnown: true, freeSlot: { to: 900 } });
+  expect(blocked).toMatchObject({ isKnown: true, freeSlot: null, nextEvent: { start: 900 } });
   expect(blocked.problems).toEqual(["Công ty chưa cho phép đọc lịch, nên giờ họp có thể thiếu."]);
   const expired = read({ calendars: withWork(expiredSince("2026-12-23")) });
   expect(expired.meetingMinutes).toBe(165);
@@ -313,12 +313,61 @@ test("does not deny meetings while one of two work calendars was never read", ()
     "Hôm nay chưa thấy buổi họp nào. Có lịch chưa đọc được, nên chưa rõ lúc nào trống.",
   );
   expect(says(both("18:00"))).toBe(
-    "Hôm nay chưa thấy buổi họp nào. Còn 30\u00a0phút, đủ cho một việc nhỏ.",
+    "Hôm nay chưa thấy buổi họp nào. Có lịch chưa đọc được, nên chưa rõ lúc nào trống.",
   );
   expect(says(both("20:00"))).toBe("Hết giờ làm rồi. Nghỉ ngơi thôi.");
   expect(says(both("08:00", [busy("10:00", "11:00")]))).toBe(
-    "Buổi họp đầu tiên lúc 10:00. Hôm nay họp 1\u00a0giờ.",
+    "Buổi họp kế lúc 10:00. Hôm nay họp ít nhất 1\u00a0giờ.",
   );
+});
+
+const UNKNOWN = "Có lịch chưa đọc được, nên chưa rõ lúc nào trống.";
+const meetings = [busy("10:00", "11:00"), busy("14:00", "15:00")];
+
+test.each([
+  ["09:30", `Buổi họp kế lúc 10:00. ${UNKNOWN}`],
+  ["10:30", "Bạn đang họp tới 11:00. Buổi họp kế lúc 14:00."],
+  ["14:30", "Bạn đang họp tới 15:00. Sau đó chưa rõ, vì có lịch chưa đọc được."],
+  ["16:00", `Hôm nay chưa thấy buổi họp nào nữa. ${UNKNOWN}`],
+  ["19:00", "Hết giờ làm rồi. Hôm nay bạn họp ít nhất 2\u00a0giờ."],
+])("claims no free time at %s while a work calendar was never read", (clock, sentence) => {
+  const second = { ...work, id: "second", connection: { status: "blocked" as const } };
+  const day = read({
+    calendars: [work, second],
+    busyTimes: meetings,
+    sampleNow: at(`${TODAY}T${clock}`),
+  });
+  expect(says(day)).toBe(sentence);
+  expect(`${day.headline} ${day.advice}`).not.toMatch(/trống (tới|\d)|đủ cho|hết họp/i);
+  expect(day).toMatchObject({ freeSlot: null, sleepNote: null });
+  expect(readSlots(day).slots.map(({ kind }) => kind)).toEqual(["work", "work"]);
+});
+
+test.each([
+  ["09:30", `Buổi họp kế lúc 10:00. ${UNKNOWN}`],
+  ["14:30", "Bạn đang họp tới 15:00. Sau đó hết họp."],
+  ["16:00", `Hôm nay hết họp rồi. ${UNKNOWN}`],
+  ["19:00", "Hết giờ làm rồi. Hôm nay bạn họp 2\u00a0giờ."],
+])(
+  "keeps what is known of meetings at %s while a personal calendar is missing",
+  (clock, sentence) => {
+    const calendars = [{ ...personal, connection: { status: "blocked" as const } }, work];
+    const day = read({ calendars, busyTimes: meetings, sampleNow: at(`${TODAY}T${clock}`) });
+    expect(says(day)).toBe(sentence);
+    expect(day.freeSlot).toBeNull();
+  },
+);
+
+test("names a personal event that follows, and nothing after the last one", () => {
+  const calendars = withWork({ status: "blocked" });
+  const busyTimes = [mine("12:00", "13:00"), mine("13:00", "14:00"), mine("15:00", "16:00")];
+  const sayAt = (clock: string) =>
+    says(read({ calendars, busyTimes, sampleNow: at(`${TODAY}T${clock}`) }));
+  expect(sayAt("12:30")).toBe("Bạn đang có việc cá nhân tới 14:00. Việc cá nhân lúc 15:00.");
+  expect(sayAt("15:30")).toBe(
+    "Bạn đang có việc cá nhân tới 16:00. Sau đó chưa rõ, vì có lịch chưa đọc được.",
+  );
+  expect(sayAt("17:00")).toBe(`Hôm nay chưa thấy việc nào nữa. ${UNKNOWN}`);
 });
 
 test("does not call the whole day free while the personal calendar was never read", () => {
