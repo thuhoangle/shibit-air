@@ -177,6 +177,13 @@ function nextRange(starts: readonly LocalDate[]): NextRange | null {
   };
 }
 
+/** Which days of the range can still come, once some of them have passed. */
+export function daysLeft(day: number, range: NextRange): "all" | "from-today" | "only-today" {
+  const passed = day - 1;
+  if (passed === range.longest) return "only-today";
+  return passed > range.shortest ? "from-today" : "all";
+}
+
 /** Today's place in the cycle, or null when no start has been logged. */
 export function readCycle(health: Health): CycleSummary | null {
   const current = cycleOn(health, health.today);

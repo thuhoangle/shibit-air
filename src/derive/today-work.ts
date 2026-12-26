@@ -18,7 +18,7 @@ export type WorkCard = {
   readonly choose: string;
   /** Null when nothing is known about today's events. */
   readonly day: {
-    /** Null when no work calendar was read. */
+    /** Null when a work calendar was never read and no meeting is known. */
     readonly aside: string | null;
     readonly bars: readonly WorkBar[];
     readonly now: { readonly x: number; readonly labelX: number; readonly label: string } | null;

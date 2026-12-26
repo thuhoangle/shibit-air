@@ -29,6 +29,8 @@ test("has no active week without any record, and says when the goal is met", () 
   expect(readActiveWeek(health({ activeMinutes: [] }))).toBeNull();
   const done = readActiveWeek(health({ activeMinutes: [{ date: TODAY, value: 150 }] }));
   expect(done?.title).toBe("Tuần này vận động đủ rồi");
+  const busy = readActiveWeek(health({ activeMinutes: [{ date: TODAY, value: 1490 }] }));
+  expect(busy?.note).toBe("1.490 trên 150 phút vận động. Có 6 ngày chưa có số.");
 });
 
 test("lists this calendar week's workouts, newest first", () => {

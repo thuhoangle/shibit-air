@@ -1,5 +1,6 @@
 import { addDays } from "tinh-toan/time.ts";
-import { type CycleSummary, PERIOD_DAYS } from "#app/derive/cycle.ts";
+import type { LocalDate } from "tinh-toan";
+import { type CycleSummary, type NextRange, PERIOD_DAYS, daysLeft } from "#app/derive/cycle.ts";
 import type { Pill, Sentence } from "#app/derive/sentence.ts";
 import type { TextCard } from "#app/derive/sleep-cards.ts";
 import type { Point } from "#app/ui/curve.ts";
@@ -19,6 +20,7 @@ export type RangeStrip = {
   readonly todayX: number;
   readonly isTodayNamed: boolean;
   readonly startDate: string;
+  readonly label: string;
   /** One for each past cycle, stacked when two were equally long. */
   readonly dots: readonly Point[];
 };
@@ -44,6 +46,14 @@ function dotsFor(lengths: readonly number[], xOf: (day: number) => number): Poin
   });
 }
 
+function stripLabel(start: LocalDate, day: number, range: NextRange): string {
+  const last = `Kỳ gần nhất bắt đầu ${shortDate(start)}.`;
+  const left = daysLeft(day, range);
+  if (left === "only-today") return `${last} Kỳ tới có thể bắt đầu hôm nay.`;
+  const from = left === "all" ? shortDate(range.from) : "nay";
+  return `${last} Kỳ tới có thể bắt đầu từ ${from} đến ${shortDate(range.to)}.`;
+}
+
 function stripFor({ start, day, range }: CycleSummary): RangeStrip | null {
   if (!range) return null;
   const { shortest, longest, lengths, from, to } = range;
@@ -56,6 +66,7 @@ function stripFor({ start, day, range }: CycleSummary): RangeStrip | null {
     todayX,
     isTodayNamed: todayX >= NAME_FIRST_X && todayX <= fromX - NAME_ROOM,
     startDate: shortDate(start),
+    label: stripLabel(start, day, range),
     dots: dotsFor(lengths, xOf),
   };
 }
@@ -68,13 +79,12 @@ function sentenceFor({ start, day, range }: CycleSummary): Sentence {
     return ["Ngày ", pill(String(day)), " của kỳ kinh, thường hết vào ", pill(end), "."];
   }
   if (!range) return [];
-  return [
-    "Kỳ tới khoảng từ ",
-    pill(shortDate(range.from)),
-    " đến ",
-    pill(shortDate(range.to)),
-    ". Chưa đoán được đúng ngày.",
-  ];
+  const unsure = ". Chưa đoán được đúng ngày.";
+  const to = pill(shortDate(range.to));
+  const left = daysLeft(day, range);
+  if (left === "only-today") return ["Kỳ tới có thể bắt đầu ", pill("hôm nay"), unsure];
+  if (left === "from-today") return ["Kỳ tới khoảng từ nay đến ", to, unsure];
+  return ["Kỳ tới khoảng từ ", pill(shortDate(range.from)), " đến ", to, unsure];
 }
 
 /** Null while the cycles are regular enough to name one day. */
