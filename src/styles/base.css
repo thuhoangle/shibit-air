@@ -256,6 +256,15 @@ svg {
   vertical-align: 0.36em;
   transform: translateY(50%);
 }
+/* The longest night and its comma fit on one line of the narrowest phone. */
+@media (max-width: 359px) {
+  .pill {
+    padding: 0 10px;
+  }
+  .pill svg {
+    margin-right: 4px;
+  }
+}
 .pill-sleep {
   background: var(--sleep);
 }
