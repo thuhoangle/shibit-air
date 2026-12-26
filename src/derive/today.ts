@@ -136,6 +136,13 @@ function stepsAlone(health: Health, missing: MissingNight | null): SentencePart[
   return [{ strong: since ? `Tới ${since} còn ` : "Thêm " }, stepsLeft(steps), " là đủ."];
 }
 
+const GAP_WORDS = {
+  "not-connected": "chưa đọc lịch nào",
+  "all-off": "chưa đọc lịch nào",
+  unreadable: "chưa đọc được lịch",
+  "partly-unreadable": "chưa đọc được hết lịch",
+} as const;
+
 function tonightParts(health: Health): SentencePart[] {
   const plan = planTonight(health);
   if (plan.bedtimePassed) {
@@ -149,8 +156,13 @@ function tonightParts(health: Health): SentencePart[] {
   }
   const gap = wakeGap(health, plan);
   if (gap) {
-    const link = gap === "unreadable" ? "chưa đọc được lịch" : "chưa đọc lịch nào";
-    return [" Tối ", before, " theo giờ dậy quen, vì app ", { link, to: "/cai-dat" }, "."];
+    return [
+      " Tối ",
+      before,
+      " theo giờ dậy quen, vì app ",
+      { link: GAP_WORDS[gap], to: "/cai-dat" },
+      ".",
+    ];
   }
   return [" Tối ", before, ` để dậy ${clockTime(plan.wake)}.`];
 }
