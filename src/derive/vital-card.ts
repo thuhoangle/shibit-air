@@ -19,9 +19,10 @@ export type ChartArea = {
   readonly right: number;
   readonly bandTop: number;
   readonly bandHeight: number;
+  /** The last dot must clear the rounded corner of the card. */
+  readonly lowest: number;
 };
 
-const LOWEST = 142;
 const HIGHEST = 72;
 
 const VERDICTS: Record<Position, string> = {
@@ -61,7 +62,7 @@ export function readVitalCard(health: Health, measure: HeartMeasure, area: Chart
     points: values.map((reading, index) => {
       if (reading === null) return null;
       const y = area.bandTop + (high - reading) * perUnit;
-      return [area.left + index * step, Math.max(HIGHEST, Math.min(LOWEST, y))];
+      return [area.left + index * step, Math.max(HIGHEST, Math.min(area.lowest, y))];
     }),
     hasBand,
   };
