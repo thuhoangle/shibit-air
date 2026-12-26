@@ -55,6 +55,9 @@ function Drawing({ view, isShown, picked }: DrawingProps) {
           rx="12"
         />
       )}
+      {chart.waiting.map((x) => (
+        <circle key={x} className="waiting-night" cx={x} cy={CHART.height / 2} r="4.5" />
+      ))}
       <path className="trend-line" d={lineOf(shape)} />
       {shape.dots.map(({ date, x, y, radius, outside }) => (
         <circle

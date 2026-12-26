@@ -8,6 +8,7 @@ const chartAt = (y: number): TrendChart => ({
   nights: [{ date: "2026-12-24", x: 10, y, outside: false, label: "", spoken: "" }],
   band: { y, height: 20, text: "" },
   headline: "",
+  waiting: [],
 });
 const setReducedMotion = (matches: boolean) => {
   window.matchMedia = vi.fn().mockReturnValue({ matches });

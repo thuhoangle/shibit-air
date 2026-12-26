@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { TrendsScreen } from "#app/screens/trends.tsx";
 import type { Actions } from "#app/store.ts";
+import { screenProps } from "#app/test/screen-props.ts";
 import { createSample } from "#shared/sample.ts";
 
 const actions: Actions = {
@@ -112,4 +113,15 @@ test("a slow scroll on the chart picks nothing until the finger rests", () => {
   }
   act(() => vi.advanceTimersByTime(120));
   expect(spoken()).toContain("14/12");
+});
+
+test("the progress to a usual range is shown only until there is one", () => {
+  const title = "Đang học mức quen của bạn";
+  const { rerender } = render(<TrendsScreen {...screenProps()} />);
+  expect(screen.queryByText(title)).toBeNull();
+  const { daily } = createSample();
+  const hrv = daily.hrv.slice(-1);
+  rerender(<TrendsScreen {...screenProps({ daily: { ...daily, hrv } })} />);
+  expect(screen.getByText(title)).toBeTruthy();
+  expect(screen.getAllByText("Đã có 1 trên 14 đêm")).toHaveLength(1);
 });

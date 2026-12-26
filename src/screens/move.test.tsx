@@ -46,3 +46,17 @@ test("the goal label stays above its line when a late day is far past the goal",
   render(<MoveScreen {...walkedAt(6, 21, 20_000)} />);
   expect(goalLabelSide()).toBe("end");
 });
+
+test("without the steps of each hour, whole days are drawn and can be chosen", () => {
+  const steps = [
+    { date: "2026-12-23", value: 9200 },
+    { date: "2026-12-25", value: 3000 },
+  ];
+  render(<MoveScreen {...screenProps({ hourlySteps: null, steps })} />);
+  const day = screen.getByRole("button", { name: "Thứ Tư 23/12, 9.200 bước" });
+  fireEvent.click(day);
+  expect(day.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(day);
+  expect(day.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByText("1 trên 2 ngày đủ 8.000 bước")).toBeTruthy();
+});

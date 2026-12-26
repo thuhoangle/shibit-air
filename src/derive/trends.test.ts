@@ -133,12 +133,15 @@ describe("missing nights", () => {
   });
 });
 
+const sameNights = (count: number) => withHrv(lastNights(Array<number>(count).fill(47)));
+
 describe("too little history", () => {
-  test("draws the nights without a band and says how many more are needed", () => {
+  test("draws the nights without a band and says how many there are", () => {
     const view = readTrend(withHrv(lastNights([47, 45, 40, 49, 46, 48])), "hrv");
     expect(view.chart?.band).toBeNull();
     expect(view.chart?.nights.some(({ outside }) => outside)).toBe(false);
-    expect(view.chart?.headline).toBe("Cần thêm 9 đêm để biết mức quen");
+    expect(view.chart?.headline).toBe("Đã có 6 trên 14 đêm để biết mức quen");
+    expect(view.chart?.waiting).toHaveLength(8);
     expect(plainText(view.sentence)).toBe(
       "HRV thường 46 ms, chưa đủ đêm để so hai tuần. Đêm qua 48 ms.",
     );
@@ -148,6 +151,22 @@ describe("too little history", () => {
     const view = readTrend(withHrv(lastNights([47])), "hrv");
     expect(plainText(view.sentence)).toBe("Mới có 1 đêm có số HRV. Đêm qua 47 ms.");
     expect(view.chart?.nights[0]?.y).toBe(75);
+    expect(view.learning).toMatchObject({ value: "47 ms", have: 1, need: 14 });
+  });
+
+  test("the fourteenth night completes the count, and the next one has a usual range", () => {
+    const full = readTrend(sameNights(14), "hrv");
+    expect(full.learning).toMatchObject({ have: 14, need: 14 });
+    expect(full.chart?.headline).toBe("Đã đủ đêm, từ đêm sau có mức quen");
+    const known = readTrend(sameNights(15), "hrv");
+    expect(known.learning).toBeNull();
+    expect(known.chart?.waiting).toEqual([]);
+  });
+
+  test("without any night there is no chart, only the count", () => {
+    const view = readTrend(withHrv([]), "hrv");
+    expect(view.chart).toBeNull();
+    expect(view.learning).toMatchObject({ value: null, have: 0, progress: "Đã có 0 trên 14 đêm" });
   });
 });
 
