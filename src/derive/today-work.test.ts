@@ -93,12 +93,12 @@ test("the next event is one that starts, not one that goes on after another ends
     return [card.next?.time, card.next?.name, card.day?.next?.label];
   };
   const nested = [
-    piece("09:00", "10:00", "Daily sync"),
-    piece("10:00", "10:30", "Daily sync", "Daily"),
-    piece("10:30", "12:00", "Daily sync"),
+    piece("09:00", "10:30", "Daily sync"),
+    piece("10:30", "11:00", "Daily sync", "Daily"),
+    piece("11:00", "12:00", "Daily sync"),
   ];
-  expect(nextAt("09:30", ...nested)).toEqual(["10:00", "Daily", "10:00"]);
-  expect(nextAt("10:15", ...nested)).toEqual(["15:00", "Công việc", "15:00"]);
+  expect(nextAt("09:30", ...nested)).toEqual(["10:30", "Daily", "10:30"]);
+  expect(nextAt("10:45", ...nested)).toEqual(["15:00", "Công việc", "15:00"]);
   const staggered = [
     piece("09:00", "10:00", "A"),
     piece("10:00", "11:00", "A", "B"),
