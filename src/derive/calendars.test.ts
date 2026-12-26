@@ -71,7 +71,7 @@ test("offers to sign in again when the sign-in expired or reading fails", () => 
 test("says when a calendar gives busy times only, and offers to allow names", () => {
   const [row] = viewOf(calendar({ areNamesAllowed: false })).rows;
   expect(row).toMatchObject({
-    state: "Đọc lúc 14:12. Chỉ thấy giờ bận, không thấy tên việc.",
+    state: "Đọc lúc 14:12, chỉ giờ bận",
     reconnect: { label: "Hiện tên việc", href: "/api/connect/calendar?id=a" },
   });
   const claims = [

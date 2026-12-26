@@ -61,7 +61,7 @@ function rowState(
   if (!isOn) return "Đang tắt";
   if (connection.status === "failing") return "Lần đọc gần nhất bị lỗi.";
   const read = `Đọc lúc ${whenRead(health, connection.lastSyncAt)}`;
-  return areNamesAllowed === false ? `${read}. Chỉ thấy giờ bận, không thấy tên việc.` : read;
+  return areNamesAllowed === false ? `${read}, chỉ giờ bận` : read;
 }
 
 /** Signing in again asks Google for every permission once more, names included. */

@@ -320,7 +320,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 16px;
+  column-gap: 12px;
+  /* The height of its button, which comes and goes with the switch. */
+  min-height: 58px;
   margin-top: -2px;
   padding-bottom: 10px;
 }
