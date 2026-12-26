@@ -33,9 +33,9 @@ test("leaves time that no named event covers without a name", () => {
   expect(nameStretch([0, 60], [event(10, 20), event(30, 40, null)])).toEqual([
     piece(0, 10, []),
     piece(10, 20, ["A"]),
-    piece(20, 30, [], null),
+    piece(20, 30, []),
     piece(30, 40, []),
-    piece(40, 60, [], null),
+    piece(40, 60, []),
   ]);
 });
 

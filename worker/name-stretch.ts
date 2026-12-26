@@ -32,8 +32,9 @@ export function nameStretch(
     const running = inside.filter((event) => event.start <= from && event.end >= to);
     const titles = titlesOf(running);
     const starters = running.filter((event) => event.start === from);
-    const starting = starters.length > 0 ? titlesOf(starters) : null;
-    pieces.push({ start: from, end: to, titles, starting: from === start ? titles : starting });
+    const goesOn = from > start && running.length > 0 && starters.length === 0;
+    const starting = from === start ? titles : titlesOf(starters);
+    pieces.push({ start: from, end: to, titles, starting: goesOn ? null : starting });
     from = to;
   }
   return pieces;

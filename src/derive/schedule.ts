@@ -77,7 +77,7 @@ function joinOverlaps(events: readonly CalendarEvent[]): CalendarEvent[] {
     if (last && event.start < last.end) {
       const titles = unique([...last.titles, ...event.titles]);
       const end = Math.max(last.end, event.end);
-      joined[joined.length - 1] = { ...last, end, titles, starting: titles };
+      joined[joined.length - 1] = { ...last, end, titles };
     } else joined.push(event);
   }
   return joined;
@@ -104,17 +104,21 @@ function cutApart(joined: CalendarEvent, events: readonly CalendarEvent[]): Cale
   });
 }
 
-/** What is left of an event once the time that `taken` covers is cut out. */
+/** What is left of an event outside the time that `taken` covers. Only the first part starts. */
 function cutOut(event: CalendarEvent, taken: readonly Span[]): CalendarEvent[] {
-  const left: CalendarEvent[] = [];
+  const left: Span[] = [];
   let from = event.start;
   for (const { start, end } of taken) {
     if (end <= from || start >= event.end) continue;
-    if (start > from) left.push({ ...event, start: from, end: start });
+    if (start > from) left.push({ start: from, end: start });
     from = end;
   }
-  if (from < event.end) left.push({ ...event, start: from });
-  return left;
+  if (from < event.end) left.push({ start: from, end: event.end });
+  return left.map((span, index) => ({
+    ...event,
+    ...span,
+    starting: index === 0 ? event.starting : null,
+  }));
 }
 
 /** Overlaps are joined, except where names are known: those stay cut into single events. */
@@ -131,7 +135,9 @@ function readEvents(
       .flatMap((event) => cutOut(event, taken));
     const names = namedTimes.filter(({ sourceId }) => ids.has(sourceId));
     return joinOverlaps(events).flatMap((joined) =>
-      names.some((time) => overlap(time, joined)) ? cutApart(joined, events) : [joined],
+      names.some((time) => overlap(time, joined))
+        ? cutApart(joined, events)
+        : [{ ...joined, starting: joined.titles }],
     );
   };
   const work = readKind("work", []);

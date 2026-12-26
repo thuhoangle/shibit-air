@@ -124,6 +124,21 @@ test("the next event may have the name of the one before it, or none", () => {
   expect(nextAt("09:30", withoutName)).toEqual(["10:30", "Công việc", "10:30"]);
 });
 
+test("a personal event that goes on after a meeting does not start again", () => {
+  const personal = (from: string, to: string) => ({ ...span(from, to), sourceId: "mau-ca-nhan" });
+  const nextWith = (clock: string, meeting: ReturnType<typeof span>, isNamed: boolean) => {
+    const errand = personal("10:00", "12:00");
+    const busyTimes = [errand, meeting].map((time) => ({ ...time, title: null }));
+    const namedTimes = isNamed ? [{ ...errand, titles: ["P"], starting: ["P"] }] : [];
+    const sampleNow = at(`2026-12-25T${clock}:00`);
+    const { next } = readWorkCard(health({ sampleNow, busyTimes, namedTimes }));
+    return next && [next.time, next.name];
+  };
+  expect(nextWith("10:45", span("10:30", "11:00"), true)).toBeNull();
+  expect(nextWith("10:45", span("10:30", "11:00"), false)).toEqual(["11:00", "Cá nhân"]);
+  expect(nextWith("09:45", span("09:30", "10:30"), true)).toEqual(["10:30", "P"]);
+});
+
 test("without names, touching busy times still follow one another", () => {
   const busyTimes = [
     { ...span("09:00", "10:00"), title: null },
