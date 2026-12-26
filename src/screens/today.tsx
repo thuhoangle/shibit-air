@@ -82,6 +82,7 @@ export function TodayScreen({ health, actions }: ScreenProps) {
   return (
     <Screen
       title={greeting(localMinuteOfDay(health.now))}
+      pageTitle="Hôm nay"
       theme="today"
       health={health}
       aside={

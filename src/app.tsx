@@ -5,6 +5,7 @@ import { usePhoneTimeZone } from "#app/push.ts";
 import { type Loading, type Store, useStore } from "#app/store.ts";
 import { Nav } from "#app/ui/nav.tsx";
 import { usePageFade } from "#app/ui/page-fade.ts";
+import { usePageFocus } from "#app/ui/page-focus.ts";
 import { usePath } from "#app/ui/router.ts";
 import { useClock } from "#app/ui/use-clock.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
@@ -24,6 +25,7 @@ function Ready({ snapshot, missedRead, actions }: ReadyProps) {
   const now = useClock();
   const path = usePath();
   usePageFade(path);
+  usePageFocus(path);
   const health = useMemo(() => readHealth(snapshot, now, missedRead), [snapshot, now, missedRead]);
   const CurrentScreen = SCREENS[path];
   return (
