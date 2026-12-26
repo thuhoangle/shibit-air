@@ -17,6 +17,11 @@
   --card-shadow: 0 1px 2px rgba(20, 22, 60, 0.05), 0 10px 28px rgba(40, 44, 110, 0.08);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --slide: 240ms var(--ease-out);
+  --glass: rgba(255, 255, 255, 0.68);
+  --glass-shine: rgba(255, 255, 255, 0.95);
+  --glass-rim: rgba(255, 255, 255, 0.5);
+  --glass-ink: #3d3f58;
+  --glass-drop: rgba(65, 71, 184, 0.13);
 }
 
 [data-theme="today"] {
