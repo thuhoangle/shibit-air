@@ -63,15 +63,24 @@ export type CalendarSource = {
     | Exclude<Connection, { status: "never-connected" }>
     /** The company does not let this app in. */
     | { readonly status: "blocked" };
+  /** Null when that is not known, as for a calendar that is off or could not be read. */
+  readonly areNamesAllowed: boolean | null;
 };
 
-/** A busy stretch. The app never asks Google what it is about. */
+/** A busy stretch. Google joins back-to-back events, so one can hold several. */
 export type BusyTime = {
   readonly sourceId: string;
   readonly start: number;
   readonly end: number;
-  /** Shown on screen only: never stored, never in a notification. Null for every real calendar. */
+  /** Shown on screen only: never stored, never in a notification. */
   readonly title: string | null;
+};
+
+/** A piece of a busy stretch with the names of the events in it, if they have any. */
+export type NamedTime = Omit<BusyTime, "title"> & {
+  readonly titles: readonly string[];
+  /** Names of the events that start with the piece; empty without a name, null when none starts. */
+  readonly starting: readonly string[] | null;
 };
 
 /** When the band measured a heart rate, and from when that was asked. */
@@ -104,7 +113,13 @@ export type Snapshot = {
   readonly activeMinutes: readonly DailyValue[] | null;
   readonly workouts: readonly WorkoutRecord[] | null;
   readonly calendars: readonly CalendarSource[];
+  /** What every total, bedtime and notice is worked out from. */
   readonly busyTimes: readonly BusyTime[];
+  /**
+   * Busy stretches with events today, cut into those events. Together the pieces of a stretch cover
+   * exactly the same time. A real calendar has its names here and none in `busyTimes`.
+   */
+  readonly namedTimes: readonly NamedTime[];
   readonly periodStarts: readonly LocalDate[];
   readonly feelings: readonly FeelingEntry[];
   readonly dismissedAlerts: readonly DismissedAlert[];

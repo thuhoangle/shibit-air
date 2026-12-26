@@ -1,9 +1,10 @@
 import { createSample } from "#shared/sample.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
 import type { Snapshot } from "#shared/snapshot.ts";
-import { readCalendars } from "#worker/calendars.ts";
+import { readNamedCalendars } from "#worker/calendars.ts";
 import type { Config } from "#worker/config.ts";
 import { readHealth } from "#worker/days.ts";
+import { dayAt } from "#worker/event-names.ts";
 import { readHealthConnection, toConnection } from "#worker/health-connection.ts";
 import { readRecords, recordOwner } from "#worker/records.ts";
 import { applySwitches, readSampleSwitches } from "#worker/sample-calendars.ts";
@@ -22,7 +23,7 @@ async function readReal(
   const [health, connection, calendars, records] = await Promise.all([
     readHealth(config.DB, userId, now),
     readHealthConnection(config.DB, userId),
-    readCalendars(config, userId, now),
+    readNamedCalendars(config, userId, now, dayAt(now, timeZone)),
     readRecords(config.DB, userId),
   ]);
   return {

@@ -81,6 +81,26 @@ test("cycles more than 7 days apart give a range instead of a day", () => {
   expect(range?.adviceOff).not.toBeNull();
 });
 
+const wordsOn = (day: number) => {
+  const range = rangeOn(day, [24, 26, 41]);
+  return [plainText(range?.sentence ?? []), range?.strip.label];
+};
+
+test("never says that the next period starts on a date already past", () => {
+  expect(wordsOn(25)).toEqual([
+    "Kỳ tới khoảng từ 25/12 đến 11/1. Chưa đoán được đúng ngày.",
+    "Kỳ gần nhất bắt đầu 1/12. Kỳ tới có thể bắt đầu từ 25/12 đến 11/1.",
+  ]);
+  expect(wordsOn(26)).toEqual([
+    "Kỳ tới khoảng từ nay đến 10/1. Chưa đoán được đúng ngày.",
+    "Kỳ gần nhất bắt đầu 30/11. Kỳ tới có thể bắt đầu từ nay đến 10/1.",
+  ]);
+  expect(wordsOn(42)).toEqual([
+    "Kỳ tới có thể bắt đầu hôm nay. Chưa đoán được đúng ngày.",
+    "Kỳ gần nhất bắt đầu 14/11. Kỳ tới có thể bắt đầu hôm nay.",
+  ]);
+});
+
 test("draws one dot for each cycle, also for equal lengths", () => {
   const dots = rangeOn(19, [24, 41, 41, 41, 41, 41])?.strip.dots ?? [];
   expect(new Set(dots.map(String)).size).toBe(6);

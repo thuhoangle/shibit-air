@@ -162,6 +162,9 @@
   background: var(--sign);
   color: var(--sign-ink);
 }
+.sleep-stepper button[aria-disabled="true"] .stepper-sign {
+  opacity: 0.35;
+}
 .sleep-stepper > span {
   font-size: 15px;
   line-height: 20px;
@@ -318,8 +321,11 @@
 }
 .calendar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  column-gap: 12px;
+  /* The height of its button, which comes and goes with the switch. */
+  min-height: 58px;
   margin-top: -2px;
   padding-bottom: 10px;
 }
@@ -403,6 +409,19 @@
   .screen[data-theme="settings"] .sentence {
     font-size: 26px;
     letter-spacing: -1.1px;
+  }
+}
+@media (max-width: 359px) {
+  .preview-message {
+    font-size: 12px;
+    line-height: 22px;
+  }
+  .preview-cycle {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .preview-cycle svg {
+    display: none;
   }
 }
 @media (max-width: 339px) {

@@ -50,30 +50,41 @@ function rowName(source: CalendarSource, all: readonly CalendarSource[]): string
   return alike.length > 1 ? `${name} ${alike.indexOf(source) + 1}` : name;
 }
 
-function rowState(health: Health, { connection, isOn, label }: CalendarSource): string {
+function rowState(
+  health: Health,
+  { connection, isOn, label, areNamesAllowed }: CalendarSource,
+): string {
   if (connection.status === "blocked") {
     return label === "work" ? "Công ty chưa cho phép" : "Chưa được phép đọc";
   }
   if (connection.status === "sign-in-expired") return "Google đã hết hạn đăng nhập.";
   if (!isOn) return "Đang tắt";
   if (connection.status === "failing") return "Lần đọc gần nhất bị lỗi.";
-  return `Đọc lúc ${whenRead(health, connection.lastSyncAt)}`;
+  const read = `Đọc lúc ${whenRead(health, connection.lastSyncAt)}`;
+  return areNamesAllowed === false ? `${read}, chỉ giờ bận` : read;
+}
+
+/** Signing in again asks Google for every permission once more, names included. */
+function reconnectFor({ id, isOn, connection, areNamesAllowed }: CalendarSource): Connect | null {
+  const href = `/api/connect/calendar?${new URLSearchParams({ id })}`;
+  if (connection.status === "sign-in-expired" || connection.status === "failing") {
+    return { label: "Nối lại", href };
+  }
+  return isOn && areNamesAllowed === false ? { label: "Hiện tên việc", href } : null;
 }
 
 function calendarRow(health: Health, source: CalendarSource): CalendarRow {
   const { calendars, source: origin } = health.snapshot;
   const { id, isOn, connection } = source;
   const isReal = origin === "real";
-  const needsSignIn = connection.status === "sign-in-expired" || connection.status === "failing";
   const isBlocked = connection.status === "blocked";
-  const href = `/api/connect/calendar?${new URLSearchParams({ id })}`;
   return {
     id,
     name: rowName(source, calendars),
     state: rowState(health, source),
     isOn: isOn && !isBlocked,
     isBlocked,
-    reconnect: isReal && needsSignIn ? { label: "Nối lại", href } : null,
+    reconnect: isReal ? reconnectFor(source) : null,
     canDisconnect: isReal,
   };
 }

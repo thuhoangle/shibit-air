@@ -4,7 +4,7 @@ import { SwitchMark } from "#app/ui/switch.tsx";
 import type { NoticeKind } from "#shared/push.ts";
 
 const NOTICES: readonly { kind: NoticeKind; name: string; when: string }[] = [
-  { kind: "bedtime", name: "Giờ ngủ tối nay", when: "Khi tới lúc chuẩn bị đi ngủ" },
+  { kind: "bedtime", name: "Giờ ngủ tối nay", when: "Khoảng 1 tiếng trước giờ nên ngủ" },
   {
     kind: "body",
     name: "Cơ thể khác thường",

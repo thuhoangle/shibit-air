@@ -43,7 +43,7 @@ describe("a printed value agrees with the printed band", () => {
     expect(plainText(sentence)).toContain("Đêm qua 41,6 ms, dưới mức quen.");
     expect(chart?.band?.text).toBe("42–48 ms");
     expect(chart?.nights.at(-1)?.label).toContain("41,6 ms");
-    const area = { nights: 14, left: 0, right: 100, bandTop: 85, bandHeight: 30 };
+    const area = { nights: 14, left: 0, right: 100, bandTop: 85, bandHeight: 30, lowest: 142 };
     expect(readVitalCard(health, "hrv", area)).toMatchObject({
       value: "41,6",
       verdict: "Hơi thấp",

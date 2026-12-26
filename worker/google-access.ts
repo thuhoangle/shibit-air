@@ -1,19 +1,24 @@
-import { TokenError, requestToken } from "google-health/token.ts";
+import { TokenError, type TokenResponse, requestToken } from "google-health/token.ts";
 import type { Config } from "#worker/config.ts";
 import { type TokenOwner, openToken } from "#worker/token-box.ts";
 
 export type FailedStatus = "failing" | "sign-in-expired" | "blocked";
 
-export async function requestAccessToken(
+/** Allows reading events, names included, on calendars the person owns. Asked for, never needed. */
+export const EVENT_NAMES_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
+
+export const grantedScopes = ({ scope = "" }: TokenResponse): ReadonlySet<string> =>
+  new Set(scope.split(" "));
+
+export async function requestAccess(
   config: Config,
   owner: TokenOwner,
   sealedToken: string,
-): Promise<string> {
-  const response = await requestToken(
+): Promise<TokenResponse> {
+  return requestToken(
     { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET },
     { grant_type: "refresh_token", refresh_token: await openToken(config, owner, sealedToken) },
   );
-  return response.access_token;
 }
 
 export function statusAfter(error: unknown): FailedStatus {

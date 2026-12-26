@@ -2,7 +2,7 @@ import { type LocalDate, localDate } from "tinh-toan";
 import { DAY_MINUTES, MINUTE_MS } from "tinh-toan/time.ts";
 import type { Health } from "#app/derive/health.ts";
 import { CALENDAR_DAYS_AHEAD } from "#shared/calendar-window.ts";
-import type { BusyTime, CalendarLabel, CalendarSource, Snapshot } from "#shared/snapshot.ts";
+import type { CalendarLabel, CalendarSource, NamedTime, Snapshot } from "#shared/snapshot.ts";
 
 const WHOLE_DAY_MS = 20 * 3_600_000;
 
@@ -12,6 +12,8 @@ export type CalendarEvent = Span & {
   readonly kind: CalendarLabel;
   /** Empty when the calendar gave no name; more than one when overlapping events were joined. */
   readonly titles: readonly string[];
+  /** The names that start with it: empty without a name, null when it only goes on. */
+  readonly starting: readonly string[] | null;
 };
 
 export type Schedule = {
@@ -20,6 +22,8 @@ export type Schedule = {
   readonly busy: readonly Span[];
   /** The same times apart by kind, without overlaps: personal time gives way to work. */
   readonly events: readonly CalendarEvent[];
+  /** `events` with today's cut into single ones where names are known. Only for showing. */
+  readonly named: readonly CalendarEvent[];
   /** False when no work calendar was ever read, so having no meetings is not known either. */
   readonly knowsMeetings: boolean;
   /** Calendars that are on but could not be read last time. */
@@ -35,6 +39,12 @@ export function unreadFrom({ connection }: CalendarSource, { zone }: Clock): Loc
   if (connection.status === "blocked" || connection.lastSyncAt === null) return null;
   const readUntil = connection.lastSyncAt + CALENDAR_DAYS_AHEAD * DAY_MINUTES * MINUTE_MS;
   return localDate(zone.stampAt(readUntil));
+}
+
+/** Kinds with a calendar that is on but was never read, so its events are missing on every day. */
+export function neverRead({ problems }: Schedule, clock: Clock): ReadonlySet<CalendarLabel> {
+  const sources = problems.filter((source) => unreadFrom(source, clock) === null);
+  return new Set(sources.map(({ label }) => label));
 }
 
 /** Whether the calendars can answer for the whole of `date`. */
@@ -62,51 +72,100 @@ export function mergeSpans(spans: readonly Span[]): Span[] {
   return merged;
 }
 
+const overlap = (a: Span, b: Span): boolean => a.start < b.end && b.start < a.end;
+const unique = (names: readonly string[]): string[] => [...new Set(names)];
+
 /** Overlapping events of one kind become one that keeps every name. */
 function joinOverlaps(events: readonly CalendarEvent[]): CalendarEvent[] {
   const joined: CalendarEvent[] = [];
   for (const event of events.toSorted((a, b) => a.start - b.start)) {
     const last = joined.at(-1);
     if (last && event.start < last.end) {
-      const titles = [...new Set([...last.titles, ...event.titles])];
-      joined[joined.length - 1] = { ...last, end: Math.max(last.end, event.end), titles };
+      const titles = unique([...last.titles, ...event.titles]);
+      const end = Math.max(last.end, event.end);
+      joined[joined.length - 1] = { ...last, end, titles };
     } else joined.push(event);
   }
   return joined;
 }
 
-/** What is left of an event once the time that `taken` covers is cut out. */
+/** Cuts joined events wherever one of them starts or ends. The time they cover stays the same. */
+function cutApart(joined: CalendarEvent, events: readonly CalendarEvent[]): CalendarEvent[] {
+  const parts = events.filter((event) => overlap(event, joined));
+  const edges = [...new Set(parts.flatMap(({ start, end }) => [start, end]))].toSorted(
+    (a, b) => a - b,
+  );
+  return edges.slice(1).map((end, index) => {
+    const start = edges[index] ?? end;
+    const running = parts.filter((event) => overlap(event, { start, end }));
+    const starters = running.filter((event) => event.start === start && event.starting !== null);
+    return {
+      ...joined,
+      start,
+      end,
+      titles: unique(running.flatMap(({ titles }) => titles)),
+      starting:
+        starters.length > 0 ? unique(starters.flatMap(({ starting }) => starting ?? [])) : null,
+    };
+  });
+}
+
+/** What is left of an event outside the time that `taken` covers. Only the first part starts. */
 function cutOut(event: CalendarEvent, taken: readonly Span[]): CalendarEvent[] {
-  const left: CalendarEvent[] = [];
+  const left: Span[] = [];
   let from = event.start;
   for (const { start, end } of taken) {
     if (end <= from || start >= event.end) continue;
-    if (start > from) left.push({ ...event, start: from, end: start });
+    if (start > from) left.push({ start: from, end: start });
     from = end;
   }
-  if (from < event.end) left.push({ ...event, start: from });
-  return left;
+  if (from < event.end) left.push({ start: from, end: event.end });
+  return left.map((span, index) => ({
+    ...event,
+    ...span,
+    starting: index === 0 ? event.starting : null,
+  }));
 }
 
+/** Overlaps are joined, except where names are known: those stay cut into single events. */
 function readEvents(
-  busyTimes: readonly BusyTime[],
+  times: readonly NamedTime[],
   sources: readonly CalendarSource[],
+  namedTimes: readonly NamedTime[] = [],
 ): CalendarEvent[] {
-  const ofKind = (kind: CalendarLabel) => {
+  const readKind = (kind: CalendarLabel, taken: readonly Span[]) => {
     const ids = new Set(sources.filter(({ label }) => label === kind).map(({ id }) => id));
-    return busyTimes
+    const events = times
       .filter(({ sourceId }) => ids.has(sourceId))
-      .map(({ start, end, title }) => ({ start, end, kind, titles: title ? [title] : [] }));
+      .map(({ start, end, titles, starting }) => ({ start, end, kind, titles, starting }))
+      .flatMap((event) => cutOut(event, taken));
+    const names = namedTimes.filter(({ sourceId }) => ids.has(sourceId));
+    return joinOverlaps(events).flatMap((joined) =>
+      names.some((time) => overlap(time, joined))
+        ? cutApart(joined, events)
+        : [{ ...joined, starting: joined.titles }],
+    );
   };
-  const work = joinOverlaps(ofKind("work"));
-  const personal = joinOverlaps(ofKind("personal").flatMap((event) => cutOut(event, work)));
-  return [...work, ...personal].toSorted((a, b) => a.start - b.start);
+  const work = readKind("work", []);
+  return [...work, ...readKind("personal", work)].toSorted((a, b) => a.start - b.start);
 }
 
-type Sources = Clock & { readonly snapshot: Pick<Snapshot, "calendars" | "busyTimes"> };
+type Sources = Clock & {
+  readonly snapshot: Pick<Snapshot, "calendars" | "busyTimes"> &
+    Partial<Pick<Snapshot, "namedTimes">>;
+};
+
+/** The named pieces of a stretch, or the stretch itself when it has none. */
+function cutByName(time: NamedTime, namedTimes: readonly NamedTime[]): readonly NamedTime[] {
+  const pieces = namedTimes.filter(
+    ({ sourceId, start, end }) =>
+      sourceId === time.sourceId && start >= time.start && end <= time.end,
+  );
+  return pieces.length > 0 ? pieces : [time];
+}
 
 export function readSchedule({ snapshot, zone }: Sources): Schedule {
-  const { calendars, busyTimes } = snapshot;
+  const { calendars, busyTimes, namedTimes = [] } = snapshot;
   const active = calendars.filter(({ isOn }) => isOn);
   if (active.length === 0) {
     const status = calendars.length === 0 ? "not-connected" : "all-off";
@@ -114,6 +173,7 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
       status,
       busy: [],
       events: [],
+      named: [],
       knowsMeetings: false,
       problems: [],
       unreadFrom: null,
@@ -127,11 +187,20 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
       // start at midnight here: the calendar's time zone is unknown and may differ from the phone's.
       end - start < WHOLE_DAY_MS,
   );
+  const whole = timed.map(({ title, ...time }) => {
+    const titles = title ? [title] : [];
+    return { ...time, titles, starting: titles };
+  });
   const limits = active.flatMap((source) => unreadFrom(source, { zone }) ?? []);
   return {
     status: "ok",
     busy: mergeSpans(timed),
-    events: readEvents(timed, active),
+    events: readEvents(whole, active),
+    named: readEvents(
+      whole.flatMap((time) => cutByName(time, namedTimes)),
+      active,
+      namedTimes,
+    ),
     knowsMeetings: active.some(
       (source) => source.label === "work" && unreadFrom(source, { zone }) !== null,
     ),

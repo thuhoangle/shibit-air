@@ -90,7 +90,7 @@ export async function movePhone(
     .run();
 }
 
-/** False when this kind was already sent that day or has been switched off meanwhile. */
+/** False when this kind was already sent for that day or has been switched off meanwhile. */
 export async function claimSend(
   db: D1Database,
   endpoint: string,
@@ -108,7 +108,7 @@ export async function claimSend(
   return row !== null;
 }
 
-/** Lets the next hour try again. */
+/** Lets the next run try again. */
 export async function releaseSend(
   db: D1Database,
   endpoint: string,

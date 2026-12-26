@@ -77,7 +77,7 @@ function CalendarItem({ row, actions }: RowProps) {
       {(reconnect || canDisconnect) && (
         <div className="calendar-actions">
           {reconnect && (
-            <a className="button" href={reconnect.href} aria-label={`Nối lại ${name}`}>
+            <a className="button" href={reconnect.href} aria-label={`${reconnect.label}, ${name}`}>
               {reconnect.label}
             </a>
           )}
@@ -103,7 +103,7 @@ export function CalendarsCard({ health, actions }: ScreenProps) {
   return (
     <Card
       title="Lịch"
-      note="App chỉ đọc giờ bận bắt đầu và kết thúc, không đọc tên việc."
+      note="App hiện tên việc hôm nay cho bạn xem, không lưu lại. App chỉ lưu giờ bận bắt đầu và kết thúc."
       className="settings-calendars"
     >
       {rows.map((row) => (

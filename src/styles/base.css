@@ -150,6 +150,10 @@ svg {
   font-weight: 600;
   letter-spacing: -0.2px;
 }
+/* Focused only from code, to say which screen opened. */
+.header h1:focus-visible {
+  outline: none;
+}
 .header .aside {
   margin-left: auto;
   font-size: 15px;
