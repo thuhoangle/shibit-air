@@ -1,3 +1,4 @@
+import { type CSSProperties, useState } from "react";
 import {
   HomeIcon,
   MoveIcon,
@@ -20,24 +21,43 @@ const TABS = [
 
 const PARENT_TAB: Partial<Record<Path, Path>> = { "/chu-ky": "/", "/canh-bao": "/" };
 
+type Drop = { readonly column: number; readonly heading: "still" | "left" | "right" };
+
+/** Remembers which way the highlight last moved, because its front edge moves first. */
+function useDrop(column: number): Drop {
+  const [drop, setDrop] = useState<Drop>({ column, heading: "still" });
+  if (drop.column === column) return drop;
+  const next: Drop = { column, heading: column > drop.column ? "right" : "left" };
+  setDrop(next);
+  return next;
+}
+
 export function Nav({ path }: { readonly path: Path }) {
   const current = PARENT_TAB[path] ?? path;
+  const { column, heading } = useDrop(TABS.findIndex(({ to }) => to === current));
   return (
     <nav className="nav" aria-label="Điều hướng">
-      {TABS.map(({ to, name, Icon }) => {
-        const isCurrent = to === current;
-        return (
-          <Link
-            key={to}
-            to={to}
-            aria-label={name}
-            aria-current={to === path ? "page" : undefined}
-            className={isCurrent ? "tab current" : "tab"}
-          >
-            <Icon size={25} weight={isCurrent ? 2.6 : 2} />
-          </Link>
-        );
-      })}
+      <div className="nav-tabs">
+        <span
+          aria-hidden="true"
+          className={`tab-drop ${heading}`}
+          style={{ "--column": column, "--columns": TABS.length } as CSSProperties}
+        />
+        {TABS.map(({ to, name, Icon }) => {
+          const isCurrent = to === current;
+          return (
+            <Link
+              key={to}
+              to={to}
+              aria-label={name}
+              aria-current={to === path ? "page" : undefined}
+              className={isCurrent ? "tab current" : "tab"}
+            >
+              <Icon size={25} weight={isCurrent ? 2.6 : 2} />
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }
