@@ -5,6 +5,7 @@ import {
   type CalendarEvent,
   type Schedule,
   type Span,
+  neverRead,
   readSchedule,
   scheduleGap,
   unreadFrom,
@@ -64,14 +65,14 @@ export type Workday = {
   readonly nextEvent: DayEvent | null;
   /** Work only, and overlapping meetings are counted once. */
   readonly meetingMinutes: number;
-  /** False when no work calendar was ever read, so "no meetings" cannot be said. */
+  /** False when some work calendar was never read, so "no meetings" cannot be said. */
   readonly knowsMeetings: boolean;
   readonly sentence: Sentence;
   readonly headline: string;
   readonly advice: string;
   /** Set when a short night should soften the advice for the current free slot. */
   readonly sleepNote: string | null;
-  /** One sentence per calendar that is on but could not be read last time. */
+  /** What is wrong with the calendars that are on, without saying the same thing twice. */
   readonly problems: readonly string[];
 };
 
@@ -80,6 +81,8 @@ type Wording = Pick<Workday, "sentence" | "headline" | "advice">;
 type Facts = Omit<Workday, keyof Wording | "state" | "isKnown" | "sleepNote" | "problems"> & {
   /** Whole events, with back-to-back ones of one kind joined. */
   readonly blocks: readonly Block[];
+  readonly emptyHeadline: string;
+  readonly hasUnread: boolean;
 };
 
 const isWeekend = (date: LocalDate) => weekdayIndex(date) % 6 === 0;
@@ -139,12 +142,17 @@ function slotAdvice(minutes: number): string {
 const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 export const asSentence = (text: string) => `${capitalize(text)}.`;
 const pill = (text: string) => ({ pill: text, tone: "screen" }) as const;
+export const FREE_UNKNOWN = "Có lịch chưa đọc được, nên chưa rõ lúc nào trống.";
 
 function findFree(day: Pick<Facts, "now" | "currentEvent" | "nextEvent">) {
   const { now, currentEvent, nextEvent } = day;
   if (now < WORK_START || now >= WORK_END || currentEvent) return null;
   return { from: now, to: Math.min(nextEvent?.start ?? WORK_END, WORK_END) };
 }
+
+/** What was read of the meetings, as a total or as the least there can be. */
+export const meetingTotal = (day: Pick<Workday, "meetingMinutes" | "knowsMeetings">): string =>
+  `${day.knowsMeetings ? "" : "ít nhất "}${duration(day.meetingMinutes)}`;
 
 export const KIND_NAMES: Record<CalendarLabel, string> = { work: "Công việc", personal: "Cá nhân" };
 const TIME_NAMES: Record<CalendarLabel, string> = { work: "Họp", personal: "Việc cá nhân" };
@@ -154,6 +162,11 @@ const toDayEvent = (part: DayPart, now: number): DayEvent => ({
   isPast: part.end <= now,
   label: `${TIME_NAMES[part.kind]} ${clockOf(part.whole.start)}–${clockOf(part.whole.end)}`,
 });
+
+function describeEmpty(schedule: Schedule, knowsMeetings: boolean): string {
+  if (knowsMeetings) return "Hôm nay không có họp";
+  return schedule.knowsMeetings ? "Hôm nay chưa thấy buổi họp nào" : "Hôm nay lịch cá nhân trống";
+}
 
 function readFacts(health: Health, schedule: Schedule): Facts {
   const now = localMinuteOfDay(health.now);
@@ -169,14 +182,19 @@ function readFacts(health: Health, schedule: Schedule): Facts {
     currentEvent: events.find(({ start, end }) => start <= now && now < end) ?? null,
     nextEvent: events.find(({ start }) => start > now) ?? null,
   };
+  const missing = neverRead(schedule, health);
+  const knowsMeetings = schedule.knowsMeetings && !missing.has("work");
+  const hasUnread = missing.size > 0;
   return {
     ...hours,
     events,
     named: partsOf(schedule.named).map((part) => toDayEvent(part, now)),
     blocks: joinTouching(parts.map(({ whole, kind }) => ({ ...whole, kind }))),
-    freeSlot: findFree(hours),
+    freeSlot: hasUnread ? null : findFree(hours),
     meetingMinutes: meetingMinutes(parts),
-    knowsMeetings: schedule.knowsMeetings,
+    knowsMeetings,
+    emptyHeadline: describeEmpty(schedule, knowsMeetings),
+    hasUnread,
   };
 }
 
@@ -200,7 +218,18 @@ const NEXT_NAMES: Record<CalendarLabel, string> = {
   personal: "việc cá nhân",
 };
 
-function describeFree({ freeSlot, nextEvent, now }: Facts): Wording {
+function describeNext({ kind, start }: Block): Wording {
+  const name = capitalize(NEXT_NAMES[kind]);
+  const time = clockOf(start);
+  return {
+    sentence: [`${name} lúc `, pill(time), `. ${FREE_UNKNOWN}`],
+    headline: `${name} lúc ${time}`,
+    advice: FREE_UNKNOWN,
+  };
+}
+
+function describeFree({ freeSlot, nextEvent, now, hasUnread }: Facts): Wording {
+  if (hasUnread && nextEvent) return describeNext(nextEvent);
   const to = freeSlot?.to ?? now;
   const until = nextEvent && nextEvent.start <= to ? NEXT_NAMES[nextEvent.kind] : "hết giờ làm";
   const advice = slotAdvice(to - now);
@@ -224,20 +253,31 @@ const STARTS_RIGHT_AFTER: Record<CalendarLabel, string> = {
   personal: "có việc cá nhân",
 };
 
-function whatFollows({ end, kind }: Block, next: Block | undefined): string {
-  if (!next) return BUSY_WORDS[kind].last;
-  return next.start > end ? `trống ${duration(next.start - end)}` : STARTS_RIGHT_AFTER[next.kind];
+function whatFollowsGap({ end, kind }: Block, next: Block | undefined): string {
+  if (!next) return `Sau đó ${BUSY_WORDS[kind].last}.`;
+  return `Sau đó trống ${duration(next.start - end)}.`;
+}
+
+function whatIsKnownNext(next: Block | undefined): string {
+  if (!next) return "Sau đó chưa rõ, vì có lịch chưa đọc được.";
+  return `${capitalize(NEXT_NAMES[next.kind])} lúc ${clockOf(next.start)}.`;
+}
+
+function whatFollows(block: Block, next: Block | undefined, facts: Facts): string {
+  if (next && next.start <= block.end) return `Sau đó ${STARTS_RIGHT_AFTER[next.kind]}.`;
+  const isLastMeeting = !next && block.kind === "work" && facts.knowsMeetings;
+  return facts.hasUnread && !isLastMeeting ? whatIsKnownNext(next) : whatFollowsGap(block, next);
 }
 
 const describeBusy =
   (kind: CalendarLabel) =>
-  ({ blocks, now }: Facts): Wording => {
+  (facts: Facts): Wording => {
+    const { blocks, now } = facts;
     const index = blocks.findIndex((block) => block.start <= now && now < block.end);
     const block = blocks[index] ?? { start: now, end: now, kind };
     const { doing, overnight } = BUSY_WORDS[kind];
     const end = clockOf(block.end);
-    const advice =
-      block.end > DAY_END ? overnight : `Sau đó ${whatFollows(block, blocks[index + 1])}.`;
+    const advice = block.end > DAY_END ? overnight : whatFollows(block, blocks[index + 1], facts);
     return {
       sentence: [`Bạn ${doing} tới `, pill(end), `. ${advice}`],
       headline: `${capitalize(doing)} tới ${end}`,
@@ -245,9 +285,9 @@ const describeBusy =
     };
   };
 
-function describeOpenEnd(headline: string, { freeSlot }: Facts): Wording {
+function describeOpenEnd(headline: string, { freeSlot, hasUnread }: Facts): Wording {
   if (!freeSlot) {
-    const advice = "Cả ngày trống, hợp để làm việc khó.";
+    const advice = hasUnread ? FREE_UNKNOWN : "Cả ngày trống, hợp để làm việc khó.";
     return { sentence: [`${headline}. ${advice}`], headline, advice };
   }
   const left = freeSlot.to - freeSlot.from;
@@ -259,15 +299,16 @@ function describeOpenEnd(headline: string, { freeSlot }: Facts): Wording {
   };
 }
 
-function describeNoEvents(facts: Facts): Wording {
-  return describeOpenEnd(
-    facts.knowsMeetings ? "Hôm nay không có họp" : "Hôm nay lịch cá nhân trống",
-    facts,
-  );
+const describeNoEvents = (facts: Facts): Wording => describeOpenEnd(facts.emptyHeadline, facts);
+
+function endOf({ meetingMinutes: minutes, knowsMeetings, hasUnread }: Facts): string {
+  if (minutes > 0) {
+    return knowsMeetings ? "Hôm nay hết họp rồi" : "Hôm nay chưa thấy buổi họp nào nữa";
+  }
+  return hasUnread ? "Hôm nay chưa thấy việc nào nữa" : "Hôm nay hết lịch rồi";
 }
 
-const describeDone = (facts: Facts): Wording =>
-  describeOpenEnd(facts.meetingMinutes > 0 ? "Hôm nay hết họp rồi" : "Hôm nay hết lịch rồi", facts);
+const describeDone = (facts: Facts): Wording => describeOpenEnd(endOf(facts), facts);
 
 function describeAfterWork(facts: Facts): Wording {
   const { meetingMinutes: minutes, nextEvent, knowsMeetings } = facts;
@@ -286,21 +327,26 @@ function describeAfterWork(facts: Facts): Wording {
     return { sentence: [`${headline}. ${advice}`], headline, advice };
   }
   return {
-    sentence: [`${headline}. Hôm nay bạn họp `, pill(duration(minutes)), "."],
+    sentence: [
+      `${headline}. Hôm nay bạn họp ${knowsMeetings ? "" : "ít nhất "}`,
+      pill(duration(minutes)),
+      ".",
+    ],
     headline,
-    advice: `Hôm nay bạn họp ${duration(minutes)}.`,
+    advice: `Hôm nay bạn họp ${meetingTotal(facts)}.`,
   };
 }
 
-function describeAmount({ meetingMinutes: minutes, events, knowsMeetings }: Facts): string {
-  if (minutes > 0) return `Hôm nay họp ${duration(minutes)}.`;
+function describeAmount(facts: Facts): string {
+  const { meetingMinutes: minutes, events, knowsMeetings } = facts;
+  if (minutes > 0) return `Hôm nay họp ${meetingTotal(facts)}.`;
   return knowsMeetings ? "Hôm nay không có họp." : `Hôm nay có ${events.length} việc cá nhân.`;
 }
 
 function describeBeforeWork(facts: Facts): Wording {
-  const { events, nextEvent, now } = facts;
+  const { events, nextEvent, now, knowsMeetings } = facts;
   const next = clockOf(nextEvent?.start ?? now);
-  const isFirstMeeting = nextEvent === events.find(({ kind }) => kind === "work");
+  const isFirstMeeting = knowsMeetings && nextEvent === events.find(({ kind }) => kind === "work");
   const name = isFirstMeeting
     ? "Buổi họp đầu tiên"
     : capitalize(NEXT_NAMES[nextEvent?.kind ?? "work"]);
@@ -378,7 +424,7 @@ export function readWorkday(health: Health): Workday {
   const isWorking = state === "free" || state === "done" || state === "no-events";
   const freeSlot = isWorking ? facts.freeSlot : null;
   const canWork = freeSlot !== null && freeSlot.to - freeSlot.from >= SMALL_TASK_MINUTES;
-  const { blocks: _, ...shown } = facts;
+  const { blocks: _, emptyHeadline: _headline, hasUnread: _unread, ...shown } = facts;
   return {
     ...shown,
     ...WORDING[state](facts),
@@ -386,7 +432,7 @@ export function readWorkday(health: Health): Workday {
     isKnown: scheduleGap(schedule, health.today) === null,
     freeSlot,
     sleepNote: canWork && sleptLittle(health) ? "Đêm qua ngủ ít, nên làm một việc thôi." : null,
-    problems: schedule.problems.map((source) => describeProblem(source, health)),
+    problems: [...new Set(schedule.problems.map((source) => describeProblem(source, health)))],
   };
 }
 

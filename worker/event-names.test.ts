@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { addCalendar, reconnectCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
+import { NOTICES_CRON } from "#worker/notices.ts";
 import {
   ANNA,
   GOOGLE_EVENTS,
@@ -140,11 +141,12 @@ test("the timed jobs never ask for names, even when they send a notice", async (
     switches: { bedtime: true, body: true },
   };
   expect((await callAs(ANNA, config, "PUT /api/push", { body })).status).toBe(204);
-  for (const cron of ["7 * * * *", "22 * * * *"]) {
-    for (const time of ["20:22", "21:22", "22:22"]) {
-      // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
-      await runCron(config, Date.parse(at(time)), cron);
-    }
+  for (const time of ["20:02", "21:02", "22:02", "22:17", "22:32", "22:47", "23:02"]) {
+    vi.setSystemTime(Date.parse(at(time)));
+    // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
+    await runCron(config, Date.now(), "7 * * * *");
+    // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
+    await runCron(config, Date.now(), NOTICES_CRON);
   }
   expect(calls.some(({ url }) => url.host === "web.push.apple.com")).toBe(true);
   expect(calls.some(({ url }) => url.href.startsWith(GOOGLE_EVENTS))).toBe(false);

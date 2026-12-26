@@ -37,6 +37,20 @@ test("says when a calendar is missing from the picture", () => {
   expect(readWorkCard(health({ calendars })).problem).toContain("giờ họp có thể thiếu");
 });
 
+const asideWith = (calendars: Snapshot["calendars"]) =>
+  readWorkCard(health({ calendars, busyTimes: [] })).day?.aside;
+
+test("does not say there are no meetings while a work calendar was never read", () => {
+  const blocked = sample.calendars
+    .filter(({ label }) => label === "work")
+    .map((source) => ({ ...source, id: "second", connection: { status: "blocked" as const } }));
+  expect(asideWith(sample.calendars)).toBe("Không có họp");
+  expect(asideWith([...sample.calendars, ...blocked])).toBeNull();
+  const { day } = readWorkCard(health({ calendars: [...sample.calendars, ...blocked] }));
+  expect(day?.aside).toBe("Họp ít nhất 2\u00a0giờ 45\u00a0phút");
+  expect(day?.bars.map(({ phase }) => phase)).not.toContain("free");
+});
+
 test("leaves out the current time outside working hours", () => {
   expect(readWorkCard(health({ sampleNow: at("2026-12-25T21:00:00") })).day?.now).toBeNull();
 });

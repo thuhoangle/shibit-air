@@ -155,3 +155,7 @@ export async function readNamedCalendars(
     ),
   };
 }
+
+/** The times of the last read, without asking Google. */
+export const storedCalendars = async (config: Config, userId: string): Promise<CalendarReading> =>
+  toReading(await listCalendars(config.DB, userId));

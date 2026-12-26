@@ -25,6 +25,21 @@ test("gives a range of days, and no place on the wave, when the cycles differ a 
   });
 });
 
+const noteWith = (...periodStarts: Snapshot["periodStarts"]) =>
+  readCycleCard(health({ periodStarts })).note;
+
+test("counts a range of days from today once its first day has passed", () => {
+  expect(noteWith("2026-08-31", "2026-09-24", "2026-10-20", "2026-11-30")).toBe(
+    "Kỳ tới từ nay đến 10/1",
+  );
+  expect(noteWith("2026-08-15", "2026-09-08", "2026-10-04", "2026-11-14")).toBe(
+    "Kỳ tới có thể là hôm nay",
+  );
+  expect(noteWith("2026-08-14", "2026-09-07", "2026-10-03", "2026-11-13")).toBe(
+    "Trễ 1 ngày so với mọi khi",
+  );
+});
+
 test("does not call a period late when the length is only a guess", () => {
   const guessed = readCycleCard(health({ periodStarts: ["2026-11-10"] }));
   expect(guessed).toMatchObject({ title: "Ngày 46", note: "Chưa đủ số để đoán kỳ tới" });

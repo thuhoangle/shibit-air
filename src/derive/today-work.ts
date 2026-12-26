@@ -1,6 +1,12 @@
 import type { Health } from "#app/derive/health.ts";
-import { type DayEvent, KIND_NAMES, type Workday, readWorkday } from "#app/derive/work.ts";
-import { clockOf, duration } from "#shared/format.ts";
+import {
+  type DayEvent,
+  KIND_NAMES,
+  type Workday,
+  meetingTotal,
+  readWorkday,
+} from "#app/derive/work.ts";
+import { clockOf } from "#shared/format.ts";
 import type { CalendarLabel } from "#shared/snapshot.ts";
 
 export type WorkBar = {
@@ -18,7 +24,7 @@ export type WorkCard = {
   readonly choose: string;
   /** Null when nothing is known about today's events. */
   readonly day: {
-    /** Null when no work calendar was read. */
+    /** Null when a work calendar was never read and no meeting is known. */
     readonly aside: string | null;
     readonly bars: readonly WorkBar[];
     readonly now: { readonly x: number; readonly labelX: number; readonly label: string } | null;
@@ -49,9 +55,9 @@ const markNow = (x: number, minute: number) => ({
 const labelNext = (x: number, minute: number) =>
   x > LABEL_ROOM && x < WORK_WIDTH - 2 * LABEL_ROOM ? { x, label: clockOf(minute) } : null;
 
-function describeTotal({ meetingMinutes, knowsMeetings }: Workday): string | null {
-  if (meetingMinutes > 0) return `Họp ${duration(meetingMinutes)}`;
-  return knowsMeetings ? "Không có họp" : null;
+function describeTotal(day: Workday): string | null {
+  if (day.meetingMinutes > 0) return `Họp ${meetingTotal(day)}`;
+  return day.knowsMeetings ? "Không có họp" : null;
 }
 
 const NEXT_LEADS: Record<CalendarLabel, string> = {

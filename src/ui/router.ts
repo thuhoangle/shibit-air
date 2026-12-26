@@ -18,12 +18,17 @@ const notify = () => {
 };
 
 let isFollowed = false;
+let followedLink: Element | null = null;
 window.addEventListener("popstate", () => {
   isFollowed = false;
+  followedLink = null;
 });
 
 /** False on opening the app and after Back, where the browser shows its own movement. */
 export const arrivedByLink = (): boolean => isFollowed;
+
+/** Asked of the page, not of focus: Safari does not focus a link that is tapped. */
+export const isFollowedLinkGone = (): boolean => followedLink?.isConnected === false;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -38,11 +43,12 @@ export function toPath(pathname: string): Path {
   return PATHS.find((path) => path === pathname) ?? "/";
 }
 
-export function navigate(to: Path, search = ""): void {
+export function navigate(to: Path, search = "", link: Element | null = null): void {
   const isSameScreen = window.location.pathname === to;
   window.history.pushState(null, "", `${to}${search}`);
   if (!isSameScreen || search === "") window.scrollTo(0, 0);
   isFollowed = true;
+  followedLink = link;
   notify();
 }
 

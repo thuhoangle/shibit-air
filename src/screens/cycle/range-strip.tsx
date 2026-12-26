@@ -3,15 +3,10 @@ import type { RangeStrip } from "#app/derive/cycle-range.ts";
 const PADDING = 16;
 
 export function CycleRangeStrip({ strip }: { readonly strip: RangeStrip }) {
-  const { from, to, todayX, isTodayNamed, startDate, dots } = strip;
+  const { from, to, todayX, isTodayNamed, startDate, label, dots } = strip;
   return (
     <>
-      <svg
-        className="fluid cycle-range"
-        role="img"
-        aria-label={`Kỳ gần nhất bắt đầu ${startDate}. Kỳ tới có thể bắt đầu từ ${from.date} đến ${to.date}.`}
-        viewBox="0 0 342 132"
-      >
+      <svg className="fluid cycle-range" role="img" aria-label={label} viewBox="0 0 342 132">
         <rect
           className="band"
           x={from.x - PADDING}

@@ -162,6 +162,9 @@
   background: var(--sign);
   color: var(--sign-ink);
 }
+.sleep-stepper button[aria-disabled="true"] .stepper-sign {
+  opacity: 0.35;
+}
 .sleep-stepper > span {
   font-size: 15px;
   line-height: 20px;
@@ -406,6 +409,19 @@
   .screen[data-theme="settings"] .sentence {
     font-size: 26px;
     letter-spacing: -1.1px;
+  }
+}
+@media (max-width: 359px) {
+  .preview-message {
+    font-size: 12px;
+    line-height: 22px;
+  }
+  .preview-cycle {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .preview-cycle svg {
+    display: none;
   }
 }
 @media (max-width: 339px) {

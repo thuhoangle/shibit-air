@@ -6,10 +6,12 @@ import {
   type CalendarEvent,
   type Span,
   isCovered,
+  neverRead,
   readSchedule,
   scheduleGap,
 } from "#app/derive/schedule.ts";
 import {
+  FREE_UNKNOWN,
   WORK_END,
   WORK_START,
   asSentence,
@@ -215,12 +217,37 @@ const describeUnread = (name: string) => ({
   text: "App chưa đọc được lịch của ngày này.",
 });
 
+const NO_HOURS = "0\u00a0giờ";
+
 function describeAmount({ name, events, minutes }: Day): Pick<DayAhead, "amount" | "label"> {
   if (minutes === 0) {
-    return { amount: events.length === 0 ? "Trống" : "0\u00a0giờ", label: `${name}, không có họp` };
+    return { amount: events.length === 0 ? "Trống" : NO_HOURS, label: `${name}, không có họp` };
   }
   const amount = duration(minutes);
   return { amount, label: `${name}, họp ${amount}` };
+}
+
+/** What is still known of a day while a work calendar was never read. */
+function describeAtLeast({ name, minutes }: Day): Wording & Pick<DayAhead, "amount" | "label"> {
+  if (minutes === 0) return { ...describeUnread(name), text: FREE_UNKNOWN };
+  const amount = duration(minutes);
+  return {
+    amount,
+    label: `${name}, họp ít nhất ${amount}`,
+    title: `${name} họp ít nhất ${amount}`,
+    text: FREE_UNKNOWN,
+  };
+}
+
+/** The meetings of a day without its free time, while only a personal calendar was never read. */
+function describeMeetings(day: Day, ranking: Ranking, when: string) {
+  const { amount, label } = describeAmount(day);
+  return {
+    amount: day.minutes === 0 ? NO_HOURS : amount,
+    label,
+    title: describeDay(day, ranking, when).title,
+    text: FREE_UNKNOWN,
+  };
 }
 
 /** The next five weekdays, or null when the calendars cannot say. */
@@ -232,6 +259,13 @@ export function readDaysAhead(health: Health): DaysAhead | null {
   const ranking = days.length === dates.length ? rank(days) : UNRANKED;
   const most = Math.max(0, ...days.map(({ minutes }) => minutes));
   const nextMonday = addDays(mondayOf(health.today), 7);
+  const missing = neverRead(readSchedule(health), health);
+  const describe = (day: Day) => {
+    const when = day.date >= nextMonday ? " tuần sau" : "";
+    if (missing.has("work")) return describeAtLeast(day);
+    if (missing.size > 0) return describeMeetings(day, ranking, when);
+    return { ...describeAmount(day), ...describeDay(day, ranking, when) };
+  };
   return {
     days: dates.map((date) => {
       const day = days.find((known) => known.date === date);
@@ -239,9 +273,8 @@ export function readDaysAhead(health: Health): DaysAhead | null {
       if (!day) return { ...shown, ...describeUnread(weekdayName(date)) };
       return {
         ...shown,
-        ...describeAmount(day),
+        ...describe(day),
         share: day.minutes / Math.max(FULL_BAR_MINUTES, most),
-        ...describeDay(day, ranking, date >= nextMonday ? " tuần sau" : ""),
       };
     }),
     firstDate: days.find(({ minutes }) => minutes === most)?.date ?? dates[0] ?? null,
@@ -275,8 +308,9 @@ export type MeetingWeek = {
   readonly title: string;
   readonly minutes: string;
   readonly fill: number;
-  /** Null until the calendars cover four earlier weeks. */
   readonly usual: { readonly minutes: string; readonly at: number } | null;
+  /** Why there is no usual amount to compare with. */
+  readonly note: string | null;
 };
 
 function minutesInWeek(events: Events, monday: LocalDate): number {
@@ -286,12 +320,18 @@ function minutesInWeek(events: Events, monday: LocalDate): number {
   );
 }
 
-function weekTitle(minutes: number, usual: number | null): string {
+function weekTitle(minutes: number, usual: number | null, isMissingWork: boolean): string {
+  if (isMissingWork) return `Tuần này họp ít nhất ${duration(minutes)}`;
   if (usual === null) return `Tuần này họp ${duration(minutes)}`;
   const difference = minutes - usual;
   if (Math.abs(difference) < SAME_WEEK_MINUTES) return "Tuần này họp như mọi khi";
   const direction = difference > 0 ? "nhiều hơn" : "ít hơn";
   return `Tuần này họp ${direction} ${duration(Math.abs(difference))}`;
+}
+
+function weekNote(usual: number | null, isMissingWork: boolean): string | null {
+  if (isMissingWork) return "Có lịch chưa đọc được, nên chưa so được với mọi khi.";
+  return usual === null ? "Cần đủ bốn tuần trước đó để biết mức quen của bạn." : null;
 }
 
 function weekBar(minutes: number, usual: number | null): Pick<MeetingWeek, "fill" | "usual"> {
@@ -316,11 +356,13 @@ export function readMeetingWeek(health: Health): MeetingWeek | null {
   const earlier = Array.from({ length: USUAL_WEEKS }, (_, index) =>
     minutesInWeek(history.events, addDays(monday, -7 * (index + 1))),
   );
-  const usual = hasUsual ? (median(earlier) ?? 0) : null;
+  const isMissingWork = neverRead(readSchedule(health), health).has("work");
+  const usual = hasUsual && !isMissingWork ? (median(earlier) ?? 0) : null;
   if (minutes === 0 && !usual) return null;
   return {
-    title: weekTitle(minutes, usual),
+    title: weekTitle(minutes, usual, isMissingWork),
     minutes: duration(minutes),
+    note: weekNote(usual, isMissingWork),
     ...weekBar(minutes, usual),
   };
 }
