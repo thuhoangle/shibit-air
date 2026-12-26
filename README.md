@@ -4,7 +4,7 @@ A personal health app for iPhone. It reads a Fitbit Air band through Google Heal
 
 This is a personal project. It is not made by, affiliated with or endorsed by Fitbit or Google. It does not give medical advice.
 
-The app's text is in Vietnamese.
+The app's text is in Vietnamese. Every number in the video is made up.
 
 ## Run it on your machine
 
