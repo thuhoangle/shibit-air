@@ -7,6 +7,11 @@ import { createSample } from "#shared/sample.ts";
 const heading = () => screen.getByRole("heading", { level: 1 });
 const link = (name: string | RegExp) => screen.getByRole("link", { name });
 
+async function follow(name: string | RegExp, title: string | RegExp) {
+  fireEvent.click(link(name));
+  await screen.findByRole("heading", { level: 1, name: title });
+}
+
 async function openApp(path: string) {
   window.history.replaceState(null, "", path);
   render(<App />);
@@ -30,15 +35,14 @@ test("a link that goes away with its screen hands focus to the new heading", asy
   await openApp("/");
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
   link(/^Cảnh báo/).focus();
-  fireEvent.click(link(/^Cảnh báo/));
-  expect(heading().textContent).toBe("Cảnh báo");
+  await follow(/^Cảnh báo/, "Cảnh báo");
   expect(document.activeElement).toBe(heading());
   expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
 });
 
 test("so does a tapped link that Safari never focused", async () => {
   await openApp("/canh-bao");
-  fireEvent.click(link("Về Hôm nay"));
+  await follow("Về Hôm nay", /^Chào/);
   expect(document.activeElement).toBe(heading());
 });
 
@@ -46,21 +50,20 @@ test("a tab keeps focus", async () => {
   await openApp("/");
   const tab = link("Giấc ngủ");
   tab.focus();
-  fireEvent.click(tab);
-  expect(heading().textContent).toBe("Giấc ngủ");
+  await follow("Giấc ngủ", "Giấc ngủ");
   expect(document.activeElement).toBe(tab);
 });
 
 test("a tab that Safari never focused does not send focus elsewhere", async () => {
   await openApp("/");
-  fireEvent.click(link("Giấc ngủ"));
+  await follow("Giấc ngủ", "Giấc ngủ");
   expect(document.activeElement).toBe(document.body);
 });
 
 test("opening the app and going Back leave focus alone", async () => {
   await openApp("/");
   expect(document.activeElement).toBe(document.body);
-  fireEvent.click(link(/^Cảnh báo/));
+  await follow(/^Cảnh báo/, "Cảnh báo");
   act(() => {
     window.history.replaceState(null, "", "/");
     window.dispatchEvent(new PopStateEvent("popstate"));

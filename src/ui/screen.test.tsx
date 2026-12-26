@@ -58,6 +58,7 @@ test("the page title follows a link and Back", async () => {
   render(<App />);
   await screen.findByRole("heading", { level: 1 });
   fireEvent.click(screen.getByRole("link", { name: "Giấc ngủ" }));
+  await screen.findByRole("heading", { level: 1, name: "Giấc ngủ" });
   expect(document.title).toBe("Giấc ngủ · Shibit Air");
   act(() => {
     window.history.replaceState(null, "", "/");
