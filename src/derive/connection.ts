@@ -50,7 +50,7 @@ const MISSED: Record<MissedRead, Problem> = {
   "signed-out": {
     title: "App đã hết hạn đăng nhập",
     next: "Đăng nhập lại để xem số mới.",
-    action: { label: "Đăng nhập lại", href: "/" },
+    action: { label: "Đăng nhập lại", href: "/api/login" },
   },
   failed: {
     title: "Chưa lấy được số mới",

@@ -317,3 +317,11 @@ test("a calendar needs a known label", async () => {
   expect((await callAs(ANNA, config, "GET /api/connect/calendar")).status).toBe(400);
   expect((await callAs(ANNA, config, "GET /api/connect/calendar?label=club")).status).toBe(400);
 });
+
+test("connecting a calendar of another Google account keeps the person signed in", async () => {
+  const { config, sqlite } = createApp();
+  await connect(config, "calendar?label=work");
+  const people = sqlite.prepare("SELECT DISTINCT user_id FROM sessions").all();
+  expect(people).toEqual([{ user_id: ANNA }]);
+  expect(sqlite.prepare("SELECT user_id FROM calendars").all()).toEqual([{ user_id: ANNA }]);
+});

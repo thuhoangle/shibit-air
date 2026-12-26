@@ -2,6 +2,8 @@ import { TokenError, type TokenResponse, requestToken } from "google-health/toke
 import type { Config } from "#worker/config.ts";
 import { type TokenOwner, openToken } from "#worker/token-box.ts";
 
+export const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+
 export type FailedStatus = "failing" | "sign-in-expired" | "blocked";
 
 /** Allows reading events, names included, on calendars the person owns. Asked for, never needed. */

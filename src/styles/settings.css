@@ -335,7 +335,8 @@
   align-items: center;
   justify-content: center;
 }
-.calendar-ask {
+.calendar-ask,
+.sign-out button {
   min-height: 44px;
   color: var(--quiet);
   font-size: 14px;
@@ -402,6 +403,18 @@
   border-radius: 20px;
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.sign-out {
+  text-align: center;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.sign-out button {
+  padding: 0 16px;
+}
+.sign-out output {
+  display: block;
 }
 
 /* Keeps the sentence on its reserved lines on phones narrower than the design. */

@@ -6,6 +6,7 @@ import type { CalendarLabel } from "#shared/snapshot.ts";
 import { addCalendar, reconnectCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
 import {
+  AUTH_URL,
   EVENT_NAMES_SCOPE,
   grantedScopes,
   logFailure,
@@ -13,10 +14,10 @@ import {
 } from "#worker/google-access.ts";
 import { saveHealthConnection } from "#worker/health-connection.ts";
 import { redirect } from "#worker/http.ts";
+import { randomText, sha256 } from "#worker/random.ts";
 import { syncHealth } from "#worker/sync.ts";
 import { hasTokenKey } from "#worker/token-box.ts";
 
-const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const SIGN_IN_MS = 10 * 60_000;
 const SCOPE_ROOT = "https://www.googleapis.com/auth/";
 /** Only tells when the band last sent its data. Refusing it leaves the rest working. */
@@ -45,18 +46,6 @@ type SignIn = {
   readonly calendarId: string | null;
   readonly verifier: string;
 };
-
-function base64Url(bytes: Uint8Array): string {
-  const text = btoa(String.fromCodePoint(...bytes));
-  return text.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
-const randomText = (): string => base64Url(crypto.getRandomValues(new Uint8Array(32)));
-
-async function challengeOf(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return base64Url(new Uint8Array(digest));
-}
 
 const redirectUri = (origin: string): string => `${origin}/api/connect/callback`;
 
@@ -101,7 +90,7 @@ export async function startSignIn(
     prompt: "consent select_account",
     scope: [...REQUIRED_SCOPES[target.provider], ...OPTIONAL_SCOPES[target.provider]].join(" "),
     state,
-    code_challenge: await challengeOf(verifier),
+    code_challenge: await sha256(verifier),
     code_challenge_method: "S256",
   });
   return redirect(`${AUTH_URL}?${query}`);

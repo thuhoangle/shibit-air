@@ -43,6 +43,10 @@ The app opens at http://localhost:8797. With `DATA_SOURCE=sample` in `.dev.vars`
 
 Git ignores `.dev.vars`. A deployed app keeps these values as Cloudflare secrets.
 
+### Putting it online
+
+The Google client must be of the type "Web application" and list two redirect addresses, `https://<app address>/api/login/callback` and `https://<app address>/api/connect/callback`. Update the database with `npx wrangler d1 migrations apply DB --remote` before each deploy.
+
 ## Structure
 
 One Cloudflare Worker serves the app and its API, with a D1 database.
@@ -59,6 +63,8 @@ One Cloudflare Worker serves the app and its API, with a D1 database.
 ## What is stored
 
 - Each person sees only their own data, and only invited people get in.
+- People sign in with Google, which tells the app only their email address. Anyone may load the empty app, but the API gives data only to a signed-in person whose address is in `ALLOWED_EMAILS`, checked on every request.
+- A sign-in lasts thirty days. The browser holds a random key in a cookie scripts cannot read, and the database holds only its hash. Signing out deletes it, and removing an address from `ALLOWED_EMAILS` ends its sign-ins at once.
 - From the calendar only the start and end of busy times are stored, never a name, place or guest.
 - The names of today's events are read from Google when you open the app and shown to you. They are never stored, logged or put in a notification. Google asks for this separately (`calendar.events.owned.readonly`); without it the app shows busy times only (`calendar.freebusy`). Places, descriptions and guest names are never asked for.
 - Logs hold no tokens, health numbers or email addresses.

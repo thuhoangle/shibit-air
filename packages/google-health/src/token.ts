@@ -11,6 +11,7 @@ export interface TokenResponse {
   refresh_token?: string;
   refresh_token_expires_in?: number;
   scope?: string;
+  id_token?: string;
 }
 
 export class TokenError extends Error {

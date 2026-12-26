@@ -6,6 +6,7 @@ import {
   type PushState,
 } from "#shared/push.ts";
 
+const UNSUBSCRIBE_MS = 1_000;
 const ALL_OFF: NoticeSwitches = { bedtime: false, body: false };
 
 export type PushProblem = "not-installed" | "not-ready" | "not-loaded" | "denied" | "failed";
@@ -33,10 +34,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 async function readView(): Promise<View> {
   if (!canReceive()) return { ...START, status: "unavailable", problem: "not-installed" };
-  const [response, subscription] = await Promise.all([
-    fetch("/api/push", { redirect: "manual" }),
-    currentSubscription(),
-  ]);
+  const [response, subscription] = await Promise.all([fetch("/api/push"), currentSubscription()]);
   if (!response.ok) throw new Error(`push settings ${response.status}`);
   const { publicKey, devices } = (await response.json()) as PushState;
   if (publicKey === null) return { ...START, status: "unavailable", problem: "not-ready" };
@@ -50,7 +48,6 @@ const put = (path: string, body: unknown) =>
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    redirect: "manual",
   });
 
 async function subscribe(publicKey: string): Promise<PushSubscription> {
@@ -74,6 +71,20 @@ async function save(publicKey: string, switches: NoticeSwitches): Promise<void> 
   const subscription = (await currentSubscription()) ?? (await subscribe(publicKey));
   const response = await put("push", describe(subscription, switches));
   if (!response.ok) throw new Error(`push settings ${response.status}`);
+}
+
+/** Someone who signs out on a phone must not keep getting notices there. */
+export async function stopPhoneNotices(): Promise<void> {
+  const subscription = canReceive() ? await currentSubscription() : null;
+  if (!subscription) return;
+  const { status } = await put("push", describe(subscription, ALL_OFF));
+  // A refusal must not keep the person signed in: the server has no such phone, or no session.
+  if (status >= 500) throw new Error(`push settings ${status}`);
+  // After an expired session only this stops the notices: Apple then refuses the address.
+  await Promise.race([
+    subscription.unsubscribe().catch(() => false),
+    new Promise((resolve) => setTimeout(resolve, UNSUBSCRIBE_MS)),
+  ]);
 }
 
 async function tellTimeZone(): Promise<void> {
