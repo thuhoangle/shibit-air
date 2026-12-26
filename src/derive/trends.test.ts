@@ -140,13 +140,13 @@ describe("too little history", () => {
     expect(view.chart?.nights.some(({ outside }) => outside)).toBe(false);
     expect(view.chart?.headline).toBe("Cần thêm 9 đêm để biết mức quen");
     expect(plainText(view.sentence)).toBe(
-      "HRV thường 46 ms, chưa đủ đêm để so hai tuần. Đêm qua 48 ms",
+      "HRV thường 46 ms, chưa đủ đêm để so hai tuần. Đêm qua 48 ms.",
     );
   });
 
   test("one night is not called usual and still has finite coordinates", () => {
     const view = readTrend(withHrv(lastNights([47])), "hrv");
-    expect(plainText(view.sentence)).toBe("Mới có 1 đêm có số HRV. Đêm qua 47 ms");
+    expect(plainText(view.sentence)).toBe("Mới có 1 đêm có số HRV. Đêm qua 47 ms.");
     expect(view.chart?.nights[0]?.y).toBe(75);
   });
 });

@@ -211,8 +211,7 @@ function trendSentence(scope: Scope, last: JudgedNight): Sentence {
   const lastNight: Sentence = [
     `${nameOfNight(last.date, health.today)} `,
     { pill: last.text, tone: "screen" },
-    // A lone full stop would wrap onto its own line after the pill.
-    ...(standing ? [`, ${standing}.`] : []),
+    standing ? `, ${standing}.` : ".",
   ];
   if (mean === null || settled.length < MINIMUM_FOR_AVERAGE) {
     return [`Mới có ${shown.length} đêm có số ${metric.inSentence}. `, ...lastNight];
