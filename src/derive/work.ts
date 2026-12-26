@@ -5,6 +5,7 @@ import {
   type CalendarEvent,
   type Schedule,
   type Span,
+  neverRead,
   readSchedule,
   scheduleGap,
   unreadFrom,
@@ -62,7 +63,7 @@ export type Workday = {
   readonly nextEvent: DayEvent | null;
   /** Work only, and overlapping meetings are counted once. */
   readonly meetingMinutes: number;
-  /** False when no work calendar was ever read, so "no meetings" cannot be said. */
+  /** False when some work calendar was never read, so "no meetings" cannot be said. */
   readonly knowsMeetings: boolean;
   readonly sentence: Sentence;
   readonly headline: string;
@@ -78,6 +79,8 @@ type Wording = Pick<Workday, "sentence" | "headline" | "advice">;
 type Facts = Omit<Workday, keyof Wording | "state" | "isKnown" | "sleepNote" | "problems"> & {
   /** Whole events, with back-to-back ones of one kind joined. */
   readonly blocks: readonly Block[];
+  readonly emptyHeadline: string;
+  readonly hasUnread: boolean;
 };
 
 const isWeekend = (date: LocalDate) => weekdayIndex(date) % 6 === 0;
@@ -133,6 +136,7 @@ function slotAdvice(minutes: number): string {
 const capitalize = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 export const asSentence = (text: string) => `${capitalize(text)}.`;
 const pill = (text: string) => ({ pill: text, tone: "screen" }) as const;
+export const FREE_UNKNOWN = "Có lịch chưa đọc được, nên chưa rõ lúc nào trống.";
 
 function findFree(day: Pick<Facts, "now" | "currentEvent" | "nextEvent">) {
   const { now, currentEvent, nextEvent } = day;
@@ -142,6 +146,11 @@ function findFree(day: Pick<Facts, "now" | "currentEvent" | "nextEvent">) {
 
 export const KIND_NAMES: Record<CalendarLabel, string> = { work: "Công việc", personal: "Cá nhân" };
 const TIME_NAMES: Record<CalendarLabel, string> = { work: "Họp", personal: "Việc cá nhân" };
+
+function describeEmpty(schedule: Schedule, knowsMeetings: boolean): string {
+  if (knowsMeetings) return "Hôm nay không có họp";
+  return schedule.knowsMeetings ? "Hôm nay chưa thấy buổi họp nào" : "Hôm nay lịch cá nhân trống";
+}
 
 function readFacts(health: Health, schedule: Schedule): Facts {
   const now = localMinuteOfDay(health.now);
@@ -160,13 +169,17 @@ function readFacts(health: Health, schedule: Schedule): Facts {
     currentEvent: events.find(({ start, end }) => start <= now && now < end) ?? null,
     nextEvent: events.find(({ start }) => start > now) ?? null,
   };
+  const missing = neverRead(schedule, health);
+  const knowsMeetings = schedule.knowsMeetings && !missing.has("work");
   return {
     ...hours,
     events,
     blocks: joinTouching(parts.map(({ whole, kind }) => ({ ...whole, kind }))),
     freeSlot: findFree(hours),
     meetingMinutes: meetingMinutes(parts),
-    knowsMeetings: schedule.knowsMeetings,
+    knowsMeetings,
+    emptyHeadline: describeEmpty(schedule, knowsMeetings),
+    hasUnread: missing.size > 0,
   };
 }
 
@@ -235,9 +248,9 @@ const describeBusy =
     };
   };
 
-function describeOpenEnd(headline: string, { freeSlot }: Facts): Wording {
+function describeOpenEnd(headline: string, { freeSlot, hasUnread }: Facts): Wording {
   if (!freeSlot) {
-    const advice = "Cả ngày trống, hợp để làm việc khó.";
+    const advice = hasUnread ? FREE_UNKNOWN : "Cả ngày trống, hợp để làm việc khó.";
     return { sentence: [`${headline}. ${advice}`], headline, advice };
   }
   const left = freeSlot.to - freeSlot.from;
@@ -249,12 +262,7 @@ function describeOpenEnd(headline: string, { freeSlot }: Facts): Wording {
   };
 }
 
-function describeNoEvents(facts: Facts): Wording {
-  return describeOpenEnd(
-    facts.knowsMeetings ? "Hôm nay không có họp" : "Hôm nay lịch cá nhân trống",
-    facts,
-  );
-}
+const describeNoEvents = (facts: Facts): Wording => describeOpenEnd(facts.emptyHeadline, facts);
 
 const describeDone = (facts: Facts): Wording =>
   describeOpenEnd(facts.meetingMinutes > 0 ? "Hôm nay hết họp rồi" : "Hôm nay hết lịch rồi", facts);
@@ -368,7 +376,7 @@ export function readWorkday(health: Health): Workday {
   const isWorking = state === "free" || state === "done" || state === "no-events";
   const freeSlot = isWorking ? facts.freeSlot : null;
   const canWork = freeSlot !== null && freeSlot.to - freeSlot.from >= SMALL_TASK_MINUTES;
-  const { blocks: _, ...shown } = facts;
+  const { blocks: _, emptyHeadline: _headline, hasUnread: _unread, ...shown } = facts;
   return {
     ...shown,
     ...WORDING[state](facts),

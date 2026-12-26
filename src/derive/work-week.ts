@@ -11,6 +11,7 @@ import {
   scheduleGap,
 } from "#app/derive/schedule.ts";
 import {
+  FREE_UNKNOWN,
   WORK_END,
   WORK_START,
   asSentence,
@@ -226,8 +227,6 @@ function describeAmount({ name, events, minutes }: Day): Pick<DayAhead, "amount"
   return { amount, label: `${name}, họp ${amount}` };
 }
 
-const FREE_UNKNOWN = "Có lịch chưa đọc được, nên chưa rõ lúc nào trống.";
-
 /** What is still known of a day while a work calendar was never read. */
 function describeAtLeast({ name, minutes }: Day): Wording & Pick<DayAhead, "amount" | "label"> {
   if (minutes === 0) return { ...describeUnread(name), text: FREE_UNKNOWN };
@@ -309,8 +308,9 @@ export type MeetingWeek = {
   readonly title: string;
   readonly minutes: string;
   readonly fill: number;
-  /** Null until the calendars cover four earlier weeks. */
   readonly usual: { readonly minutes: string; readonly at: number } | null;
+  /** Why there is no usual amount to compare with. */
+  readonly note: string | null;
 };
 
 function minutesInWeek(events: Events, monday: LocalDate): number {
@@ -320,12 +320,18 @@ function minutesInWeek(events: Events, monday: LocalDate): number {
   );
 }
 
-function weekTitle(minutes: number, usual: number | null): string {
+function weekTitle(minutes: number, usual: number | null, isMissingWork: boolean): string {
+  if (isMissingWork) return `Tuần này họp ít nhất ${duration(minutes)}`;
   if (usual === null) return `Tuần này họp ${duration(minutes)}`;
   const difference = minutes - usual;
   if (Math.abs(difference) < SAME_WEEK_MINUTES) return "Tuần này họp như mọi khi";
   const direction = difference > 0 ? "nhiều hơn" : "ít hơn";
   return `Tuần này họp ${direction} ${duration(Math.abs(difference))}`;
+}
+
+function weekNote(usual: number | null, isMissingWork: boolean): string | null {
+  if (isMissingWork) return "Có lịch chưa đọc được, nên chưa so được với mọi khi.";
+  return usual === null ? "Cần đủ bốn tuần trước đó để biết mức quen của bạn." : null;
 }
 
 function weekBar(minutes: number, usual: number | null): Pick<MeetingWeek, "fill" | "usual"> {
@@ -350,11 +356,13 @@ export function readMeetingWeek(health: Health): MeetingWeek | null {
   const earlier = Array.from({ length: USUAL_WEEKS }, (_, index) =>
     minutesInWeek(history.events, addDays(monday, -7 * (index + 1))),
   );
-  const usual = hasUsual ? (median(earlier) ?? 0) : null;
+  const isMissingWork = neverRead(readSchedule(health), health).has("work");
+  const usual = hasUsual && !isMissingWork ? (median(earlier) ?? 0) : null;
   if (minutes === 0 && !usual) return null;
   return {
-    title: weekTitle(minutes, usual),
+    title: weekTitle(minutes, usual, isMissingWork),
     minutes: duration(minutes),
+    note: weekNote(usual, isMissingWork),
     ...weekBar(minutes, usual),
   };
 }

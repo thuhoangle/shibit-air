@@ -86,10 +86,8 @@ function DaysCard({ ahead }: { readonly ahead: DaysAhead }) {
 const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
 
 function WeekCard({ week }: { readonly week: MeetingWeek }) {
-  const { title, minutes, fill, usual } = week;
-  if (!usual) {
-    return <Card title={title} note="Cần đủ bốn tuần trước đó để biết mức quen của bạn." />;
-  }
+  const { title, minutes, fill, usual, note } = week;
+  if (!usual) return <Card title={title} note={note} />;
   return (
     <Card title={title}>
       <div className="week-bar" aria-hidden="true">

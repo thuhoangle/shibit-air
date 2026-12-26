@@ -228,6 +228,15 @@ test("still knows the meetings, but no free time, while the personal calendar wa
   ]);
 });
 
+test("does not compare the week while a work calendar was never read", () => {
+  const blocked = { ...second, connection: { status: "blocked" as const } };
+  expect(readMeetingWeek(health({ calendars: [personal, work, blocked] }))).toMatchObject({
+    title: "Tuần này họp ít nhất 14\u00a0giờ",
+    usual: null,
+    note: "Có lịch chưa đọc được, nên chưa so được với mọi khi.",
+  });
+});
+
 test("a calendar that is off takes nothing away from the coming days", () => {
   const off = { ...second, isOn: false, connection: { status: "blocked" as const } };
   expect(readDaysAhead(health({ calendars: [personal, work, off] }))).toEqual(

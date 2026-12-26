@@ -305,6 +305,29 @@ test("does not claim a day without meetings when only the personal calendar is r
   expect(says(alone("14:00", []))).toContain("Hôm nay lịch cá nhân trống.");
 });
 
+test("does not deny meetings while one of two work calendars was never read", () => {
+  const second = { ...work, id: "second", connection: { status: "blocked" as const } };
+  const both = (clock: string, busyTimes: readonly BusyTime[] = []) =>
+    read({ calendars: [work, second], busyTimes, sampleNow: at(`${TODAY}T${clock}`) });
+  expect(says(both("08:00"))).toBe(
+    "Hôm nay chưa thấy buổi họp nào. Có lịch chưa đọc được, nên chưa rõ lúc nào trống.",
+  );
+  expect(says(both("18:00"))).toBe(
+    "Hôm nay chưa thấy buổi họp nào. Còn 30\u00a0phút, đủ cho một việc nhỏ.",
+  );
+  expect(says(both("20:00"))).toBe("Hết giờ làm rồi. Nghỉ ngơi thôi.");
+  expect(says(both("08:00", [busy("10:00", "11:00")]))).toBe(
+    "Buổi họp đầu tiên lúc 10:00. Hôm nay họp 1\u00a0giờ.",
+  );
+});
+
+test("does not call the whole day free while the personal calendar was never read", () => {
+  const calendars = [{ ...personal, connection: { status: "blocked" as const } }, work];
+  expect(says(read({ calendars, busyTimes: [], sampleNow: at(`${TODAY}T08:00`) }))).toBe(
+    "Hôm nay không có họp. Có lịch chưa đọc được, nên chưa rõ lúc nào trống.",
+  );
+});
+
 test("says once what is the same for two calendars", () => {
   const failing = { status: "failing", lastSyncAt: at(`${TODAY}T10:00`) } as const;
   const twoWith = (connection: CalendarSource["connection"]) =>
