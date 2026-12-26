@@ -1,6 +1,8 @@
+import type { TokenResponse } from "google-health/token.ts";
 import { DAY_MINUTES, MINUTE_MS } from "tinh-toan/time.ts";
 import { CALENDAR_DAYS_AHEAD } from "#shared/calendar-window.ts";
-import type { BusyTime, CalendarSource } from "#shared/snapshot.ts";
+import type { BusyTime, CalendarSource, Snapshot } from "#shared/snapshot.ts";
+import { CalendarError, withDeadline } from "#worker/calendar-request.ts";
 import {
   type BusyStretch,
   type CalendarRead,
@@ -9,13 +11,14 @@ import {
   recordCalendar,
 } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
-import { logFailure, requestAccessToken, statusAfter } from "#worker/google-access.ts";
+import { type Day, type EventNames, UNKNOWN_NAMES, readEventNames } from "#worker/event-names.ts";
+import { logFailure, requestAccess, statusAfter } from "#worker/google-access.ts";
 import { toConnection } from "#worker/health-connection.ts";
+import { nameStretch } from "#worker/name-stretch.ts";
 
 const FREE_BUSY_URL = "https://www.googleapis.com/calendar/v3/freeBusy";
 const DAY_MS = DAY_MINUTES * MINUTE_MS;
 const DAYS_BACK = 35;
-const TIMEOUT_MS = 4000;
 
 type FreeBusyCalendar = {
   readonly errors?: readonly unknown[];
@@ -27,28 +30,6 @@ export type CalendarReading = {
   readonly calendars: readonly CalendarSource[];
   readonly busyTimes: readonly BusyTime[];
 };
-
-class CalendarError extends Error {
-  constructor(kind: string) {
-    super(kind);
-    this.name = `CalendarError ${kind}`;
-  }
-}
-
-async function withDeadline<T>(ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
-  const expired = Promise.withResolvers<never>();
-  const timer = setTimeout(() => {
-    const error = new CalendarError("timeout");
-    controller.abort(error);
-    expired.reject(error);
-  }, ms);
-  try {
-    return await Promise.race([run(controller.signal), expired.promise]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const isUnknown = ({ errors = [], busy }: FreeBusyCalendar): boolean => errors.length > 0 || !busy;
 
@@ -78,11 +59,10 @@ async function queryBusy(accessToken: string, now: number, signal: AbortSignal) 
   return toStretches((await response.json()) as FreeBusy);
 }
 
-async function refresh(config: Config, stored: StoredCalendar, now: number): Promise<CalendarRead> {
-  const owner = { userId: stored.userId, purpose: stored.id };
+async function refresh(access: Promise<TokenResponse>, now: number): Promise<CalendarRead> {
   try {
-    const busyTimes = await withDeadline(TIMEOUT_MS, async (signal) =>
-      queryBusy(await requestAccessToken(config, owner, stored.sealedToken), now, signal),
+    const busyTimes = await withDeadline(async (signal) =>
+      queryBusy((await access).access_token, now, signal),
     );
     return { status: "ok", lastSyncAt: now, busyTimes };
   } catch (error) {
@@ -91,20 +71,47 @@ async function refresh(config: Config, stored: StoredCalendar, now: number): Pro
   }
 }
 
+type ReadCalendar = { readonly calendar: StoredCalendar; readonly names: EventNames };
+
 /** A calendar that cannot be read keeps the times of its last successful read. */
 async function readOne(
   config: Config,
   stored: StoredCalendar,
   now: number,
-): Promise<StoredCalendar | null> {
-  if (!stored.isOn || stored.status === "sign-in-expired") return stored;
-  return recordCalendar(config.DB, stored, await refresh(config, stored, now));
+  namesOf: Day | null,
+): Promise<ReadCalendar | null> {
+  if (!stored.isOn || stored.status === "sign-in-expired") {
+    return { calendar: stored, names: UNKNOWN_NAMES };
+  }
+  const { userId, id, sealedToken } = stored;
+  const access = requestAccess(config, { userId, purpose: id }, sealedToken);
+  const [read, names] = await Promise.all([
+    refresh(access, now),
+    namesOf ? readEventNames(access, namesOf) : UNKNOWN_NAMES,
+  ]);
+  // Last, so that a switch-off or another account connected during either read is seen here.
+  const calendar = await recordCalendar(config.DB, stored, read);
+  const isSame = calendar?.isOn && calendar.sealedToken === sealedToken;
+  return calendar && { calendar, names: isSame ? names : UNKNOWN_NAMES };
+}
+
+async function readAll(
+  config: Config,
+  userId: string,
+  now: number,
+  namesOf: Day | null,
+): Promise<ReadCalendar[]> {
+  const stored = await listCalendars(config.DB, userId);
+  const reads = await Promise.all(
+    stored.map((calendar) => readOne(config, calendar, now, namesOf)),
+  );
+  return reads.filter((read) => read !== null);
 }
 
 function toSource({ id, label, isOn, status, lastSyncAt }: StoredCalendar): CalendarSource {
   const connection =
     status === "blocked" ? ({ status } as const) : toConnection({ status, lastSyncAt });
-  return { id, label, isOn, connection };
+  return { id, label, isOn, connection, areNamesAllowed: null };
 }
 
 function toReading(stored: readonly StoredCalendar[]): CalendarReading {
@@ -123,9 +130,30 @@ export async function readCalendars(
   userId: string,
   now: number,
 ): Promise<CalendarReading> {
-  const stored = await listCalendars(config.DB, userId);
-  const reads = await Promise.all(stored.map((calendar) => readOne(config, calendar, now)));
-  return toReading(reads.filter((calendar) => calendar !== null));
+  const reads = await readAll(config, userId, now, null);
+  return toReading(reads.map(({ calendar }) => calendar));
+}
+
+/** Only for the answer to the person who owns the calendars: it holds the names of their events. */
+export async function readNamedCalendars(
+  config: Config,
+  userId: string,
+  now: number,
+  day: Day,
+): Promise<CalendarReading & Pick<Snapshot, "namedTimes">> {
+  const reads = await readAll(config, userId, now, day);
+  return {
+    ...toReading(reads.map(({ calendar }) => calendar)),
+    calendars: reads.map(({ calendar, names }) => ({
+      ...toSource(calendar),
+      areNamesAllowed: names.areAllowed,
+    })),
+    namedTimes: reads.flatMap(({ calendar: { id, busyTimes }, names }) =>
+      busyTimes
+        .flatMap((stretch) => nameStretch(stretch, names.events))
+        .map((piece) => ({ sourceId: id, ...piece })),
+    ),
+  };
 }
 
 /** The times of the last read, without asking Google. */

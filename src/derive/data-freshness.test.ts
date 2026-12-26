@@ -14,6 +14,7 @@ const work = (connection: CalendarSource["connection"], isOn = true): CalendarSo
   label: "work",
   isOn,
   connection,
+  areNamesAllowed: true,
 });
 const card = (healthConnection: Connection, calendars: readonly CalendarSource[] = []) =>
   readDataFreshness(readHealth({ ...sample, healthConnection, calendars }, 0));

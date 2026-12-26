@@ -13,6 +13,7 @@ const calendar = (change: Partial<CalendarSource> = {}): CalendarSource => ({
   label: "personal",
   isOn: true,
   connection: { status: "ok", lastSyncAt: NOW },
+  areNamesAllowed: true,
   ...change,
 });
 const viewOf = (...calendars: CalendarSource[]) => calendarsView(healthWith({ calendars }));
@@ -65,6 +66,22 @@ test("offers to sign in again when the sign-in expired or reading fails", () => 
     );
   }
   expect(viewOf(calendar()).rows[0]).toMatchObject({ reconnect: null, state: "Đọc lúc 14:12" });
+});
+
+test("says when a calendar gives busy times only, and offers to allow names", () => {
+  const [row] = viewOf(calendar({ areNamesAllowed: false })).rows;
+  expect(row).toMatchObject({
+    state: "Đọc lúc 14:12, chỉ giờ bận",
+    reconnect: { label: "Hiện tên việc", href: "/api/connect/calendar?id=a" },
+  });
+  const claims = [
+    calendar({ areNamesAllowed: null }),
+    calendar({ areNamesAllowed: false, isOn: false }),
+  ].map((item) => viewOf(item).rows[0]);
+  expect(claims).toMatchObject([
+    { state: "Đọc lúc 14:12", reconnect: null },
+    { state: "Đang tắt", reconnect: null },
+  ]);
 });
 
 test("has nothing to connect or disconnect in the sample", () => {

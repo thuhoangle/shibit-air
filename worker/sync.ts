@@ -3,7 +3,7 @@ import { countHeartRate, saveDays } from "google-health/worker/store.ts";
 import { readDays } from "google-health/worker/sync.ts";
 import { readBand } from "#worker/band.ts";
 import { type Config, isInvited } from "#worker/config.ts";
-import { logFailure, requestAccessToken, statusAfter } from "#worker/google-access.ts";
+import { logFailure, requestAccess, statusAfter } from "#worker/google-access.ts";
 import {
   type HealthConnection,
   type SyncOutcome,
@@ -18,8 +18,8 @@ async function copyDays(
   now: Date,
 ): Promise<SyncOutcome> {
   const { userId, sealedToken } = connection;
-  const [accessToken, stored] = await Promise.all([
-    requestAccessToken(config, { userId, purpose: "health" }, sealedToken),
+  const [{ access_token: accessToken }, stored] = await Promise.all([
+    requestAccess(config, { userId, purpose: "health" }, sealedToken),
     countHeartRate(config.DB, userId),
   ]);
   const request = createRequest(accessToken);
