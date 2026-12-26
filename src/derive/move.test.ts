@@ -71,11 +71,11 @@ test("tells no steps yet, goal reached and no record apart", () => {
   expect(readSteps(health(missing)).note).toContain("Google Health");
 });
 
-test("uses the daily total and says so when there are no hourly steps", () => {
+test("uses the daily total when there are no hourly steps", () => {
   const steps = readSteps(health({ hourlySteps: null }));
   expect(plainText(steps.sentence)).toContain("4.212 bước");
   expect(steps.chart).toBeNull();
-  expect(steps.note).toContain("theo từng giờ");
+  expect(steps.note).toBeNull();
 });
 
 test("keeps every point inside the drawing on a very active or very late day", () => {
