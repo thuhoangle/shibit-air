@@ -11,7 +11,7 @@ import {
 import { type ChartPoint, type StepChart, readSteps } from "#app/derive/move.ts";
 import { STEP_GOAL } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
-import { type Point, smoothPath } from "#app/ui/curve.ts";
+import { type Point, smoothPath, smoothPathHeight } from "#app/ui/curve.ts";
 import { BikeIcon, MoveIcon, NextIcon, RunIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
@@ -24,6 +24,8 @@ const WIDTH = 342;
 const FLOOR = 156;
 const RISE = 136;
 const LABEL_ROOM = 56;
+/** The goal label and the dot beside it. */
+const GOAL_LABEL_ROOM = 72;
 const BIGGEST_DAY = 35;
 const COLUMN = 45.4;
 
@@ -77,6 +79,7 @@ function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: Ch
   );
   const [, goalY] = place({ minute: 0, steps: STEP_GOAL });
   const goal = wholeNumber(STEP_GOAL);
+  const isMetEarly = smoothPathHeight(points, Math.min(GOAL_LABEL_ROOM, endX)) <= goalY;
   return (
     <svg
       role="img"
@@ -86,7 +89,7 @@ function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: Ch
     >
       <path className="step-area" d={`${trail}V${FLOOR}H0Z`} />
       <path className="step-goal" d={`M0 ${goalY.toFixed(1)}H342`} />
-      <text x="0" y={goalY - 8}>
+      <text x={isMetEarly ? WIDTH : 0} y={goalY - 8} textAnchor={isMetEarly ? "end" : "start"}>
         Đủ {goal}
       </text>
       {chart.usual && <path className="step-usual" d={smoothPath(chart.usual.map(place))} />}
