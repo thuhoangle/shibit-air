@@ -35,6 +35,24 @@ test("comparing starts the day after the fourteenth night", () => {
   expect(readLearning(healthWith(0))?.progress).toBe("Đã có 0 trên 14 ngày");
 });
 
+test("a night too old for the next comparison is not counted once last night is in", () => {
+  const recent = nights.slice(-13);
+  const [first] = recent;
+  if (!first) throw new Error("the sample has no nights");
+  const shift = Date.parse("2026-11-25") - Date.parse(first.id.slice(4));
+  const move = (stamp: typeof first.start) => ({ ...stamp, at: stamp.at + shift });
+  const oldest = {
+    ...first,
+    id: "mau-2026-11-25",
+    start: move(first.start),
+    end: move(first.end),
+  };
+  const progress = (sleep: typeof nights) =>
+    readLearning(readHealth({ ...sample, sleep }, 0))?.progress;
+  expect(progress([oldest, ...recent])).toBe("Đã có 13 trên 14 ngày");
+  expect(progress([oldest, ...recent.slice(0, -1)])).toBe("Đã có 13 trên 14 ngày");
+});
+
 test("names the latest night by its morning and compares its stages", () => {
   const past = nights.filter(({ id }) => !id.startsWith(`mau-${TODAY}`));
   expect(readLatestNight(readHealth({ ...sample, sleep: past }, 0))).toEqual({
