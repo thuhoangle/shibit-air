@@ -18,7 +18,7 @@
 }
 [data-theme="sleep"] .hero {
   position: relative;
-  min-height: 380px;
+  min-height: calc(336px - var(--header-top));
   padding-bottom: 40px;
 }
 /* Measured from the end of the hero, so the dawn stays under it however tall the text makes it. */
@@ -26,7 +26,7 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 -256px;
+  inset: calc(-44px - var(--header-top)) 0 -256px;
   background:
     radial-gradient(
       300px 90px at 72% calc(100% - 174px),
@@ -37,7 +37,7 @@
     linear-gradient(
       180deg,
       #15162f 0,
-      #262a66 calc(212px + max(4px, env(safe-area-inset-top))),
+      #262a66 calc(212px + var(--header-top)),
       #3f4595 calc(100% - 334px),
       #5c57a6 calc(100% - 264px),
       #c79bbd calc(100% - 212px),
