@@ -8,7 +8,7 @@ import {
   readMeetingSleep,
   readMeetingWeek,
 } from "#app/derive/work-week.ts";
-import { type Workday, readSlots, readWorkday } from "#app/derive/work.ts";
+import { type Workday, meetingTotal, readSlots, readWorkday } from "#app/derive/work.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { SlotRow } from "#app/screens/work/slot-row.tsx";
 import { SlotWords } from "#app/screens/work/slot-words.tsx";
@@ -16,7 +16,6 @@ import { SunArc } from "#app/screens/work/sun-arc.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
 import { SentenceView } from "#app/ui/sentence.tsx";
-import { duration } from "#shared/format.ts";
 import "#app/styles/work.css";
 
 const TALLEST_BAR = 80;
@@ -148,7 +147,7 @@ const settingsLabel = ({ state }: Workday): string =>
 
 export function WorkScreen({ health }: ScreenProps) {
   const day = readWorkday(health);
-  const total = day.meetingMinutes > 0 ? `Họp ${duration(day.meetingMinutes)}` : null;
+  const total = day.meetingMinutes > 0 ? `Họp ${meetingTotal(day)}` : null;
   return (
     <Screen
       title="Công việc"
