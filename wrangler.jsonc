@@ -6,7 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "triggers": { "crons": ["7 * * * *", "22 * * * *"] },
+  "triggers": { "crons": ["7 * * * *", "2,17,32,47 * * * *"] },
   "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   // ACCESS_TEAM_DOMAIN is the full origin, https://<team>.cloudflareaccess.com. DEV_USER stays empty:
   // .dev.vars can only override names listed here, and production builds do not read it.
@@ -15,7 +15,6 @@
     "required": ["ALLOWED_EMAILS", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TOKEN_KEY", "PUSH_KEY"]
   },
   "d1_databases": [
-    // Local placeholder; `wrangler d1 create` gives the real id at deploy time.
-    { "binding": "DB", "database_name": "shibit-air", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "shibit-air", "database_id": "48609810-a14b-473b-8fb0-703864a72b54" }
   ]
 }

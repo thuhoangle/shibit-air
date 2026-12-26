@@ -171,3 +171,14 @@
   background: var(--accent);
   color: #ffffff;
 }
+
+@media (max-width: 359px) {
+  .vital {
+    padding: 16px 10px;
+  }
+  .vital-head,
+  .vital-usual {
+    font-size: 12px;
+    letter-spacing: -0.3px;
+  }
+}

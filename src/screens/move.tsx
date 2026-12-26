@@ -11,7 +11,7 @@ import {
 import { type ChartPoint, type StepChart, readSteps } from "#app/derive/move.ts";
 import { STEP_GOAL } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
-import { type Point, smoothPath } from "#app/ui/curve.ts";
+import { type Point, smoothPath, smoothPathHeight } from "#app/ui/curve.ts";
 import { BikeIcon, MoveIcon, NextIcon, RunIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { Card, Screen } from "#app/ui/screen.tsx";
@@ -24,6 +24,9 @@ const WIDTH = 342;
 const FLOOR = 156;
 const RISE = 136;
 const LABEL_ROOM = 56;
+/** The goal label and the dot beside it. */
+const GOAL_LABEL_ROOM = 72;
+const GOAL_LABEL_RISE = 32;
 const BIGGEST_DAY = 35;
 const COLUMN = 45.4;
 
@@ -63,6 +66,18 @@ function stepsAt(trail: readonly ChartPoint[], minute: number): number {
   return before.steps + (after.steps - before.steps) * share;
 }
 
+/** Above the goal line at the left, unless the trail runs there. */
+function placeGoalLabel(points: readonly Point[], goalY: number) {
+  const [endX] = points.at(-1) ?? [0];
+  const heightAt = (x: number) => smoothPathHeight(points, Math.min(x, endX));
+  const above = goalY - 8;
+  if (heightAt(GOAL_LABEL_ROOM) > goalY) return { x: 0, y: above, textAnchor: "start" } as const;
+  const rightRoom = WIDTH - GOAL_LABEL_ROOM;
+  const isRightFree = endX < rightRoom || heightAt(rightRoom) < goalY - GOAL_LABEL_RISE;
+  if (isRightFree) return { x: WIDTH, y: above, textAnchor: "end" } as const;
+  return { x: GOAL_LABEL_ROOM + 12, y: goalY + 20, textAnchor: "start" } as const;
+}
+
 function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: ChartPoint }) {
   const place = ({ minute, steps }: ChartPoint): Point => [
     ((minute - chart.from) / (chart.to - chart.from)) * WIDTH,
@@ -86,9 +101,7 @@ function StepDrawing({ chart, at }: { readonly chart: StepChart; readonly at: Ch
     >
       <path className="step-area" d={`${trail}V${FLOOR}H0Z`} />
       <path className="step-goal" d={`M0 ${goalY.toFixed(1)}H342`} />
-      <text x="0" y={goalY - 8}>
-        Đủ {goal}
-      </text>
+      <text {...placeGoalLabel(points, goalY)}>Đủ {goal}</text>
       {chart.usual && <path className="step-usual" d={smoothPath(chart.usual.map(place))} />}
       <path className="step-trail" d={trail} />
       <circle className="step-dot" cx={dotX} cy={dotY} r="8" />

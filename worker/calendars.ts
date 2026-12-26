@@ -107,6 +107,17 @@ function toSource({ id, label, isOn, status, lastSyncAt }: StoredCalendar): Cale
   return { id, label, isOn, connection };
 }
 
+function toReading(stored: readonly StoredCalendar[]): CalendarReading {
+  return {
+    calendars: stored.map(toSource),
+    busyTimes: stored
+      .flatMap(({ id, busyTimes }) =>
+        busyTimes.map(([start, end]) => ({ sourceId: id, start, end, title: null })),
+      )
+      .toSorted((a, b) => a.start - b.start),
+  };
+}
+
 export async function readCalendars(
   config: Config,
   userId: string,
@@ -114,13 +125,9 @@ export async function readCalendars(
 ): Promise<CalendarReading> {
   const stored = await listCalendars(config.DB, userId);
   const reads = await Promise.all(stored.map((calendar) => readOne(config, calendar, now)));
-  const read = reads.filter((calendar) => calendar !== null);
-  return {
-    calendars: read.map(toSource),
-    busyTimes: read
-      .flatMap(({ id, busyTimes }) =>
-        busyTimes.map(([start, end]) => ({ sourceId: id, start, end, title: null })),
-      )
-      .toSorted((a, b) => a.start - b.start),
-  };
+  return toReading(reads.filter((calendar) => calendar !== null));
 }
+
+/** The times of the last read, without asking Google. */
+export const storedCalendars = async (config: Config, userId: string): Promise<CalendarReading> =>
+  toReading(await listCalendars(config.DB, userId));

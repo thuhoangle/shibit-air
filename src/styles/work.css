@@ -318,3 +318,9 @@
 .sleep-bar.other {
   background: var(--work-other);
 }
+
+@media (max-width: 359px) {
+  .days button > :first-child {
+    font-size: 12px;
+  }
+}

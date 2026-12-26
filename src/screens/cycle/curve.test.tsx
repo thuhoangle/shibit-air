@@ -28,3 +28,20 @@ test("the dot stays on the line when a shorter cycle follows a late day", () => 
   expect(Number(dot?.getAttribute("cx"))).toBeLessThan(390);
   expect(dot?.getAttribute("cy")).toBe("60");
 });
+
+test.each([
+  [28, 1],
+  [28, 28],
+  [45, 45],
+])("in a cycle of %i days the dot of day %i is whole", (days, day) => {
+  const { container } = render(<CycleCurve curve={curveOf(days, day)} phase="before" />);
+  const x = Number(container.querySelector(".cycle-dot")?.getAttribute("cx"));
+  expect(x).toBeGreaterThanOrEqual(12.5);
+  expect(x).toBeLessThanOrEqual(390 - 12.5);
+});
+
+test("the dot of the last day keeps the height of that day", () => {
+  const curve = { ...curveOf(45, 45), heights: [...Array.from({ length: 44 }, () => 90), 40] };
+  const { container } = render(<CycleCurve curve={curve} phase="before" />);
+  expect(Number(container.querySelector(".cycle-dot")?.getAttribute("cy"))).toBeCloseTo(40);
+});

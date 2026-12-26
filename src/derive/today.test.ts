@@ -103,7 +103,7 @@ test("does not call a night unusual before there is a usual", () => {
 });
 
 test("keeps a gap in the vital chart for a night without a reading", () => {
-  const area = { nights: 7, left: 8, right: 143, bandTop: 100, bandHeight: 36 };
+  const area = { nights: 7, left: 8, right: 143, bandTop: 100, bandHeight: 36, lowest: 142 };
   const daily = {
     ...sample.daily,
     restingHeartRate: sample.daily.restingHeartRate.filter(({ date }) => date !== "2026-12-22"),
