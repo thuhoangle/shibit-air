@@ -12,7 +12,7 @@ import { type Health, median } from "#app/derive/health.ts";
 import type { NightDetail, StageName } from "#shared/snapshot.ts";
 
 export const MINIMUM_NIGHTS = 14;
-const COMPARED_NIGHTS = 30;
+export const COMPARED_NIGHTS = 30;
 export const NOON = 720;
 
 /** Counts from noon, so 23:30 and 0:30 are an hour apart. */

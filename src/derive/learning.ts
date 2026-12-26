@@ -1,5 +1,6 @@
+import { addDays } from "tinh-toan/time.ts";
 import { type Health, lastSleep } from "#app/derive/health.ts";
-import { MINIMUM_NIGHTS, settledNights } from "#app/derive/sleep-usual.ts";
+import { COMPARED_NIGHTS, MINIMUM_NIGHTS, settledNights } from "#app/derive/sleep-usual.ts";
 
 export type Learning = {
   readonly have: number;
@@ -9,10 +10,13 @@ export type Learning = {
 
 /** The first two weeks, when there is no usual to compare with. Null once there is one. */
 export function readLearning(health: Health): Learning | null {
-  const before = settledNights(health).length;
-  if (before >= MINIMUM_NIGHTS) return null;
+  const before = settledNights(health);
+  if (before.length >= MINIMUM_NIGHTS) return null;
   const last = health.nightOn(health.today);
-  const have = before + (last && !last.provisional ? 1 : 0);
+  // Once last night is in, the oldest night compared with it is too old for the next one.
+  const oldest = addDays(health.today, -COMPARED_NIGHTS);
+  const kept = last ? before.filter(({ date }) => date !== oldest) : before;
+  const have = kept.length + (last && !last.provisional ? 1 : 0);
   return { have, need: MINIMUM_NIGHTS, progress: `Đã có ${have} trên ${MINIMUM_NIGHTS} ngày` };
 }
 
