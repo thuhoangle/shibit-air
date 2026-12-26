@@ -1,4 +1,4 @@
-import { type CycleSummary, readCycle } from "#app/derive/cycle.ts";
+import { type CycleSummary, type NextRange, daysLeft, readCycle } from "#app/derive/cycle.ts";
 import type { Health } from "#app/derive/health.ts";
 import { type Point, smoothPath, smoothPathHeight } from "#app/ui/curve.ts";
 import { shortDate } from "#shared/format.ts";
@@ -20,8 +20,15 @@ const WAVE: readonly Point[] = [
 const WAVE_WIDTH = 150;
 export const WAVE_PATH = smoothPath(WAVE);
 
-function noteFor({ lateDays, isFirstGuess, nextStart, range }: CycleSummary): string {
-  if (range && lateDays === 0) return `Kỳ tới ${shortDate(range.from)} đến ${shortDate(range.to)}`;
+function noteForRange(day: number, range: NextRange): string {
+  const left = daysLeft(day, range);
+  if (left === "only-today") return "Kỳ tới có thể là hôm nay";
+  const from = left === "all" ? shortDate(range.from) : "từ nay";
+  return `Kỳ tới ${from} đến ${shortDate(range.to)}`;
+}
+
+function noteFor({ day, lateDays, isFirstGuess, nextStart, range }: CycleSummary): string {
+  if (range && lateDays === 0) return noteForRange(day, range);
   if (lateDays === 0) return `Kỳ tới khoảng ${shortDate(nextStart)}`;
   return isFirstGuess ? "Chưa đủ số để đoán kỳ tới" : `Trễ ${lateDays} ngày so với mọi khi`;
 }

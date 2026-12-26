@@ -37,6 +37,12 @@ export function unreadFrom({ connection }: CalendarSource, { zone }: Clock): Loc
   return localDate(zone.stampAt(readUntil));
 }
 
+/** Kinds with a calendar that is on but was never read, so its events are missing on every day. */
+export function neverRead({ problems }: Schedule, clock: Clock): ReadonlySet<CalendarLabel> {
+  const sources = problems.filter((source) => unreadFrom(source, clock) === null);
+  return new Set(sources.map(({ label }) => label));
+}
+
 /** Whether the calendars can answer for the whole of `date`. */
 export const isCovered = (schedule: Schedule, date: LocalDate): boolean =>
   schedule.unreadFrom !== null && date < schedule.unreadFrom;

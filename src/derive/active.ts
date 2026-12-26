@@ -7,6 +7,7 @@ import {
   oneDecimal,
   shortWeekday,
   duration,
+  wholeNumber,
   weekdayIndex,
   weekdayName,
 } from "#shared/format.ts";
@@ -50,7 +51,7 @@ export function readActiveWeek({ snapshot, today }: Health): ActiveWeek | null {
     goal: ACTIVE_GOAL,
     days,
     title: left > 0 ? `Còn ${duration(left)} là đủ tuần này` : "Tuần này vận động đủ rồi",
-    note: `${total} trên ${ACTIVE_GOAL} phút vận động.${gap}`,
+    note: `${wholeNumber(total)} trên ${ACTIVE_GOAL} phút vận động.${gap}`,
   };
 }
 
