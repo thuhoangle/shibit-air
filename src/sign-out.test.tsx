@@ -38,10 +38,11 @@ function press(answer: Answer) {
 const always = (status: number) => () => new Response(null, { status });
 const targets = () => asked.map(({ target }) => target);
 
+const toJSON = () => ({ keys: { p256dh: "p", auth: "a" } });
+
 /** A phone that already gets notices. */
 function givePhoneNotices(unsubscribe: () => Promise<boolean> = async () => true) {
   const forget = vi.fn(unsubscribe);
-  const toJSON = () => ({ keys: { p256dh: "p", auth: "a" } });
   const subscription = { endpoint: ENDPOINT, toJSON, unsubscribe: forget };
   const registration = { pushManager: { getSubscription: async () => subscription } };
   vi.stubGlobal("PushManager", vi.fn());
