@@ -237,6 +237,9 @@ test.each([
   expect(saveSettings).toHaveBeenLastCalledWith({ [key]: before });
 });
 
+const button = (name: string) => screen.getByRole("button", { name });
+const isAtEnd = (name: string) => button(name).getAttribute("aria-disabled") === "true";
+
 test.each([
   ["targetMinutes", "min", "Bớt ngủ", "Thêm ngủ"],
   ["targetMinutes", "max", "Thêm ngủ", "Bớt ngủ"],
@@ -251,8 +254,6 @@ test.each([
     const sample = createSample();
     return { ...sample, settings: { ...sample.settings, [key]: beforeLimit } };
   });
-  const button = (name: string) => screen.getByRole("button", { name });
-  const isAtEnd = (name: string) => button(name).getAttribute("aria-disabled") === "true";
   button(outward).focus();
   expect(isAtEnd(outward)).toBe(false);
   fireEvent.click(button(outward));
