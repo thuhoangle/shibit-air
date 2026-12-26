@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { exportJWK, generateKeyPair } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { addCalendar } from "#worker/calendar-store.ts";
+import { addCalendar, reconnectCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
 import {
   ANNA,
@@ -280,4 +280,30 @@ test("neither asks a calendar that is off nor keeps names that arrive after it",
   const calls = stubGoogle();
   await expectNothing();
   expect(calls).toEqual([]);
+});
+
+test("drops names of the old account when the calendar is reconnected during the read", async () => {
+  const { config } = await connected();
+  stubGoogle();
+  const id = (await snapshotOf(ANNA, config)).calendars[0]?.id ?? "";
+  const newAccount = {
+    calendars: [{ areNamesAllowed: false }],
+    busyTimes: [{ start: Date.parse(at("10:00")) }],
+    namedTimes: [],
+  };
+  let during: unknown;
+  stubGoogle({
+    events: async () => {
+      await reconnectCalendar(config, ANNA, id, "token of another account");
+      stubGoogle({ scope: BUSY_SCOPE, busy: [span("10:00", "11:00")] });
+      during = await snapshotOf(ANNA, config);
+      return { items: [event("09:00", "11:00")] };
+    },
+  });
+  const after = await snapshotOf(ANNA, config);
+  expect(during).toMatchObject(newAccount);
+  expect(after).toMatchObject({
+    ...newAccount,
+    calendars: [{ areNamesAllowed: null }],
+  });
 });

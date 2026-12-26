@@ -89,9 +89,10 @@ async function readOne(
     refresh(access, now),
     namesOf ? readEventNames(access, namesOf) : UNKNOWN_NAMES,
   ]);
-  // Last, so that a switch-off during either read is seen here.
+  // Last, so that a switch-off or another account connected during either read is seen here.
   const calendar = await recordCalendar(config.DB, stored, read);
-  return calendar && { calendar, names: calendar.isOn ? names : UNKNOWN_NAMES };
+  const isSame = calendar?.isOn && calendar.sealedToken === sealedToken;
+  return calendar && { calendar, names: isSame ? names : UNKNOWN_NAMES };
 }
 
 async function readAll(
