@@ -522,8 +522,8 @@ button .faces {
   right: calc((var(--columns) - 1 - var(--column)) * 100% / var(--columns));
   border-radius: 28px;
   background: var(--glass-drop);
-  --lead: 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  --trail: 440ms cubic-bezier(0.3, 1.32, 0.5, 1);
+  --lead: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --trail: 560ms cubic-bezier(0.3, 1.32, 0.5, 1);
 }
 .tab-drop.right {
   transition:
