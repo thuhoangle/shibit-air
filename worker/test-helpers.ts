@@ -1,26 +1,19 @@
-import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { vi } from "vitest";
 import type { Snapshot } from "#shared/snapshot.ts";
 import type { Config } from "#worker/config.ts";
 import { createFakeD1 } from "#worker/fake-d1.ts";
 import worker from "#worker/index.ts";
+import { openSession } from "#worker/session.ts";
 
 export const ORIGIN = "https://app.example.test";
-export const TEAM = "https://team.cloudflareaccess.com";
-export const AUDIENCE = "app-audience";
 export const ANNA = "anna@example.test";
 export const BINH = "binh@example.test";
-
-const accessKeys = await generateKeyPair("RS256", { extractable: true });
-const publicKey = { ...(await exportJWK(accessKeys.publicKey)), kid: "key-1", alg: "RS256" };
 
 export function createApp(overrides: Partial<Config> = {}) {
   const { db, sqlite } = createFakeD1();
   const config = {
     DB: db,
     DATA_SOURCE: "real",
-    ACCESS_TEAM_DOMAIN: TEAM,
-    ACCESS_AUD: AUDIENCE,
     DEV_USER: "",
     ALLOWED_EMAILS: `Anna@example.test, ${BINH}`,
     GOOGLE_CLIENT_ID: "client-id",
@@ -32,22 +25,10 @@ export function createApp(overrides: Partial<Config> = {}) {
   return { config, sqlite };
 }
 
-type TokenOptions = {
-  readonly key?: CryptoKey;
-  readonly issuer?: string;
-  readonly audience?: string;
-  readonly expiresAt?: number;
-};
-
-export function signAccessToken(claims: object, options: TokenOptions = {}): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({ ...claims })
-    .setProtectedHeader({ alg: "RS256", kid: "key-1" })
-    .setIssuer(options.issuer ?? TEAM)
-    .setAudience(options.audience ?? AUDIENCE)
-    .setIssuedAt(now)
-    .setExpirationTime(options.expiresAt ?? now + 600)
-    .sign(options.key ?? accessKeys.privateKey);
+/** What a browser sends back once this person has signed in. */
+export async function sessionOf(email: string, config: Config): Promise<string> {
+  const [pair = ""] = (await openSession(config.DB, email)).split(";");
+  return pair;
 }
 
 export function send(config: Config, request: Request): Promise<Response> {
@@ -63,7 +44,7 @@ export async function callAs(
   { body, origin = ORIGIN }: CallOptions = {},
 ): Promise<Response> {
   const [method = "GET", path = ""] = target.split(" ");
-  const headers = new Headers({ "Cf-Access-Jwt-Assertion": await signAccessToken({ email }) });
+  const headers = new Headers({ Cookie: await sessionOf(email, config) });
   if (origin !== null) headers.set("Origin", origin);
   const text = typeof body === "string" ? body : JSON.stringify(body);
   const init = { method, headers, ...(body === undefined ? {} : { body: text }) };
@@ -87,7 +68,6 @@ export function stubNetwork(replies: Readonly<Record<string, Reply>> = {}): Outg
   const calls: Outgoing[] = [];
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(input);
-    if (url.href === `${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [publicKey] });
     calls.push({ url, init });
     const start = Object.keys(replies)
       .toSorted((a, b) => b.length - a.length)

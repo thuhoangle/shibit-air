@@ -227,19 +227,41 @@ test("a server error is not called a lost network", async () => {
   expect(problem(offline)).toBeNull();
 });
 
-test("a sign-in the server cannot check is not taken as losing access", async () => {
+const signInLink = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+
+test("someone who is not signed in is asked to, and not told they lost access", async () => {
   render(<App />);
   await read().answer(new Response(null, { status: 401 }));
   expect(screen.queryByText(/chưa được mời/)).toBeNull();
-  expect(screen.getByText("App đã hết hạn đăng nhập.")).toBeTruthy();
+  expect(screen.getByText("Đăng nhập để xem số của bạn.")).toBeTruthy();
+  expect(signInLink("Đăng nhập bằng Google")).toBe("/api/login");
 });
 
-test("an expired app sign-in asks to sign in again", async () => {
+test.each([
+  ["not-ready", "App chưa sẵn sàng để đăng nhập.", "Đăng nhập bằng Google"],
+  ["unfinished", "Chưa đăng nhập được. Thử lại nhé.", "Đăng nhập bằng Google"],
+  ["not-invited", "Tài khoản này chưa được mời vào app.", "Chọn tài khoản khác"],
+  ["something-else", "Đăng nhập để xem số của bạn.", "Đăng nhập bằng Google"],
+])("a sign-in that ended with %s says why", async (failure, words, button) => {
+  window.history.replaceState(null, "", `/?dang-nhap=${failure}`);
+  render(<App />);
+  await read().answer(new Response(null, { status: 401 }));
+  window.history.replaceState(null, "", "/");
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(signInLink(button)).toBe("/api/login");
+});
+
+test("someone who is no longer invited can pick another account", async () => {
+  render(<App />);
+  await read().answer(new Response(null, { status: 403 }));
+  expect(signInLink("Chọn tài khoản khác")).toBe("/api/login");
+});
+
+test("an expired app sign-in keeps the numbers and asks to sign in again", async () => {
   render(<App />);
   await load();
   returnToApp();
-  const redirect = Object.defineProperty(new Response(null), "type", { value: "opaqueredirect" });
-  await read().answer(redirect);
+  await read().answer(new Response(null, { status: 401 }));
   expect(problem("App đã hết hạn đăng nhập")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Đăng nhập lại" }).getAttribute("href")).toBe("/");
+  expect(signInLink("Đăng nhập lại")).toBe("/api/login");
 });

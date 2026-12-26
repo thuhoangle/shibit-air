@@ -33,10 +33,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 async function readView(): Promise<View> {
   if (!canReceive()) return { ...START, status: "unavailable", problem: "not-installed" };
-  const [response, subscription] = await Promise.all([
-    fetch("/api/push", { redirect: "manual" }),
-    currentSubscription(),
-  ]);
+  const [response, subscription] = await Promise.all([fetch("/api/push"), currentSubscription()]);
   if (!response.ok) throw new Error(`push settings ${response.status}`);
   const { publicKey, devices } = (await response.json()) as PushState;
   if (publicKey === null) return { ...START, status: "unavailable", problem: "not-ready" };
@@ -50,7 +47,6 @@ const put = (path: string, body: unknown) =>
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    redirect: "manual",
   });
 
 async function subscribe(publicKey: string): Promise<PushSubscription> {

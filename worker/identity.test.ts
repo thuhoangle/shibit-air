@@ -1,39 +1,40 @@
 // @vitest-environment node
-import { generateKeyPair } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Config } from "#worker/config.ts";
 import {
   ANNA,
+  BINH,
   ORIGIN,
-  callAs,
   createApp,
   send,
-  signAccessToken,
+  sessionOf,
   stubNetwork,
 } from "#worker/test-helpers.ts";
 
 beforeEach(() => {
   stubNetwork();
-  vi.spyOn(console, "warn").mockReturnValue();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
-const past = () => Math.floor(Date.now() / 1000) - 60;
+const ask = (config: Config, cookie: string, path = "/api/snapshot") =>
+  send(config, new Request(`${ORIGIN}${path}`, { headers: { Cookie: cookie } }));
 
-async function statusWith(token: string, overrides = {}): Promise<number> {
-  const headers = new Headers({ "Cf-Access-Jwt-Assertion": token });
-  const { config } = createApp(overrides);
-  return (await send(config, new Request(`${ORIGIN}/api/snapshot`, { headers }))).status;
+async function statusWith(change: (cookie: string) => string): Promise<number> {
+  const { config } = createApp();
+  return (await ask(config, change(await sessionOf(ANNA, config)))).status;
 }
 
-test("lets an invited person in, whatever the letter case of the address", async () => {
-  expect(await statusWith(await signAccessToken({ email: ANNA.toUpperCase() }))).toBe(200);
+test("lets a signed-in person in, among cookies from elsewhere", async () => {
+  expect(await statusWith((cookie) => cookie)).toBe(200);
+  expect(await statusWith((cookie) => `a=1; ${cookie}; b=2`)).toBe(200);
 });
 
-test("refuses a request without a token, on unknown paths too", async () => {
+test("refuses a request without a session, on unknown paths too", async () => {
   const { config } = createApp();
   const response = await send(config, new Request(`${ORIGIN}/api/nothing-here`));
   expect(response.status).toBe(401);
@@ -41,31 +42,60 @@ test("refuses a request without a token, on unknown paths too", async () => {
   expect(response.headers.get("Cache-Control")).toBe("no-store");
 });
 
-test("refuses a token signed with another key", async () => {
-  const { privateKey } = await generateKeyPair("RS256");
-  expect(await statusWith(await signAccessToken({ email: ANNA }, { key: privateKey }))).toBe(401);
-});
-
 test.each([
-  ["an expired token", { expiresAt: past() }],
-  ["a token for another application", { audience: "other-app" }],
-  ["a token from another team", { issuer: "https://other.cloudflareaccess.com" }],
-])("refuses %s", async (_, options) => {
-  expect(await statusWith(await signAccessToken({ email: ANNA }, options))).toBe(401);
+  ["a made-up session", () => `__Host-session=${"A".repeat(43)}`],
+  ["an empty session", () => "__Host-session="],
+  ["a shortened session", (cookie: string) => cookie.slice(0, -1)],
+  ["a session under another name", (cookie: string) => cookie.replace("__Host-", "")],
+  ["SQL in place of a session", () => "__Host-session=' OR 1=1 --"],
+])("refuses %s", async (_, change) => {
+  expect(await statusWith(change)).toBe(401);
 });
 
-test("refuses a service token, which has no email", async () => {
-  expect(await statusWith(await signAccessToken({ common_name: ANNA }))).toBe(401);
+test("does not ask the database about a cookie that cannot be a session", async () => {
+  const { config, sqlite } = createApp();
+  const database = vi.spyOn(sqlite, "prepare");
+  expect((await ask(config, "__Host-session=short")).status).toBe(401);
+  expect((await ask(config, "")).status).toBe(401);
+  expect(database).not.toHaveBeenCalled();
 });
 
-test.each([{ ACCESS_AUD: "" }, { ACCESS_TEAM_DOMAIN: "" }])(
-  "refuses everyone while %o is not set",
-  async (overrides) => {
-    expect(await statusWith(await signAccessToken({ email: ANNA }), overrides)).toBe(401);
-  },
-);
+test("refuses the stored form of a session, which is only its hash", async () => {
+  const { config, sqlite } = createApp();
+  const cookie = await sessionOf(ANNA, config);
+  const row = sqlite.prepare("SELECT * FROM sessions").get();
+  expect(cookie).not.toContain(row?.["token_hash"]);
+  expect((await ask(config, `__Host-session=${row?.["token_hash"]}`)).status).toBe(401);
+});
 
-test.each([
+test("ends a session after thirty days and then removes it", async () => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 1), toFake: ["Date"] });
+  const { config, sqlite } = createApp();
+  const cookie = await sessionOf(ANNA, config);
+  vi.setSystemTime(Date.UTC(2026, 11, 30, 23, 59));
+  expect((await ask(config, cookie)).status).toBe(200);
+  vi.setSystemTime(Date.UTC(2026, 11, 31));
+  expect((await ask(config, cookie)).status).toBe(401);
+  await sessionOf(BINH, config);
+  expect(sqlite.prepare("SELECT user_id FROM sessions").all()).toEqual([{ user_id: BINH }]);
+});
+
+test("ends open sessions of someone taken off the list", async () => {
+  const { config } = createApp();
+  const cookie = await sessionOf(ANNA, config);
+  const response = await ask({ ...config, ALLOWED_EMAILS: BINH }, cookie);
+  expect(response.status).toBe(403);
+});
+
+test("sends a refused page back to the app, where signing in is offered", async () => {
+  const { config } = createApp();
+  const headers = { "Sec-Fetch-Mode": "navigate" };
+  const response = await send(config, new Request(`${ORIGIN}/api/connect/health`, { headers }));
+  expect(response.status).toBe(302);
+  expect(response.headers.get("Location")).toBe("/");
+});
+
+const EVERY_ROUTE = [
   "GET /api/snapshot",
   "PUT /api/settings",
   "PUT /api/cycle/periods/2026-12-20",
@@ -77,20 +107,40 @@ test.each([
   "GET /api/connect/calendar?label=work",
   "GET /api/connect/callback?state=x&code=y",
   "DELETE /api/connect/health",
+  "GET /api/push",
+  "PUT /api/push",
+  "PUT /api/push/time-zone",
   "PUT /api/calendars/some-id",
   "DELETE /api/calendars/some-id",
-] as const)("refuses an uninvited person on %s", async (target) => {
+] as const;
+
+test.each(EVERY_ROUTE)("refuses a stranger on %s", async (target) => {
   const { config, sqlite } = createApp();
   const database = vi.spyOn(sqlite, "prepare");
-  const response = await callAs("eve@example.test", config, target);
-  expect(response.status).toBe(403);
-  expect(await response.json()).toEqual({ error: "not-invited" });
+  const [method = "", path = ""] = target.split(" ");
+  const response = await send(config, new Request(`${ORIGIN}${path}`, { method }));
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({ error: "sign-in-required" });
   expect(database).not.toHaveBeenCalled();
 });
 
+test.each(EVERY_ROUTE)("refuses an uninvited person on %s", async (target) => {
+  const { config, sqlite } = createApp();
+  const calls = stubNetwork();
+  const cookie = await sessionOf("eve@example.test", config);
+  const database = vi.spyOn(sqlite, "prepare");
+  const [method = "", path = ""] = target.split(" ");
+  const headers = { Cookie: cookie, Origin: ORIGIN };
+  const response = await send(config, new Request(`${ORIGIN}${path}`, { method, headers }));
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ error: "not-invited" });
+  expect(database.mock.calls.flat()).toEqual([expect.stringContaining("FROM sessions")]);
+  expect(calls).toEqual([]);
+});
+
 test("invites nobody when the list is empty", async () => {
-  const token = await signAccessToken({ email: ANNA });
-  expect(await statusWith(token, { ALLOWED_EMAILS: "" })).toBe(403);
+  const { config } = createApp({ ALLOWED_EMAILS: "" });
+  expect((await ask(config, await sessionOf(ANNA, config))).status).toBe(403);
 });
 
 async function devStatus(url: string): Promise<number> {

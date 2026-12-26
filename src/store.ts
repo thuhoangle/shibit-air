@@ -45,13 +45,8 @@ async function loadSnapshot(): Promise<Loaded> {
   // Asked every time: an app kept open keeps running through a flight.
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   try {
-    const response = await fetch(`/api/snapshot?${new URLSearchParams({ timeZone })}`, {
-      redirect: "manual",
-    });
-    // Cloudflare Access answers an expired sign-in with a redirect to its own page.
-    if (response.type === "opaqueredirect" || response.status === 401) {
-      return { status: "signed-out" };
-    }
+    const response = await fetch(`/api/snapshot?${new URLSearchParams({ timeZone })}`);
+    if (response.status === 401) return { status: "signed-out" };
     if (response.status === 403) return { status: "refused" };
     if (!response.ok) return { status: "failed" };
     return { status: "ready", snapshot: (await response.json()) as Snapshot };
