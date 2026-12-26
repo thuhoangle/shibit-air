@@ -76,8 +76,9 @@ export function CycleCurve({ curve, phase }: Props) {
   const columns = labels.map(({ days }) => `minmax(max-content, ${days}fr)`).join(" ");
   const edgeToEdge: Point[] = [[0, startY], ...points, [WIDTH, endY]];
   const line = smoothPath(edgeToEdge);
-  const x = Math.max(DOT_ROOM, Math.min(WIDTH - DOT_ROOM, (seenDay - 0.5) * step));
-  const y = smoothPathHeight(edgeToEdge, x);
+  const dayX = (seenDay - 0.5) * step;
+  const x = Math.max(DOT_ROOM, Math.min(WIDTH - DOT_ROOM, dayX));
+  const y = smoothPathHeight(edgeToEdge, dayX);
   return (
     <>
       <svg

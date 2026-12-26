@@ -39,3 +39,9 @@ test.each([
   expect(x).toBeGreaterThanOrEqual(12.5);
   expect(x).toBeLessThanOrEqual(390 - 12.5);
 });
+
+test("the dot of the last day keeps the height of that day", () => {
+  const curve = { ...curveOf(45, 45), heights: [...Array.from({ length: 44 }, () => 90), 40] };
+  const { container } = render(<CycleCurve curve={curve} phase="before" />);
+  expect(Number(container.querySelector(".cycle-dot")?.getAttribute("cy"))).toBeCloseTo(40);
+});
