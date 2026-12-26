@@ -497,6 +497,7 @@ button .faces {
   position: relative;
   flex: 1 1 0;
   height: 56px;
+  border-radius: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -534,13 +535,6 @@ button .faces {
   transition:
     left var(--lead),
     right var(--trail);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .nav {
-    background: #ffffff;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 .waiting output {
