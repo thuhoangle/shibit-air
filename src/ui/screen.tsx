@@ -52,13 +52,12 @@ function usePageTitle(name: string) {
   }, [name]);
 }
 
-/** Tells the styles which end of the page is nearer, because that is where it can bounce. */
-function useNearEnd() {
+/** Tells the header when something runs under it. */
+function useScrolled() {
   useEffect(() => {
     const root = document.documentElement;
     const mark = () => {
-      const middle = (root.scrollHeight - window.innerHeight) / 2;
-      root.toggleAttribute("data-near-end", middle > 0 && window.scrollY > middle);
+      root.toggleAttribute("data-scrolled", window.scrollY > 0);
     };
     mark();
     window.addEventListener("scroll", mark, { passive: true });
@@ -81,7 +80,7 @@ export function Screen(props: Props) {
   const { title, theme, skies = [], health, aside, before, notice, hero, children } = props;
   usePageTitle(props.pageTitle ?? title);
   useTheme(theme);
-  useNearEnd();
+  useScrolled();
   return (
     <main className="screen" data-theme={theme}>
       {skies.map((sky, index) => (
@@ -92,13 +91,13 @@ export function Screen(props: Props) {
           style={{ opacity: index <= skies.indexOf(theme) ? 1 : 0 }}
         />
       ))}
+      <header className="header">
+        {before}
+        <h1 tabIndex={-1}>{title}</h1>
+        {health.snapshot.source === "sample" && <span className="sample-mark">Số liệu mẫu</span>}
+        <span className="aside">{aside}</span>
+      </header>
       <section className="hero" aria-label={title}>
-        <header className="header">
-          {before}
-          <h1 tabIndex={-1}>{title}</h1>
-          {health.snapshot.source === "sample" && <span className="sample-mark">Số liệu mẫu</span>}
-          <span className="aside">{aside}</span>
-        </header>
         {notice ?? <Notice health={health} isOnSettings={theme === "settings"} />}
         {hero}
       </section>

@@ -4,6 +4,10 @@
   box-sizing: border-box;
 }
 html {
+  --header-top: max(4px, env(safe-area-inset-top));
+  /* The bounce drags the header along, and past 70px iOS stops drawing the tab bar. */
+  overscroll-behavior-y: none;
+  scroll-padding-top: calc(56px + var(--header-top));
   background: var(--sky-top, var(--page));
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
@@ -24,9 +28,9 @@ body {
     display: none;
   }
 }
-/* iOS paints the bounce at both ends in the body colour: sky above the top, page below the end. */
+/* Safari gives the strip behind the clock the body colour. */
 @media (max-width: 480px) {
-  html:not([data-near-end]) body {
+  body {
     background: var(--sky-top, var(--page));
   }
 }
@@ -136,14 +140,33 @@ svg {
   transition: opacity var(--slide);
 }
 .hero {
-  padding: calc(max(4px, env(safe-area-inset-top))) 24px 0;
+  display: flow-root;
+  padding: 0 24px;
   color: var(--sky-ink);
 }
 .header {
-  min-height: 44px;
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  min-height: calc(44px + var(--header-top));
+  padding: var(--header-top) 24px 0;
+  color: var(--sky-ink);
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -14px;
+  background: linear-gradient(var(--sky-top) calc(100% - 20px), transparent);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+[data-scrolled] .header::before {
+  opacity: 1;
 }
 .header h1 {
   font-size: 17px;
