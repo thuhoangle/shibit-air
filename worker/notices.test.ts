@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { base64url, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { unstable_readConfig } from "wrangler";
 import { createSample } from "#shared/sample.ts";
 import type { PushDevice, PushState } from "#shared/push.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
 import { addCalendar } from "#worker/calendar-store.ts";
 import { readCalendars } from "#worker/calendars.ts";
 import type { Config } from "#worker/config.ts";
+import { NOTICES_CRON } from "#worker/notices.ts";
 import {
   ANNA,
   BINH,
@@ -62,7 +64,7 @@ const put = (config: Config, body: unknown, email = ANNA) =>
 async function run(config: Config, ...times: string[]): Promise<void> {
   const [time, ...later] = times;
   if (time === undefined) return;
-  await runCron(config, at(time), "22 * * * *");
+  await runCron(config, at(time), NOTICES_CRON);
   await run(config, ...later);
 }
 const pushState = async (config: Config, email = ANNA) =>
@@ -119,14 +121,13 @@ function addDays({ sqlite }: App, userId: string, last = { restingHeartRate: 66,
   }
 }
 
-test("tells the bedtime once in the evening, signed and readable only by the phone", async () => {
+test("tells the bedtime once, about an hour before it, signed and readable only by the phone", async () => {
   const { config } = createApp({ PUSH_KEY });
   const calls = stubNetwork(accepts);
   expect((await put(config, device())).status).toBe(204);
-  await run(config, "26T19:22");
+  await run(config, "26T20:02", "26T22:32");
   expect(calls).toHaveLength(0);
-  await run(config, "26T20:22");
-  await run(config, "26T21:22");
+  await run(config, "26T22:47", "26T23:02", "26T23:47", "27T00:02");
   expect(calls).toHaveLength(1);
   const [call] = calls;
   if (!call) throw new Error("nothing was sent");
@@ -139,7 +140,7 @@ test("tells the bedtime once in the evening, signed and readable only by the pho
     },
   });
   const headers = new Headers(call.init?.headers);
-  expect(headers.get("TTL")).toBe(String(98 * 60));
+  expect(headers.get("TTL")).toBe(String(58 * 60));
   const [, token = "", key] =
     /^vapid t=(.+), k=(.+)$/.exec(headers.get("Authorization") ?? "") ?? [];
   expect(key).toBe((await pushState(config)).publicKey);
@@ -150,7 +151,7 @@ test("tells the bedtime once in the evening, signed and readable only by the pho
   );
   const { exp = 0 } = verified.payload;
   expect(exp - Date.now() / 1000).toBeLessThan(24 * 3600);
-  await run(config, "27T20:22");
+  await run(config, "27T22:47");
   expect(calls).toHaveLength(2);
 });
 
@@ -159,9 +160,9 @@ test("tells about an unusual body once by day, without a measure or a value", as
   addDays(app, ANNA);
   const calls = stubNetwork(accepts);
   await put(app.config, device({ switches: { bedtime: false, body: true } }));
-  await run(app.config, "26T06:22", "26T07:22");
+  await run(app.config, "26T06:17", "26T07:17");
   expect(calls).toHaveLength(0);
-  await run(app.config, "26T08:22", "26T09:22", "26T20:22", "27T02:22");
+  await run(app.config, "26T08:02", "26T08:17", "26T20:02", "27T02:02");
   expect(calls).toHaveLength(1);
   const [call] = calls;
   if (!call) throw new Error("nothing was sent");
@@ -181,9 +182,9 @@ test("waits for the usual wake time of someone who sleeps late", async () => {
     body: { ...DEFAULT_SETTINGS, normalWakeMinute: 600 },
   });
   await put(app.config, device());
-  await run(app.config, "26T09:22");
+  await run(app.config, "26T09:17");
   expect(calls).toHaveLength(0);
-  await run(app.config, "26T10:22");
+  await run(app.config, "26T10:17");
   expect(calls).toHaveLength(1);
 });
 
@@ -193,7 +194,7 @@ test("stays quiet on a usual day and never uses someone else's days", async () =
   addDays(app, BINH);
   const calls = stubNetwork(accepts);
   await put(app.config, device());
-  await run(app.config, "26T09:22");
+  await run(app.config, "26T09:17");
   expect(calls).toHaveLength(0);
 });
 
@@ -202,9 +203,9 @@ test("a refused message is tried again, a phone that is gone is forgotten", asyn
   let status = 503;
   const calls = stubNetwork({ [APPLE]: () => new Response(null, { status }) });
   await put(config, device());
-  await run(config, "26T20:22");
+  await run(config, "26T22:47");
   status = 410;
-  await run(config, "26T21:22");
+  await run(config, "26T23:02");
   expect(calls).toHaveLength(2);
   expect((await pushState(config)).devices).toEqual([]);
   expect(logs.join(" ")).not.toContain("phone-1");
@@ -218,8 +219,8 @@ test("a lost answer does not lead to a second message", async () => {
     },
   });
   await put(config, device());
-  await expect(run(config, "26T20:22")).rejects.toThrow("1 notifications");
-  await run(config, "26T21:22");
+  await expect(run(config, "26T22:47")).rejects.toThrow("1 notifications");
+  await run(config, "26T23:02");
   expect(calls).toHaveLength(1);
 });
 
@@ -227,7 +228,7 @@ test("someone no longer invited gets nothing", async () => {
   const { config } = createApp({ PUSH_KEY });
   const calls = stubNetwork(accepts);
   await put(config, device());
-  await run({ ...config, ALLOWED_EMAILS: BINH }, "26T20:22");
+  await run({ ...config, ALLOWED_EMAILS: BINH }, "26T22:47");
   expect(calls).toHaveLength(0);
 });
 
@@ -242,9 +243,9 @@ test("follows a phone to another time zone, whatever other devices do", async ()
   expect((await move(ANNA, { ...place, timeZone: "Moon/Base" })).status).toBe(400);
   await move(BINH, { ...place, timeZone: "UTC" });
   expect((await move(ANNA, place)).status).toBe(204);
-  await run(config, "26T20:22");
+  await run(config, "26T22:47");
   expect(calls).toHaveLength(0);
-  await run(config, "27T02:22");
+  await run(config, "27T04:47");
   expect(calls).toHaveLength(1);
 });
 
@@ -253,13 +254,13 @@ test("switching off and on again sends nothing twice, and a silent phone is forg
   const calls = stubNetwork(accepts);
   const off = device({ switches: { bedtime: false, body: false } });
   await put(app.config, device());
-  await run(app.config, "26T20:22");
+  await run(app.config, "26T22:47");
   await put(app.config, off);
   await put(app.config, device());
-  await run(app.config, "26T21:22");
+  await run(app.config, "26T23:02");
   expect(calls).toHaveLength(1);
   await put(app.config, off);
-  await run(app.config, "28T20:22");
+  await run(app.config, "29T20:02");
   expect(calls).toHaveLength(1);
   expect((await pushState(app.config)).devices).toEqual([]);
 });
@@ -270,10 +271,10 @@ test("a dismissed alert is not sent, and is once it is brought back", async () =
   const calls = stubNetwork(accepts);
   await put(app.config, device());
   await callAs(ANNA, app.config, "PUT /api/alerts/2026-12-26/several-measures");
-  await run(app.config, "26T09:22");
+  await run(app.config, "26T09:17");
   expect(calls).toHaveLength(0);
   await callAs(ANNA, app.config, "DELETE /api/alerts/2026-12-26");
-  await run(app.config, "26T10:22");
+  await run(app.config, "26T10:17");
   expect(calls).toHaveLength(1);
 });
 
@@ -285,7 +286,7 @@ test("one measure alone is not sent, even three days in a row", async () => {
     .run(JSON.stringify({ summary: { restingHeartRate: 66, hrvMs: 47 } }));
   const calls = stubNetwork(accepts);
   await put(app.config, device());
-  await run(app.config, "26T09:22");
+  await run(app.config, "26T09:17");
   expect(calls).toHaveLength(0);
 });
 
@@ -295,12 +296,12 @@ test("a message does not outlive the bedtime it names", async () => {
   const body = { ...DEFAULT_SETTINGS, targetMinutes: 600, preparationMinutes: 0 };
   expect((await callAs(ANNA, config, "PUT /api/settings", { body })).status).toBe(204);
   await put(config, device());
-  await run(config, "26T20:22");
+  await run(config, "26T20:17");
   const [call] = calls;
   if (!call) throw new Error("nothing was sent");
   const { title } = (await readMessage(call)).notification;
   expect(title).toBe("Tối nay ngủ trước 21:00");
-  expect(new Headers(call.init?.headers).get("TTL")).toBe(String(38 * 60));
+  expect(new Headers(call.init?.headers).get("TTL")).toBe(String(43 * 60));
 });
 
 test.each([
@@ -330,10 +331,124 @@ test.each([
     .prepare("UPDATE calendars SET status = ?, last_sync_at = ?, busy_times = ?")
     .run(status, at("21T08:00"), JSON.stringify([[early.start, early.end]]));
   await put(app.config, device());
-  await run(app.config, "26T20:22");
+  await run(app.config, "26T21:17");
   const call = calls.find(({ url }) => url.origin === APPLE);
   if (!call) throw new Error("nothing was sent");
   expect((await readMessage(call)).notification.body).toBe(reason);
+});
+
+type Busy = readonly (readonly [start: string, end: string])[];
+
+/** A phone and one work calendar for each entry; `busy` is what Google answers from now on. */
+async function appWithCalendars(...calendars: { busy: Busy }[]) {
+  const app = createApp({ PUSH_KEY });
+  const tokens = calendars.map((_, index) => `token-${index}`);
+  await Promise.all(tokens.map((token) => addCalendar(app.config, ANNA, "work", token)));
+  const calls = stubNetwork({
+    ...accepts,
+    [GOOGLE_TOKEN]: ({ init }: Outgoing) => ({
+      access_token: new URLSearchParams(String(init?.body)).get("refresh_token"),
+    }),
+    [GOOGLE_FREE_BUSY]: ({ init }: Outgoing) => {
+      const token = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
+      const busy = calendars[tokens.indexOf(token)]?.busy.map(([start, end]) => ({
+        start: `2026-12-${start}:00+07:00`,
+        end: `2026-12-${end}:00+07:00`,
+      }));
+      return { calendars: { "anna@example.test": { busy } } };
+    },
+  });
+  await put(app.config, device({ switches: { bedtime: true, body: false } }));
+  const sent = () => calls.filter(({ url }) => url.origin === APPLE);
+  const reads = () => calls.filter(({ url }) => url.href.startsWith(GOOGLE_FREE_BUSY));
+  const titles = async () =>
+    (await Promise.all(sent().map(readMessage))).map(({ notification }) => notification.title);
+  return { ...app, sent, reads, titles };
+}
+
+test("follows a bedtime across midnight and sends it once", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  const change = (normalWakeMinute: number) =>
+    callAs(ANNA, config, "PUT /api/settings", { body: { ...DEFAULT_SETTINGS, normalWakeMinute } });
+  await put(config, device());
+  await change(7 * 60 + 45);
+  await run(config, "26T23:17");
+  expect(calls).toHaveLength(0);
+  await run(config, "26T23:32", "26T23:47", "27T00:02", "27T00:17", "27T00:32");
+  expect(calls).toHaveLength(1);
+  await change(9 * 60);
+  await run(config, "28T00:32");
+  expect(calls).toHaveLength(1);
+  await run(config, "28T00:47", "28T01:02", "28T01:47");
+  expect(calls).toHaveLength(2);
+});
+
+test("an early event added in the evening moves the message forward", async () => {
+  const calendar: { busy: Busy } = { busy: [] };
+  const { config, sent, titles } = await appWithCalendars(calendar);
+  await run(config, "26T18:02", "26T19:02");
+  calendar.busy = [["27T06:00", "27T07:00"]];
+  await run(config, "26T20:02", "26T21:02");
+  expect(sent()).toHaveLength(0);
+  await run(config, "26T21:17", "26T21:32");
+  expect(await titles()).toEqual(["Tối nay ngủ trước 22:15"]);
+});
+
+test("an event that is taken away just before sending moves the message back", async () => {
+  const calendar: { busy: Busy } = { busy: [["27T06:00", "27T07:00"]] };
+  const { config, sent, titles } = await appWithCalendars(calendar);
+  await run(config, "26T21:02");
+  calendar.busy = [];
+  await run(config, "26T21:17", "26T22:32");
+  expect(sent()).toHaveLength(0);
+  await run(config, "26T22:47");
+  expect(await titles()).toEqual(["Tối nay ngủ trước 23:45"]);
+});
+
+test("a longer sleep target sends at the next run while bedtime is still ahead", async () => {
+  const { config, titles, sent } = await appWithCalendars();
+  await run(config, "26T21:47");
+  const body = { ...DEFAULT_SETTINGS, targetMinutes: 8 * 60 + 45 };
+  await callAs(ANNA, config, "PUT /api/settings", { body });
+  await run(config, "26T22:02");
+  expect(await titles()).toEqual(["Tối nay ngủ trước 22:15"]);
+  expect(new Headers(sent()[0]?.init?.headers).get("TTL")).toBe(String(13 * 60));
+});
+
+test("sends nothing once bedtime has passed", async () => {
+  const { config, sent } = await appWithCalendars();
+  await run(config, "26T23:47", "27T01:02", "27T06:47", "27T12:02");
+  expect(sent()).toHaveLength(0);
+});
+
+test("asks Google once an hour in the evening and right before sending", async () => {
+  const { config, reads, sent } = await appWithCalendars({ busy: [] });
+  await run(config, "26T12:02", "26T17:02", "26T17:47");
+  expect(reads()).toHaveLength(0);
+  await run(config, "26T21:02", "26T21:17", "26T21:32", "26T21:47");
+  expect(reads()).toHaveLength(1);
+  await run(config, "26T22:02", "26T22:47");
+  expect(reads()).toHaveLength(3);
+  expect(sent()).toHaveLength(1);
+  await run(config, "26T23:02", "27T00:02");
+  expect(reads()).toHaveLength(3);
+});
+
+test("says that only some calendars could be read", async () => {
+  const { config, sqlite, sent } = await appWithCalendars({ busy: [] }, { busy: [] });
+  sqlite.exec(
+    "UPDATE calendars SET status = 'sign-in-expired' WHERE id = (SELECT min(id) FROM calendars)",
+  );
+  await run(config, "26T22:47");
+  const [call] = sent();
+  if (!call) throw new Error("nothing was sent");
+  expect((await readMessage(call)).notification.body).toBe("App chưa đọc được hết lịch.");
+});
+
+test("the schedule in wrangler.jsonc starts the notifications", () => {
+  const { triggers } = unstable_readConfig({ config: "wrangler.jsonc" });
+  expect(triggers.crons).toContain(NOTICES_CRON);
 });
 
 test("keeps five phones for each person, and lets those five change", async () => {
@@ -393,7 +508,7 @@ test("never names an event, even when the calendars give names", async () => {
   const early = { sourceId: "mau-ca-nhan", start: at("26T06:00"), end: at("26T07:00") };
   const named = [...busyTimes, { ...early, title: "Ra sân bay" }];
   vi.mocked(readCalendars).mockResolvedValueOnce({ calendars, busyTimes: named });
-  await run(config, "25T20:22");
+  await run(config, "25T22:02");
   const [call] = calls;
   if (!call) throw new Error("nothing was sent");
   const message = await readMessage(call);

@@ -1,7 +1,7 @@
 import type { Config } from "#worker/config.ts";
 import { HttpError, errorResponse } from "#worker/http.ts";
 import { identify } from "#worker/identity.ts";
-import { sendNotices } from "#worker/notices.ts";
+import { NOTICES_CRON, sendNotices } from "#worker/notices.ts";
 import { route } from "#worker/routes.ts";
 import { syncEveryone } from "#worker/sync.ts";
 
@@ -16,9 +16,6 @@ async function answer(request: Request, config: Config): Promise<Response> {
     return errorResponse(500, "internal");
   }
 }
-
-/** Apart from the sync, so each run stays within the free plan's CPU time. */
-const NOTICES_CRON = "22 * * * *";
 
 export default {
   async fetch(request, env) {

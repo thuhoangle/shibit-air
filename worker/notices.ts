@@ -9,13 +9,13 @@ import {
   localMinuteOfDay,
   planBedtime,
 } from "tinh-toan";
-import { addDays } from "tinh-toan/time.ts";
+import { MINUTE_MS, addDays } from "tinh-toan/time.ts";
 import { createZone } from "tinh-toan/zone.ts";
 import { readSchedule } from "#app/derive/schedule.ts";
 import { clockTime } from "#shared/format.ts";
 import type { NoticeKind } from "#shared/push.ts";
 import { DEFAULT_SETTINGS, type Settings, parseSettings } from "#shared/settings.ts";
-import { readCalendars } from "#worker/calendars.ts";
+import { type CalendarReading, readCalendars, storedCalendars } from "#worker/calendars.ts";
 import { type Config, isInvited } from "#worker/config.ts";
 import {
   type StoredDevice,
@@ -27,12 +27,21 @@ import {
 } from "#worker/push-store.ts";
 import { type PushMessage, sendPush } from "#worker/web-push.ts";
 
-const EVENING = { from: 20 * 60, to: 22 * 60 } as const;
+const RUN_MINUTES = 15;
+/** Must match wrangler.jsonc. Apart from the sync, so each run stays within the free CPU time. */
+export const NOTICES_CRON = "2,17,32,47 * * * *";
+
+const BEDTIME_LEAD_MS = 60 * MINUTE_MS;
+const EVENING_MINUTE = 18 * 60;
 const DAYTIME = { from: 8 * 60, to: 20 * 60 } as const;
 const HISTORY_DAYS = 45;
 
 /** Others can read the lock screen: no measure, value or time from the calendar in here. */
-type Notice = Pick<PushMessage, "title" | "body" | "secondsToLive"> & { readonly path: string };
+type Notice = Pick<PushMessage, "title" | "body" | "secondsToLive"> & {
+  readonly path: string;
+  /** What the notice counts for: one is sent for each day. */
+  readonly day: LocalDate;
+};
 type Moment = { readonly now: Stamp; readonly today: LocalDate; readonly minute: number };
 
 async function readSettings({ DB }: Config, userId: string): Promise<Settings> {
@@ -42,40 +51,54 @@ async function readSettings({ DB }: Config, userId: string): Promise<Settings> {
   return (row && parseSettings(JSON.parse(row.data))) ?? DEFAULT_SETTINGS;
 }
 
-const secondsUntil = (minute: number, limit: number) => (limit - minute) * 60;
-
-/** Times of an earlier read may have changed since, so they are not given as a fact. */
-function reasonFor({ wakeSetBy, wake }: BedtimePlan, isUnread: boolean): string {
-  if (isUnread) return "App chưa đọc được lịch mới nhất.";
+function reasonFor({ wakeSetBy, wake }: BedtimePlan, { calendars }: CalendarReading): string {
+  const active = calendars.filter(({ isOn }) => isOn);
+  const unread = active.filter(({ connection }) => connection.status !== "ok");
+  if (unread.length > 0) {
+    // Times of an earlier read may have changed since, so they are not given as a fact.
+    const what = unread.length < active.length ? "hết lịch" : "lịch mới nhất";
+    return `App chưa đọc được ${what}.`;
+  }
   return wakeSetBy === "event" ? "Vì mai có lịch sớm." : `Để dậy ${clockTime(wake)}.`;
 }
 
-async function bedtimeNotice(
-  config: Config,
-  { userId, timeZone }: StoredDevice,
-  { now, minute }: Moment,
-): Promise<Notice | null> {
-  if (minute < EVENING.from || minute >= EVENING.to) return null;
-  const [settings, snapshot] = await Promise.all([
-    readSettings(config, userId),
-    readCalendars(config, userId, now.at),
-  ]);
-  const schedule = readSchedule({ snapshot, zone: createZone(timeZone) });
-  const eventStarts = schedule.busy.map(({ start }) => start);
+function planNight(settings: Settings, snapshot: CalendarReading, now: number, timeZone: string) {
   const { targetMinutes, preparationMinutes, normalWakeMinute } = settings;
-  const plan = planBedtime(
-    { now: now.at, timeZone, eventStarts },
+  const schedule = readSchedule({ snapshot, zone: createZone(timeZone) });
+  return planBedtime(
+    { now, timeZone, eventStarts: schedule.busy.map(({ start }) => start) },
     { targetMinutes, preparationMinutes, normalWakeMinute },
   );
-  if (plan.bedtimePassed) return null;
+}
+
+const isDue = ({ bedtime }: BedtimePlan, now: number): boolean =>
+  bedtime.at > now && bedtime.at - now <= BEDTIME_LEAD_MS;
+
+/** A night is known by the date it ends on, which stays the same across midnight. */
+async function bedtimeNotice(
+  config: Config,
+  { userId, timeZone, bedtimeSentOn }: StoredDevice,
+  { now: { at: now }, minute }: Moment,
+): Promise<Notice | null> {
+  const [settings, stored] = await Promise.all([
+    readSettings(config, userId),
+    storedCalendars(config, userId),
+  ]);
+  const known = planNight(settings, stored, now, timeZone);
+  const day = localDate(known.wake);
+  const evening = createZone(timeZone).instantOf(addDays(day, -1), EVENING_MINUTE);
+  if (bedtimeSentOn === day || now < evening) return null;
+  // Google is asked before sending, and once an hour in case a new event moved the bedtime forward.
+  if (!isDue(known, now) && minute % 60 >= RUN_MINUTES) return null;
+  const fresh = await readCalendars(config, userId, now);
+  const plan = planNight(settings, fresh, now, timeZone);
+  if (!isDue(plan, now)) return null;
   return {
     title: `Tối nay ngủ trước ${clockTime(plan.bedtime)}`,
-    body: reasonFor(plan, schedule.problems.length > 0),
+    body: reasonFor(plan, fresh),
     path: "/",
-    secondsToLive: Math.min(
-      secondsUntil(minute, EVENING.to),
-      Math.max(60, Math.floor((plan.bedtime.at - now.at) / 1000)),
-    ),
+    secondsToLive: Math.ceil((plan.bedtime.at - now) / 1000),
+    day,
   };
 }
 
@@ -117,10 +140,10 @@ async function isDismissed({ DB }: Config, userId: string, date: LocalDate): Pro
 
 async function bodyNotice(
   config: Config,
-  { userId }: StoredDevice,
+  { userId, bodySentOn }: StoredDevice,
   { today, minute }: Moment,
 ): Promise<Notice | null> {
-  if (minute < DAYTIME.from || minute >= DAYTIME.to) return null;
+  if (bodySentOn === today || minute < DAYTIME.from || minute >= DAYTIME.to) return null;
   const { normalWakeMinute } = await readSettings(config, userId);
   if (minute < normalWakeMinute) return null;
   const signal = earlySignal(await readDaily(config, userId, today), today);
@@ -131,7 +154,8 @@ async function bodyNotice(
     title: "Hôm nay cơ thể hơi khác mọi ngày",
     body: "Mở app để xem khác ở đâu.",
     path: "/canh-bao",
-    secondsToLive: secondsUntil(minute, DAYTIME.to),
+    secondsToLive: (DAYTIME.to - minute) * 60,
+    day: today,
   };
 }
 
@@ -140,11 +164,6 @@ const MAKERS = { bedtime: bedtimeNotice, body: bodyNotice } as const;
 function momentFor({ timeZone }: StoredDevice, now: number): Moment {
   const stamp = createZone(timeZone).stampAt(now);
   return { now: stamp, today: localDate(stamp), minute: localMinuteOfDay(stamp) };
-}
-
-function isWaiting(device: StoredDevice, kind: NoticeKind, today: LocalDate): boolean {
-  const sentOn = kind === "bedtime" ? device.bedtimeSentOn : device.bodySentOn;
-  return device[kind] === 1 && sentOn !== today;
 }
 
 async function settle({ DB }: Config, endpoint: string, kind: NoticeKind, status: number) {
@@ -160,14 +179,14 @@ async function deliver(
   kind: NoticeKind,
   now: number,
 ): Promise<void> {
-  const moment = momentFor(device, now);
-  if (!isWaiting(device, kind, moment.today)) return;
-  const notice = await MAKERS[kind](config, device, moment);
+  if (device[kind] !== 1) return;
+  const notice = await MAKERS[kind](config, device, momentFor(device, now));
   // Claimed before sending: an answer that gets lost must not lead to a second notification.
-  if (!notice || !(await claimSend(config.DB, device.endpoint, kind, moment.today))) return;
-  const { path, ...text } = notice;
+  if (!notice || !(await claimSend(config.DB, device.endpoint, kind, notice.day))) return;
+  const { path, title, body, secondsToLive } = notice;
   const { origin } = device;
-  const status = await sendPush(config, device, { ...text, origin, navigate: `${origin}${path}` });
+  const message = { title, body, secondsToLive, origin, navigate: `${origin}${path}` };
+  const status = await sendPush(config, device, message);
   await settle(config, device.endpoint, kind, status);
 }
 
