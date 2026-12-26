@@ -60,3 +60,19 @@ test("an unread tomorrow is not called free of early events", () => {
   expect(sleepView(health).reason).toBe("Giờ dậy quen");
   expect(plainText(adviceSentence(health))).toContain("vì app chưa đọc được lịch.");
 });
+
+test.each([
+  ["another calendar was read", true, "vì app chưa đọc được hết lịch."],
+  ["the calendar that was read is off", false, "vì app chưa đọc được lịch."],
+])("one blocked calendar while %s", (_, isOn, words) => {
+  const [calendar] = sample.calendars;
+  if (!calendar) throw new Error("the sample has no calendar");
+  const blocked = { status: "blocked" } as const;
+  const calendars = [
+    { ...calendar, isOn },
+    { ...calendar, id: "blocked", isOn: true, connection: blocked },
+  ];
+  const health = withSnapshot({ calendars, busyTimes: [] });
+  expect(plainText(adviceSentence(health))).toContain(words);
+  expect(sleepView(health).reason).toBe("Giờ dậy quen");
+});
