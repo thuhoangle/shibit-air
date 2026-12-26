@@ -50,7 +50,7 @@ type Wording = { readonly title: string; readonly text: string };
 function readEvents(health: Health): Events | null {
   const schedule = readSchedule(health);
   const isKnown = schedule.knowsMeetings && !scheduleGap(schedule, health.today);
-  return isKnown ? eventsByDate(health, schedule) : null;
+  return isKnown ? eventsByDate(health, schedule.events) : null;
 }
 
 type History = { readonly events: Events; readonly firstDate: LocalDate };

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { readHealth } from "#app/derive/health.ts";
 import { plainText } from "#app/derive/sentence.ts";
-import { readSlots, readWorkday } from "#app/derive/work.ts";
+import { planTonight } from "#app/derive/tonight.ts";
+import { readSlots, readWorkday, totalMinutes } from "#app/derive/work.ts";
 import { createSample } from "#shared/sample.ts";
 import type { BusyTime, CalendarSource, Snapshot } from "#shared/snapshot.ts";
 
@@ -331,4 +332,42 @@ test("keeps every name of joined events and does without one", () => {
     title: "Khám răng",
     label: "Việc cá nhân 17:30–18:15, 45\u00a0phút: Khám răng",
   });
+});
+
+test("cutting busy time into named events changes the slots and nothing that is counted", () => {
+  const leave = busy("00:00", "20:30", "2026-12-24", personal.id);
+  const busyTimes = [busy("09:00", "11:00"), busy("17:00", "18:00", TODAY, personal.id), leave];
+  const namedTimes = [
+    named("09:00", "09:20", "A"),
+    busy("09:20", "09:45"),
+    named("09:45", "11:00", "B"),
+    { ...busy("17:00", "17:25", TODAY, personal.id), title: "C" },
+    { ...busy("17:25", "18:00", TODAY, personal.id), title: "D" },
+    { ...leave, end: leave.start + 3_600_000, title: "Nghỉ phép" },
+    { ...leave, start: leave.start + 3_600_000, title: "E" },
+  ];
+  for (const clock of ["08:00", "09:10", "10:00", "12:00", "17:10", "19:00"]) {
+    const change = { sampleNow: at(`${TODAY}T${clock}`), busyTimes };
+    const { named: whole, ...before } = read(change);
+    const { named: cut, ...after } = read({ ...change, namedTimes });
+    expect(after).toEqual(before);
+    expect([whole.length, cut.length]).toEqual([2, 5]);
+    expect(totalMinutes(cut)).toBe(totalMinutes(whole));
+    expect(planTonight(readHealth({ ...sample, ...change, namedTimes }, 0))).toEqual(
+      planTonight(readHealth({ ...sample, ...change }, 0)),
+    );
+  }
+  const { slots, firstId } = readSlots(
+    read({ sampleNow: at(`${TODAY}T10:00`), busyTimes, namedTimes }),
+  );
+  expect(slots.map(({ name, title }) => [name, title])).toEqual([
+    ["9:00", "A"],
+    ["9:20", null],
+    ["9:45", "B"],
+    ["17:00", "C"],
+    ["17:25", "D"],
+  ]);
+  expect(slots.find(({ id }) => id === firstId)?.title).toBe("B");
+  const yesterday = read({ sampleNow: at("2026-12-24T12:00"), busyTimes, namedTimes });
+  expect([yesterday.events, yesterday.named]).toEqual([[], []]);
 });

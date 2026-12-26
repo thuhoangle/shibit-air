@@ -62,6 +62,27 @@ test("names the soonest event still to come today, whatever its kind", () => {
   expect(readWorkCard(health({ busyTimes })).next?.name).toBe("Công việc");
 });
 
+test("points at the next event inside a busy stretch", () => {
+  const sourceId = "mau-cong-viec";
+  const time = (from: string, to: string, title: string | null) => ({
+    sourceId,
+    start: at(`2026-12-25T${from}:00`),
+    end: at(`2026-12-25T${to}:00`),
+    title,
+  });
+  const card = readWorkCard(
+    health({
+      sampleNow: at("2026-12-25T10:00:00"),
+      busyTimes: [time("09:30", "11:30", null)],
+      namedTimes: [time("09:30", "10:30", "A"), time("10:30", "11:30", "B")],
+    }),
+  );
+  expect(card.next).toMatchObject({ time: "10:30", name: "B" });
+  expect(card.day?.next?.label).toBe("10:30");
+  expect(card.day?.bars).toHaveLength(1);
+  expect(card.headline).toBe("Đang họp tới 11:30");
+});
+
 test("gives no total while only the personal calendar is read", () => {
   const calendars = sample.calendars.filter(({ label }) => label === "personal");
   expect(readWorkCard(health({ calendars })).day).toMatchObject({ aside: null });

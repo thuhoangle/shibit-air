@@ -57,6 +57,8 @@ export type Workday = {
   readonly end: number;
   readonly now: number;
   readonly events: readonly DayEvent[];
+  /** The same time cut into single events where names are known. Only for showing. */
+  readonly named: readonly DayEvent[];
   readonly freeSlot: { readonly from: number; readonly to: number } | null;
   readonly currentEvent: DayEvent | null;
   readonly nextEvent: DayEvent | null;
@@ -83,10 +85,13 @@ type Facts = Omit<Workday, keyof Wording | "state" | "isKnown" | "sleepNote" | "
 const isWeekend = (date: LocalDate) => weekdayIndex(date) % 6 === 0;
 
 /**
- * Events by local date, in minutes after midnight. Google only says that a time is busy, so busy
- * time in a work calendar counts as a meeting. The weekend is left out.
+ * Events by local date, in minutes after midnight. All busy time in a work calendar counts as a
+ * meeting, whatever its name. The weekend is left out.
  */
-export function eventsByDate({ zone }: Health, { events }: Schedule): Map<LocalDate, DayPart[]> {
+export function eventsByDate(
+  { zone }: Health,
+  events: Schedule["events"],
+): Map<LocalDate, DayPart[]> {
   const byDate = new Map<LocalDate, DayPart[]>();
   for (const { kind, titles, ...span } of events) {
     const title = titles.join(", ") || null;
@@ -143,16 +148,19 @@ function findFree(day: Pick<Facts, "now" | "currentEvent" | "nextEvent">) {
 export const KIND_NAMES: Record<CalendarLabel, string> = { work: "Công việc", personal: "Cá nhân" };
 const TIME_NAMES: Record<CalendarLabel, string> = { work: "Họp", personal: "Việc cá nhân" };
 
+const toDayEvent = (part: DayPart, now: number): DayEvent => ({
+  ...part,
+  isPast: part.end <= now,
+  label: `${TIME_NAMES[part.kind]} ${clockOf(part.whole.start)}–${clockOf(part.whole.end)}`,
+});
+
 function readFacts(health: Health, schedule: Schedule): Facts {
   const now = localMinuteOfDay(health.now);
-  const parts = scheduleGap(schedule, health.today)
-    ? []
-    : (eventsByDate(health, schedule).get(health.today) ?? []);
-  const events = parts.map((part) => ({
-    ...part,
-    isPast: part.end <= now,
-    label: `${TIME_NAMES[part.kind]} ${clockOf(part.whole.start)}–${clockOf(part.whole.end)}`,
-  }));
+  const isKnown = scheduleGap(schedule, health.today) === null;
+  const partsOf = (all: Schedule["events"]) =>
+    isKnown ? (eventsByDate(health, all).get(health.today) ?? []) : [];
+  const parts = partsOf(schedule.events);
+  const events = parts.map((part) => toDayEvent(part, now));
   const hours = {
     now,
     start: Math.min(WORK_START, ...parts.map(({ start }) => start)),
@@ -163,6 +171,7 @@ function readFacts(health: Health, schedule: Schedule): Facts {
   return {
     ...hours,
     events,
+    named: partsOf(schedule.named).map((part) => toDayEvent(part, now)),
     blocks: joinTouching(parts.map(({ whole, kind }) => ({ ...whole, kind }))),
     freeSlot: findFree(hours),
     meetingMinutes: meetingMinutes(parts),
@@ -421,10 +430,10 @@ export function readSlots(day: Workday): {
   readonly slots: readonly WorkSlot[];
   readonly firstId: string | null;
 } {
-  const { events, freeSlot, currentEvent, nextEvent, now } = day;
-  const slots = events.map((event) => eventSlot(event, now));
+  const { named, freeSlot, now } = day;
+  const slots = named.map((event) => eventSlot(event, now));
   if (!freeSlot) {
-    const first = currentEvent ?? nextEvent ?? events.at(-1);
+    const first = named.find(({ end }) => end > now) ?? named.at(-1);
     return { slots, firstId: first ? `${first.start}` : null };
   }
   const { from, to } = freeSlot;

@@ -20,6 +20,8 @@ export type Schedule = {
   readonly busy: readonly Span[];
   /** The same times apart by kind, without overlaps: personal time gives way to work. */
   readonly events: readonly CalendarEvent[];
+  /** `events` with today's cut into single ones where names are known. Only for showing. */
+  readonly named: readonly CalendarEvent[];
   /** False when no work calendar was ever read, so having no meetings is not known either. */
   readonly knowsMeetings: boolean;
   /** Calendars that are on but could not be read last time. */
@@ -103,10 +105,22 @@ function readEvents(
   return [...work, ...personal].toSorted((a, b) => a.start - b.start);
 }
 
-type Sources = Clock & { readonly snapshot: Pick<Snapshot, "calendars" | "busyTimes"> };
+type Sources = Clock & {
+  readonly snapshot: Pick<Snapshot, "calendars" | "busyTimes"> &
+    Partial<Pick<Snapshot, "namedTimes">>;
+};
+
+/** The named pieces of a stretch, or the stretch itself when it has none. */
+function cutByName(time: BusyTime, namedTimes: readonly BusyTime[]): readonly BusyTime[] {
+  const pieces = namedTimes.filter(
+    ({ sourceId, start, end }) =>
+      sourceId === time.sourceId && start >= time.start && end <= time.end,
+  );
+  return pieces.length > 0 ? pieces : [time];
+}
 
 export function readSchedule({ snapshot, zone }: Sources): Schedule {
-  const { calendars, busyTimes } = snapshot;
+  const { calendars, busyTimes, namedTimes = [] } = snapshot;
   const active = calendars.filter(({ isOn }) => isOn);
   if (active.length === 0) {
     const status = calendars.length === 0 ? "not-connected" : "all-off";
@@ -114,6 +128,7 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
       status,
       busy: [],
       events: [],
+      named: [],
       knowsMeetings: false,
       problems: [],
       unreadFrom: null,
@@ -132,6 +147,10 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
     status: "ok",
     busy: mergeSpans(timed),
     events: readEvents(timed, active),
+    named: readEvents(
+      timed.flatMap((time) => cutByName(time, namedTimes)),
+      active,
+    ),
     knowsMeetings: active.some(
       (source) => source.label === "work" && unreadFrom(source, { zone }) !== null,
     ),
