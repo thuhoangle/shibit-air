@@ -66,7 +66,7 @@ function ChartSection({ current, views }: SectionProps) {
               {chart.band ? (
                 <Legend bandText={chart.band.text} />
               ) : (
-                "Mỗi chấm là một đêm. Đêm nào đeo vòng, chấm đó có màu."
+                "Mỗi chấm là một đêm gần đây. Đêm nào có số, chấm đó có màu."
               )}
             </p>
           ))}
@@ -102,17 +102,22 @@ function LateNights({ title, note, late, rest, isShorter }: LateNightsCard) {
 }
 
 function LearningRows({ rows }: { readonly rows: readonly TrendLearning[] }) {
+  const isFull = rows.every(({ have, need }) => have === need);
   return (
     <Card
       title={LEARNING_TITLE}
-      note="Đủ đêm, app mới biết số nào là cao hay thấp với riêng bạn."
+      note={
+        isFull
+          ? "Đã đủ đêm. Từ đêm sau app biết số nào là cao hay thấp với riêng bạn."
+          : "Đủ đêm, app mới biết số nào là cao hay thấp với riêng bạn."
+      }
       className="trend-learning"
     >
       <ul>
         {rows.map(({ metric, name, value, have, need, progress }) => (
           <li key={metric} data-theme={metric}>
             <span className="learning-name">{name}</span>
-            <strong>{value ?? "Chưa có số"}</strong>
+            <strong>{value ?? (have > 0 ? "Chưa có số gần đây" : "Chưa có số")}</strong>
             <span className="learning-track" aria-hidden="true">
               <span style={{ width: `${(100 * have) / need}%` }} />
             </span>

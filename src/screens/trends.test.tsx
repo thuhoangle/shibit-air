@@ -125,3 +125,37 @@ test("the progress to a usual range is shown only until there is one", () => {
   expect(screen.getByText(title)).toBeTruthy();
   expect(screen.getAllByText("Đã có 1 trên 14 đêm")).toHaveLength(1);
 });
+
+test("pale dots stand for the nights without a value until there is a band", () => {
+  cleanup();
+  const { daily } = createSample();
+  const open = (hrv: typeof daily.hrv) => {
+    window.history.replaceState(null, "", "/xu-huong?chi-so=hrv");
+    return render(<TrendsScreen {...screenProps({ daily: { ...daily, hrv } })} />).container;
+  };
+  const early = open(daily.hrv.slice(-1));
+  expect(early.querySelectorAll(".waiting-night")).toHaveLength(13);
+  expect(early.textContent).toContain("Đêm nào có số, chấm đó có màu.");
+  cleanup();
+  const known = open(daily.hrv);
+  expect(known.querySelectorAll(".waiting-night")).toHaveLength(0);
+  expect(known.textContent).not.toContain("Đêm nào có số");
+});
+
+test("a metric with older nights only has no recent number", () => {
+  cleanup();
+  const { daily } = createSample();
+  const hrv = daily.hrv.slice(-10).map(({ value }, index) => {
+    const day = new Date(Date.UTC(2026, 11, 1 + index)).toISOString().slice(0, 10);
+    return { date: day, value };
+  });
+  render(<TrendsScreen {...screenProps({ daily: { ...daily, hrv } })} />);
+  expect(screen.getByText("Chưa có số gần đây")).toBeTruthy();
+});
+
+test("the card says so once every metric has its nights", () => {
+  cleanup();
+  const { daily } = createSample();
+  render(<TrendsScreen {...screenProps({ daily: { ...daily, hrv: daily.hrv.slice(-14) } })} />);
+  expect(screen.getByText(/^Đã đủ đêm\. Từ đêm sau/)).toBeTruthy();
+});

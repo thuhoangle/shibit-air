@@ -1,4 +1,5 @@
 import type { LocalDate } from "tinh-toan";
+import { addDays } from "tinh-toan/time.ts";
 import { type Health, average, datesEndingOn } from "#app/derive/health.ts";
 import { STEP_GOAL } from "#app/derive/today.ts";
 import { shortDate, shortWeekday, weekdayName, wholeNumber } from "#shared/format.ts";
@@ -23,13 +24,22 @@ export type StepWeek = {
   readonly summary: Readout;
 };
 
-function describeDay(date: LocalDate, steps: number | null, isToday: boolean): Readout {
+type Day = {
+  readonly date: LocalDate;
+  readonly steps: number | null;
+  readonly isToday: boolean;
+  /** The band has sent everything up to midnight. */
+  readonly isWhole: boolean;
+};
+
+function describeDay({ date, steps, isToday, isWhole }: Day): Readout {
   const name = isToday ? "Hôm nay" : `${weekdayName(date)} ${shortDate(date)}`;
   if (steps === null) return { head: `${name}, chưa có số`, text: "Không có bước nào được gửi." };
   const head = `${name}, ${wholeNumber(steps)} bước`;
   if (steps >= STEP_GOAL) return { head, text: `Đủ ${wholeNumber(STEP_GOAL)} bước.` };
   const left = wholeNumber(STEP_GOAL - Math.round(steps));
-  return { head, text: isToday ? `Thêm ${left} nữa là đủ.` : `Thiếu ${left} bước.` };
+  if (isToday) return { head, text: `Thêm ${left} nữa là đủ.` };
+  return { head, text: isWhole ? `Thiếu ${left} bước.` : "Vòng chưa gửi đủ số của ngày này." };
 }
 
 function summarize(known: readonly number[], before: readonly number[]): Readout {
@@ -44,27 +54,30 @@ function summarize(known: readonly number[], before: readonly number[]): Readout
 }
 
 /** Whole days, for when the steps of each hour are not known. Null without any step to draw. */
-export function readStepWeek({ snapshot, today }: Health): StepWeek | null {
+export function readStepWeek({ snapshot, today, zone }: Health): StepWeek | null {
   const byDate = new Map(snapshot.steps.map(({ date, value }) => [date, value]));
+  const sentUntil = snapshot.bandSyncAt ?? Number.POSITIVE_INFINITY;
   const days = datesEndingOn(today, DAYS).map((date) => ({
     date,
     steps: byDate.get(date) ?? null,
+    isToday: date === today,
+    isWhole: date !== today && sentUntil >= zone.instantOf(addDays(date, 1), 0),
   }));
   const known = days.flatMap(({ steps }) => (steps === null ? [] : [steps]));
   const top = Math.max(STEP_GOAL, ...known);
   if (!known.some((steps) => steps > 0)) return null;
   return {
-    bars: days.map(({ date, steps }) => ({
-      date,
-      name: date === today ? "Nay" : shortWeekday(date),
-      height: steps === null ? null : steps / top,
-      isEnough: (steps ?? 0) >= STEP_GOAL,
-      ...describeDay(date, steps, date === today),
+    bars: days.map((day) => ({
+      date: day.date,
+      name: day.isToday ? "Nay" : shortWeekday(day.date),
+      height: day.steps === null ? null : day.steps / top,
+      isEnough: (day.steps ?? 0) >= STEP_GOAL,
+      ...describeDay(day),
     })),
     goal: STEP_GOAL / top,
     summary: summarize(
       known,
-      days.flatMap(({ date, steps }) => (steps === null || date === today ? [] : [steps])),
+      days.flatMap(({ steps, isWhole }) => (steps === null || !isWhole ? [] : [steps])),
     ),
   };
 }

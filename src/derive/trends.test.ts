@@ -163,6 +163,13 @@ describe("too little history", () => {
     expect(known.chart?.waiting).toEqual([]);
   });
 
+  test("a night that drops out before the next one is not counted", () => {
+    const nights = lastNights([47, ...Array<null>(17).fill(null), ...Array<number>(13).fill(47)]);
+    const view = readTrend(withHrv(nights), "hrv");
+    expect(view.learning).toMatchObject({ have: 13, need: 14 });
+    expect(view.chart?.headline).toBe("Đã có 13 trên 14 đêm để biết mức quen");
+  });
+
   test("without any night there is no chart, only the count", () => {
     const view = readTrend(withHrv([]), "hrv");
     expect(view.chart).toBeNull();

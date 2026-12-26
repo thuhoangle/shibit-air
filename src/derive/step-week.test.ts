@@ -4,8 +4,8 @@ import { readHealth } from "#app/derive/health.ts";
 import { readStepWeek } from "#app/derive/step-week.ts";
 import { createSample } from "#shared/sample.ts";
 
-const read = (steps: readonly DailyValue[]) =>
-  readStepWeek(readHealth({ ...createSample(), steps }, 0));
+const read = (steps: readonly DailyValue[], bandSyncAt = createSample().bandSyncAt) =>
+  readStepWeek(readHealth({ ...createSample(), steps, bandSyncAt }, 0));
 
 test("draws the seven days up to today, with a gap for a day without a record", () => {
   const week = read([
@@ -44,6 +44,19 @@ test("says what is left, for today and for a day that is over", () => {
   ]);
   expect(week?.bars[5]?.text).toBe("Thiếu 1.000 bước.");
   expect(week?.bars[6]?.text).toBe("Thêm 1.000 nữa là đủ.");
+});
+
+test("a day the band has not finished sending is neither short nor in the average", () => {
+  const steps = [
+    { date: "2026-12-23", value: 6000 },
+    { date: "2026-12-24", value: 5000 },
+  ];
+  const evening = read(steps, Date.parse("2026-12-24T18:00:00+07:00"));
+  expect(evening?.bars[5]?.text).toBe("Vòng chưa gửi đủ số của ngày này.");
+  expect(evening?.summary.text).toContain("Trung bình 6.000 bước");
+  const midnight = read(steps, Date.parse("2026-12-25T00:00:00+07:00"));
+  expect(midnight?.bars[5]?.text).toBe("Thiếu 3.000 bước.");
+  expect(midnight?.summary.text).toContain("Trung bình 5.500 bước");
 });
 
 test("is left out when there is no step to draw", () => {

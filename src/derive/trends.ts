@@ -329,12 +329,14 @@ function trendChart(scope: Scope, last: JudgedNight): TrendChart {
 
 function readLearning(
   chosen: TrendMetric,
+  settled: readonly NightValue[],
   usual: UsualRange,
   last: JudgedNight | undefined,
 ): TrendLearning | null {
   if (usual.status === "ok") return null;
-  // The usual range is made of the nights before the latest one, which has been worn too.
-  const have = Math.min(usual.need, usual.have + (last && isSettled(last) ? 1 : 0));
+  // What the night after the latest one will be compared with: the oldest nights drop out by then.
+  const next = last ? METRICS[chosen].usual(settled, addDays(last.date, 1)) : usual;
+  const have = next.status === "ok" ? usual.need : next.have;
   return {
     metric: chosen,
     name: METRICS[chosen].name,
@@ -355,8 +357,9 @@ export function readTrend(health: Health, chosen: TrendMetric): TrendView {
     .map(judgeNights(metric, values))
     .toSorted((a, b) => a.date.localeCompare(b.date));
   const last = shown.at(-1);
-  const usual = metric.usual(values.filter(isSettled), last?.date ?? health.today);
-  const learning = readLearning(chosen, usual, last);
+  const finished = values.filter(isSettled);
+  const usual = metric.usual(finished, last?.date ?? health.today);
+  const learning = readLearning(chosen, finished, usual, last);
   if (!last) {
     return {
       sentence: [
