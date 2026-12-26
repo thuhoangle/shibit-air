@@ -70,7 +70,9 @@ test("the cards ease in for another phase, not on opening or within one phase", 
 
 test("the connection notice leads to Settings", () => {
   render(<CycleScreen {...screenProps({ healthConnection: { status: "never-connected" } })} />);
-  const link = screen.getByRole("link", { name: "Chưa nối Google Health. Mở Cài đặt để nối." });
+  const link = screen.getByRole("link", {
+    name: "Chưa liên kết Google Health. Mở Cài đặt để liên kết.",
+  });
   expect(link.getAttribute("href")).toBe("/cai-dat");
 });
 

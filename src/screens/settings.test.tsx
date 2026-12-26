@@ -40,7 +40,7 @@ test("the previews show the real cycle day", () => {
 
 test("the connection notice does not link to the screen it is on", () => {
   render(<SettingsScreen {...realProps({ healthConnection: { status: "never-connected" } })} />);
-  const notice = screen.getByText("Chưa nối Google Health. Bấm Nối ở cuối màn này.");
+  const notice = screen.getByText("Chưa liên kết Google Health. Bấm Liên kết ở cuối màn này.");
   expect(notice.closest("a")).toBeNull();
-  expect(screen.getByRole("link", { name: "Nối Google Health" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Liên kết Google Health" })).toBeTruthy();
 });

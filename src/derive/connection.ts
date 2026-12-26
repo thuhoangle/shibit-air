@@ -61,8 +61,8 @@ const MISSED: Record<MissedRead, Problem> = {
 
 const EXPIRED: Problem = {
   title: "Google đã hết hạn đăng nhập",
-  next: "Kết nối lại thì số cũ vẫn còn.",
-  action: { label: "Kết nối lại Google", href: "/api/connect/health" },
+  next: "Liên kết lại thì số cũ vẫn còn.",
+  action: { label: "Liên kết lại Google", href: "/api/connect/health" },
 };
 
 export type ConnectionCard = Pick<Problem, "title" | "action"> & { readonly note: string };
@@ -94,8 +94,8 @@ export function connectionNotice(health: Health, isOnSettings: boolean): Notice 
     case "never":
       return forSettings(
         isOnSettings
-          ? "Chưa nối Google Health. Bấm Nối ở cuối màn này."
-          : "Chưa nối Google Health. Mở Cài đặt để nối.",
+          ? "Chưa liên kết Google Health. Bấm Liên kết ở cuối màn này."
+          : "Chưa liên kết Google Health. Mở Cài đặt để liên kết.",
       );
     case "expired":
       return forSettings("Google đã hết hạn đăng nhập. Số đang xem là số cũ.");
