@@ -68,7 +68,7 @@ const clock = (time: number) => new Date(time + 7 * 3_600_000).toISOString().sli
 /** `09:00-11:00 name`, by the clock in Vietnam. */
 async function namesIn(config: Config): Promise<string[]> {
   return (await snapshotOf(ANNA, config)).namedTimes.map(
-    ({ start, end, title }) => `${clock(start)}-${clock(end)} ${title}`,
+    ({ start, end, titles }) => `${clock(start)}-${clock(end)} ${titles.join(", ")}`,
   );
 }
 
@@ -232,8 +232,8 @@ test("shows a private event's name to its owner and does without a missing one",
   stubGoogle({ events: () => ({ items }) });
   expect(await namesIn(config)).toEqual([
     "09:00-09:30 Private",
-    "09:30-10:00 null",
-    "10:00-10:30 null",
+    "09:30-10:00 ",
+    "10:00-10:30 ",
     "10:30-11:00 Two lines and a mark",
   ]);
 });
@@ -242,7 +242,7 @@ test("shortens a very long name without splitting a character", async () => {
   const { config } = await connected();
   stubGoogle({ events: () => ({ items: [event("09:00", "11:00", "😀".repeat(500))] }) });
   const { namedTimes } = await snapshotOf(ANNA, config);
-  expect(namedTimes[0]?.title).toBe(`${"😀".repeat(119)}…`);
+  expect(namedTimes[0]?.titles).toEqual([`${"😀".repeat(119)}…`]);
 });
 
 test("follows pages, but not without end", async () => {

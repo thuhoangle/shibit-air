@@ -2,7 +2,7 @@ import { type LocalDate, localDate } from "tinh-toan";
 import { DAY_MINUTES, MINUTE_MS } from "tinh-toan/time.ts";
 import type { Health } from "#app/derive/health.ts";
 import { CALENDAR_DAYS_AHEAD } from "#shared/calendar-window.ts";
-import type { BusyTime, CalendarLabel, CalendarSource, Snapshot } from "#shared/snapshot.ts";
+import type { CalendarLabel, CalendarSource, NamedTime, Snapshot } from "#shared/snapshot.ts";
 
 const WHOLE_DAY_MS = 20 * 3_600_000;
 
@@ -91,14 +91,14 @@ function cutOut(event: CalendarEvent, taken: readonly Span[]): CalendarEvent[] {
 }
 
 function readEvents(
-  busyTimes: readonly BusyTime[],
+  times: readonly NamedTime[],
   sources: readonly CalendarSource[],
 ): CalendarEvent[] {
   const ofKind = (kind: CalendarLabel) => {
     const ids = new Set(sources.filter(({ label }) => label === kind).map(({ id }) => id));
-    return busyTimes
+    return times
       .filter(({ sourceId }) => ids.has(sourceId))
-      .map(({ start, end, title }) => ({ start, end, kind, titles: title ? [title] : [] }));
+      .map(({ start, end, titles }) => ({ start, end, kind, titles }));
   };
   const work = joinOverlaps(ofKind("work"));
   const personal = joinOverlaps(ofKind("personal").flatMap((event) => cutOut(event, work)));
@@ -111,7 +111,7 @@ type Sources = Clock & {
 };
 
 /** The named pieces of a stretch, or the stretch itself when it has none. */
-function cutByName(time: BusyTime, namedTimes: readonly BusyTime[]): readonly BusyTime[] {
+function cutByName(time: NamedTime, namedTimes: readonly NamedTime[]): readonly NamedTime[] {
   const pieces = namedTimes.filter(
     ({ sourceId, start, end }) =>
       sourceId === time.sourceId && start >= time.start && end <= time.end,
@@ -142,13 +142,14 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
       // start at midnight here: the calendar's time zone is unknown and may differ from the phone's.
       end - start < WHOLE_DAY_MS,
   );
+  const whole = timed.map(({ title, ...time }) => ({ ...time, titles: title ? [title] : [] }));
   const limits = active.flatMap((source) => unreadFrom(source, { zone }) ?? []);
   return {
     status: "ok",
     busy: mergeSpans(timed),
-    events: readEvents(timed, active),
+    events: readEvents(whole, active),
     named: readEvents(
-      timed.flatMap((time) => cutByName(time, namedTimes)),
+      whole.flatMap((time) => cutByName(time, namedTimes)),
       active,
     ),
     knowsMeetings: active.some(

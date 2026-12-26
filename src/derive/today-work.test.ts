@@ -62,25 +62,58 @@ test("names the soonest event still to come today, whatever its kind", () => {
   expect(readWorkCard(health({ busyTimes })).next?.name).toBe("Công việc");
 });
 
+const span = (from: string, to: string) => ({
+  sourceId: "mau-cong-viec",
+  start: at(`2026-12-25T${from}:00`),
+  end: at(`2026-12-25T${to}:00`),
+});
+const piece = (from: string, to: string, ...titles: string[]) => ({ ...span(from, to), titles });
+
 test("points at the next event inside a busy stretch", () => {
-  const sourceId = "mau-cong-viec";
-  const time = (from: string, to: string, title: string | null) => ({
-    sourceId,
-    start: at(`2026-12-25T${from}:00`),
-    end: at(`2026-12-25T${to}:00`),
-    title,
-  });
   const card = readWorkCard(
     health({
       sampleNow: at("2026-12-25T10:00:00"),
-      busyTimes: [time("09:30", "11:30", null)],
-      namedTimes: [time("09:30", "10:30", "A"), time("10:30", "11:30", "B")],
+      busyTimes: [{ ...span("09:30", "11:30"), title: null }],
+      namedTimes: [piece("09:30", "10:30", "A"), piece("10:30", "11:30", "B")],
     }),
   );
   expect(card.next).toMatchObject({ time: "10:30", name: "B" });
   expect(card.day?.next?.label).toBe("10:30");
   expect(card.day?.bars).toHaveLength(1);
   expect(card.headline).toBe("Đang họp tới 11:30");
+});
+
+test("the next event is one that starts, not one that goes on after another ends", () => {
+  const later = { ...span("15:00", "16:00"), title: null };
+  const nextAt = (clock: string, ...namedTimes: ReturnType<typeof piece>[]) => {
+    const busyTimes = [{ ...span("09:00", "12:00"), title: null }, later];
+    const card = readWorkCard(
+      health({ sampleNow: at(`2026-12-25T${clock}:00`), busyTimes, namedTimes }),
+    );
+    return [card.next?.time, card.next?.name, card.day?.next?.label];
+  };
+  const nested = [
+    piece("09:00", "10:00", "Daily sync"),
+    piece("10:00", "10:30", "Daily sync", "Daily"),
+    piece("10:30", "12:00", "Daily sync"),
+  ];
+  expect(nextAt("09:30", ...nested)).toEqual(["10:00", "Daily", "10:00"]);
+  expect(nextAt("10:15", ...nested)).toEqual(["15:00", "Công việc", "15:00"]);
+  const staggered = [
+    piece("09:00", "10:00", "A"),
+    piece("10:00", "11:00", "A", "B"),
+    piece("11:00", "12:00", "B"),
+  ];
+  expect(nextAt("10:30", ...staggered)).toEqual(["15:00", "Công việc", "15:00"]);
+});
+
+test("without names, touching busy times still follow one another", () => {
+  const busyTimes = [
+    { ...span("09:00", "10:00"), title: null },
+    { ...span("10:00", "11:00"), title: null },
+  ];
+  const card = readWorkCard(health({ sampleNow: at("2026-12-25T09:30:00"), busyTimes }));
+  expect(card.next).toMatchObject({ time: "10:00", name: "Công việc" });
 });
 
 test("gives no total while only the personal calendar is read", () => {

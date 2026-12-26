@@ -76,6 +76,9 @@ export type BusyTime = {
   readonly title: string | null;
 };
 
+/** A piece of a busy stretch with the names of the events in it, if they have any. */
+export type NamedTime = Omit<BusyTime, "title"> & { readonly titles: readonly string[] };
+
 /** When the band measured a heart rate, and from when that was asked. */
 export type BandWear = { readonly checkedFrom: number; readonly worn: readonly WornStretch[] };
 
@@ -112,7 +115,7 @@ export type Snapshot = {
    * Busy stretches with events today, cut into those events. Together the pieces of a stretch cover
    * exactly the same time. A real calendar has its names here and none in `busyTimes`.
    */
-  readonly namedTimes: readonly BusyTime[];
+  readonly namedTimes: readonly NamedTime[];
   readonly periodStarts: readonly LocalDate[];
   readonly feelings: readonly FeelingEntry[];
   readonly dismissedAlerts: readonly DismissedAlert[];

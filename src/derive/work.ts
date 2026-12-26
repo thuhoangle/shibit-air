@@ -20,7 +20,7 @@ const SMALL_TASK_MINUTES = 25;
 const DAY_END = 1440;
 
 /** The part of an event that falls on one day, in minutes after its midnight. */
-type DayPart = Omit<CalendarEvent, "titles"> & {
+type DayPart = CalendarEvent & {
   /** Null when the calendar gave no name. */
   readonly title: string | null;
   /** The whole stretch: below 0 when it began the day before, past 1440 when it runs on. */
@@ -104,7 +104,7 @@ export function eventsByDate(
       const whole = { start: start - Math.round((from - span.start) / 60_000), end: wholeEnd };
       const end = Math.min(DAY_END, wholeEnd);
       if (!isWeekend(date) && end > start) {
-        byDate.set(date, [...(byDate.get(date) ?? []), { start, end, whole, kind, title }]);
+        byDate.set(date, [...(byDate.get(date) ?? []), { start, end, whole, kind, title, titles }]);
       }
       from += Math.max(1, DAY_END - start) * 60_000;
     }

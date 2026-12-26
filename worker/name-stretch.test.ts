@@ -6,36 +6,37 @@ const event = (start: number, end: number, title: string | null = "A"): NamedEve
   end,
   title,
 });
+const piece = (start: number, end: number, ...titles: string[]) => ({ start, end, titles });
 
 test("gives back-to-back events a piece each", () => {
   expect(nameStretch([0, 60], [event(0, 30), event(30, 60, "B")])).toEqual([
-    event(0, 30),
-    event(30, 60, "B"),
+    piece(0, 30, "A"),
+    piece(30, 60, "B"),
   ]);
 });
 
 test("names every event of an overlap once, in the order given", () => {
   const events = [event(0, 40), event(20, 60, "B"), event(20, 40)];
   expect(nameStretch([0, 60], events)).toEqual([
-    event(0, 20),
-    event(20, 40, "A, B"),
-    event(40, 60, "B"),
+    piece(0, 20, "A"),
+    piece(20, 40, "A", "B"),
+    piece(40, 60, "B"),
   ]);
 });
 
 test("leaves time that no named event covers without a name", () => {
   expect(nameStretch([0, 60], [event(10, 20), event(30, 40, null)])).toEqual([
-    event(0, 10, null),
-    event(10, 20),
-    event(20, 30, null),
-    event(30, 40, null),
-    event(40, 60, null),
+    piece(0, 10),
+    piece(10, 20, "A"),
+    piece(20, 30),
+    piece(30, 40),
+    piece(40, 60),
   ]);
 });
 
 test("ignores events outside the stretch and keeps longer ones within it", () => {
   expect(nameStretch([10, 20], [event(0, 10), event(20, 30)])).toEqual([]);
-  expect(nameStretch([10, 20], [event(0, 30)])).toEqual([event(10, 20)]);
+  expect(nameStretch([10, 20], [event(0, 30)])).toEqual([piece(10, 20, "A")]);
 });
 
 test("the pieces always cover exactly the stretch", () => {

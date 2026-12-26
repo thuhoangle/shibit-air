@@ -334,17 +334,24 @@ test("keeps every name of joined events and does without one", () => {
   });
 });
 
+const piece = ({ sourceId, start, end }: BusyTime, ...titles: string[]) => ({
+  sourceId,
+  start,
+  end,
+  titles,
+});
+
 test("cutting busy time into named events changes the slots and nothing that is counted", () => {
   const leave = busy("00:00", "20:30", "2026-12-24", personal.id);
   const busyTimes = [busy("09:00", "11:00"), busy("17:00", "18:00", TODAY, personal.id), leave];
   const namedTimes = [
-    named("09:00", "09:20", "A"),
-    busy("09:20", "09:45"),
-    named("09:45", "11:00", "B"),
-    { ...busy("17:00", "17:25", TODAY, personal.id), title: "C" },
-    { ...busy("17:25", "18:00", TODAY, personal.id), title: "D" },
-    { ...leave, end: leave.start + 3_600_000, title: "Nghỉ phép" },
-    { ...leave, start: leave.start + 3_600_000, title: "E" },
+    piece(busy("09:00", "09:20"), "A"),
+    piece(busy("09:20", "09:45")),
+    piece(busy("09:45", "11:00"), "B"),
+    piece(busy("17:00", "17:25", TODAY, personal.id), "C"),
+    piece(busy("17:25", "18:00", TODAY, personal.id), "D"),
+    piece({ ...leave, end: leave.start + 3_600_000 }, "Nghỉ phép"),
+    piece({ ...leave, start: leave.start + 3_600_000 }, "E"),
   ];
   for (const clock of ["08:00", "09:10", "10:00", "12:00", "17:10", "19:00"]) {
     const change = { sampleNow: at(`${TODAY}T${clock}`), busyTimes };

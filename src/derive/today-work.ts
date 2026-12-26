@@ -1,5 +1,5 @@
 import type { Health } from "#app/derive/health.ts";
-import { KIND_NAMES, type Workday, readWorkday } from "#app/derive/work.ts";
+import { type DayEvent, KIND_NAMES, type Workday, readWorkday } from "#app/derive/work.ts";
 import { clockOf, duration } from "#shared/format.ts";
 import type { CalendarLabel } from "#shared/snapshot.ts";
 
@@ -59,8 +59,22 @@ const NEXT_LEADS: Record<CalendarLabel, string> = {
   personal: "Việc cá nhân",
 };
 
-/** Within a busy stretch the next event can start before the stretch ends. */
-const findNext = ({ named, now }: Workday) => named.find(({ start }) => start > now) ?? null;
+/**
+ * The next event to start, even within a busy stretch. Stretches are also cut where an event ends,
+ * so names that were already there just before a piece are not starting with it.
+ */
+function findNext({ named, now }: Workday): Pick<DayEvent, "start" | "title" | "kind"> | null {
+  for (const { start, kind, titles } of named) {
+    if (start <= now) continue;
+    const before = named.filter((event) => event.end === start && event.kind === kind);
+    const running = new Set(before.flatMap((event) => event.titles));
+    const starting = titles.filter((title) => !running.has(title));
+    if (titles.length === 0 || starting.length > 0) {
+      return { start, kind, title: starting.join(", ") || null };
+    }
+  }
+  return null;
+}
 
 function readNext(day: Workday): WorkCard["next"] {
   const next = findNext(day);
