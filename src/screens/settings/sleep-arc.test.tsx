@@ -237,6 +237,38 @@ test.each([
   expect(saveSettings).toHaveBeenLastCalledWith({ [key]: before });
 });
 
+const button = (name: string) => screen.getByRole("button", { name });
+const isAtEnd = (name: string) => button(name).getAttribute("aria-disabled") === "true";
+
+test.each([
+  ["targetMinutes", "min", "Bớt ngủ", "Thêm ngủ"],
+  ["targetMinutes", "max", "Thêm ngủ", "Bớt ngủ"],
+  ["preparationMinutes", "min", "Bớt chuẩn bị", "Thêm chuẩn bị"],
+  ["preparationMinutes", "max", "Thêm chuẩn bị", "Bớt chuẩn bị"],
+  ["normalWakeMinute", "min", "Dậy sớm hơn", "Dậy muộn hơn"],
+  ["normalWakeMinute", "max", "Dậy muộn hơn", "Dậy sớm hơn"],
+] as const)("%s says when it reaches its %s", (key, end, outward, back) => {
+  const { [end]: limit, step } = LIMITS[key];
+  const beforeLimit = limit + (end === "min" ? step : -step);
+  openArc(() => {
+    const sample = createSample();
+    return { ...sample, settings: { ...sample.settings, [key]: beforeLimit } };
+  });
+  button(outward).focus();
+  expect(isAtEnd(outward)).toBe(false);
+  fireEvent.click(button(outward));
+  expect(saveSettings).toHaveBeenLastCalledWith({ [key]: limit });
+  expect(isAtEnd(outward)).toBe(true);
+  expect(isAtEnd(back)).toBe(false);
+  expect(document.activeElement).toBe(button(outward));
+
+  fireEvent.click(button(outward));
+  expect(saveSettings).toHaveBeenCalledOnce();
+  fireEvent.click(button(back));
+  expect(saveSettings).toHaveBeenLastCalledWith({ [key]: beforeLimit });
+  expect(isAtEnd(outward)).toBe(false);
+});
+
 /** Length of the drawn night, which only depends on how far apart its two ends are. */
 function drawnLength(path: string | null): number {
   const [x1 = 0, y1 = 0, , , , , , x2 = 0, y2 = 0] = (path?.match(/-?[\d.]+/g) ?? []).map(Number);
