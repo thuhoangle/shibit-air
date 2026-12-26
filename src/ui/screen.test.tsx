@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "#app/app.tsx";
 import { createSample } from "#shared/sample.ts";
@@ -29,7 +29,8 @@ function scrollPageTo(y: number, pageHeight: number) {
 
 test("marks which end of the page is nearer, however little it scrolls", async () => {
   render(<App />);
-  await screen.findByRole("heading", { name: "Cài đặt" });
+  // The screen can be drawn a moment before it listens for scrolling.
+  await waitFor(() => expect(scrollPageTo(700, 1500)).toBe(true));
   expect(scrollPageTo(0, 1500)).toBe(false);
   expect(scrollPageTo(700, 1500)).toBe(true);
   expect(scrollPageTo(-40, 1500)).toBe(false);
