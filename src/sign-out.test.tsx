@@ -39,8 +39,10 @@ const always = (status: number) => () => new Response(null, { status });
 const targets = () => asked.map(({ target }) => target);
 
 /** A phone that already gets notices. */
-function givePhoneNotices(): void {
-  const subscription = { endpoint: ENDPOINT, toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }) };
+function givePhoneNotices(unsubscribe: () => Promise<boolean> = async () => true) {
+  const forget = vi.fn(unsubscribe);
+  const toJSON = () => ({ keys: { p256dh: "p", auth: "a" } });
+  const subscription = { endpoint: ENDPOINT, toJSON, unsubscribe: forget };
   const registration = { pushManager: { getSubscription: async () => subscription } };
   vi.stubGlobal("PushManager", vi.fn());
   vi.stubGlobal("Notification", { permission: "granted" });
@@ -48,6 +50,7 @@ function givePhoneNotices(): void {
     configurable: true,
     value: { getRegistration: async () => registration },
   });
+  return forget;
 }
 
 test.each([204, 401])("leaves the numbers behind once the server answers %i", async (status) => {
@@ -80,6 +83,33 @@ test("does not sign out while notices would keep coming", async () => {
   press((target) => new Response(null, { status: target === "PUT /api/push" ? 500 : 204 }));
   expect(await screen.findByText(FAILED)).toBeTruthy();
   expect(targets()).toEqual(["PUT /api/push"]);
+});
+
+test.each([400, 401, 403])(
+  "still signs out when the server answers %i about notices",
+  async (status) => {
+    const forget = givePhoneNotices();
+    press((target) => new Response(null, { status: target === "PUT /api/push" ? status : 204 }));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(targets()).toEqual(["PUT /api/push", "DELETE /api/session"]);
+    expect(forget).toHaveBeenCalledOnce();
+  },
+);
+
+test("stops the notices from the phone's side when the session had already ended", async () => {
+  const forget = givePhoneNotices();
+  press(always(401));
+  await waitFor(() => expect(replace).toHaveBeenCalled());
+  expect(forget).toHaveBeenCalledOnce();
+});
+
+test.each<[string, () => Promise<boolean>]>([
+  ["fails", () => Promise.reject(new Error("refused"))],
+  ["never answers", () => new Promise(() => undefined)],
+])("does not wait on a phone that %s to forget its notices", async (_, unsubscribe) => {
+  givePhoneNotices(unsubscribe);
+  press(always(204));
+  await waitFor(() => expect(replace).toHaveBeenCalled(), { timeout: 3000 });
 });
 
 test("clears the numbers in another open tab", async () => {

@@ -6,6 +6,7 @@ import {
   type PushState,
 } from "#shared/push.ts";
 
+const UNSUBSCRIBE_MS = 1_000;
 const ALL_OFF: NoticeSwitches = { bedtime: false, body: false };
 
 export type PushProblem = "not-installed" | "not-ready" | "not-loaded" | "denied" | "failed";
@@ -76,8 +77,14 @@ async function save(publicKey: string, switches: NoticeSwitches): Promise<void> 
 export async function stopPhoneNotices(): Promise<void> {
   const subscription = canReceive() ? await currentSubscription() : null;
   if (!subscription) return;
-  const { ok, status } = await put("push", describe(subscription, ALL_OFF));
-  if (!ok && status !== 401) throw new Error(`push settings ${status}`);
+  const { status } = await put("push", describe(subscription, ALL_OFF));
+  // A refusal must not keep the person signed in: the server has no such phone, or no session.
+  if (status >= 500) throw new Error(`push settings ${status}`);
+  // After an expired session only this stops the notices: Apple then refuses the address.
+  await Promise.race([
+    subscription.unsubscribe().catch(() => false),
+    new Promise((resolve) => setTimeout(resolve, UNSUBSCRIBE_MS)),
+  ]);
 }
 
 async function tellTimeZone(): Promise<void> {
