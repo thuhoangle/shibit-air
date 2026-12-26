@@ -21,10 +21,10 @@ const viewOf = (...calendars: CalendarSource[]) => calendarsView(healthWith({ ca
 test("offers both calendars when none is connected", () => {
   const view = viewOf();
   expect(view.rows).toEqual([]);
-  expect(view.summary).toContain("Chưa nối lịch nào");
+  expect(view.summary).toContain("Chưa liên kết lịch nào");
   expect(view.connect).toEqual([
-    { label: "Nối lịch cá nhân", href: "/api/connect/calendar?label=personal" },
-    { label: "Nối lịch công ty", href: "/api/connect/calendar?label=work" },
+    { label: "Liên kết lịch cá nhân", href: "/api/connect/calendar?label=personal" },
+    { label: "Liên kết lịch công ty", href: "/api/connect/calendar?label=work" },
   ]);
 });
 
@@ -105,10 +105,10 @@ test("dates the last sync when it was not today", () => {
 test("names each Google Health state", () => {
   expect(row({ status: "never-connected" })).toMatchObject({
     title: "Chưa có dữ liệu",
-    state: "Chưa nối",
-    connect: { label: "Nối", href: "/api/connect/health" },
+    state: "Chưa liên kết",
+    connect: { label: "Liên kết", href: "/api/connect/health" },
   });
-  expect(row({ status: "sign-in-expired", lastSyncAt: NOW }).connect?.label).toBe("Nối lại");
+  expect(row({ status: "sign-in-expired", lastSyncAt: NOW }).connect?.label).toBe("Liên kết lại");
   expect(row({ status: "failing", lastSyncAt: null }).title).toBe("Chưa có dữ liệu");
 });
 

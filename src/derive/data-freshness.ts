@@ -12,7 +12,7 @@ const CALENDAR_NAMES: Record<CalendarLabel, string> = {
 };
 
 const CALENDAR_NOTES: Record<Schedule["status"], readonly string[]> = {
-  "not-connected": ["Chưa nối lịch nào."],
+  "not-connected": ["Chưa liên kết lịch nào."],
   "all-off": ["Các lịch đang tắt."],
   ok: [],
 };
@@ -36,7 +36,7 @@ function syncTime({ zone, today }: Health, at: number): string {
 }
 
 function describe(health: Health, { name, connection }: Source): string {
-  if (connection.status === "never-connected") return `${name} chưa nối.`;
+  if (connection.status === "never-connected") return `${name} chưa liên kết.`;
   if (connection.status === "blocked") return `${name} bị công ty chặn.`;
   const at = connection.lastSyncAt;
   const last = at === null ? "chưa lấy được số nào" : `lấy số lần cuối lúc ${syncTime(health, at)}`;
@@ -102,8 +102,8 @@ function nextSteps(states: readonly ReturnType<typeof stateOf>[], isBehind: bool
   if (states[0] === "stale" && !isBehind) {
     steps.push("Mở app Google Health trên iPhone để vòng gửi số.");
   }
-  if (states.includes("expired")) steps.push("Mở Cài đặt để nối lại.");
-  else if (states.includes("never")) steps.push("Mở Cài đặt để nối.");
+  if (states.includes("expired")) steps.push("Mở Cài đặt để liên kết lại.");
+  else if (states.includes("never")) steps.push("Mở Cài đặt để liên kết.");
   return steps;
 }
 
@@ -130,7 +130,7 @@ export function readDataFreshness(health: Health): DataFreshness {
     ...nextSteps(states, isBehind),
   ];
   return {
-    title: states[0] === "never" ? "Chưa nối Google Health" : "Có nguồn cần xem lại",
+    title: states[0] === "never" ? "Chưa liên kết Google Health" : "Có nguồn cần xem lại",
     note: lines.join(" "),
     needsSettings: states.some((state) => state === "never" || state === "expired"),
   };
