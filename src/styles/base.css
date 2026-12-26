@@ -470,6 +470,9 @@ button .faces {
   color: var(--accent);
 }
 
+.waiting output {
+  text-wrap: balance;
+}
 .waiting > a.button {
   display: flex;
   align-items: center;
