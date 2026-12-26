@@ -28,7 +28,7 @@ test("everything fresh shows the older of the times", () => {
 });
 
 test("says when no calendar is connected and when all are off", () => {
-  expect(card(FRESH).note).toMatch(/^Từ Google Health\. Chưa nối lịch nào\./);
+  expect(card(FRESH).note).toMatch(/^Từ Google Health\. Chưa liên kết lịch nào\./);
   const off = card(FRESH, [work({ status: "blocked" }, false)]);
   expect(off).toMatchObject({ title: "Dữ liệu mới lúc 14:12", needsSettings: false });
   expect(off.note).toMatch(/^Từ Google Health\. Các lịch đang tắt\./);
@@ -43,13 +43,13 @@ test("stale data names the day and what to do", () => {
 
 test("never connected and expired send the user to Cài đặt", () => {
   expect(card({ status: "never-connected" })).toMatchObject({
-    title: "Chưa nối Google Health",
+    title: "Chưa liên kết Google Health",
     needsSettings: true,
   });
   const expired = card({ status: "sign-in-expired", lastSyncAt: null });
   expect(expired.needsSettings).toBe(true);
   expect(expired.note).toBe(
-    "Google Health đã hết hạn đăng nhập, chưa lấy được số nào. Chưa nối lịch nào. Mở Cài đặt để nối lại.",
+    "Google Health đã hết hạn đăng nhập, chưa lấy được số nào. Chưa liên kết lịch nào. Mở Cài đặt để liên kết lại.",
   );
 });
 
