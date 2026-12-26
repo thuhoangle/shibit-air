@@ -45,7 +45,63 @@ Git ignores `.dev.vars`. A deployed app keeps these values as Cloudflare secrets
 
 ### Putting it online
 
-The Google client must be of the type "Web application" and list two redirect addresses, `https://<app address>/api/login/callback` and `https://<app address>/api/connect/callback`. Update the database with `npx wrangler d1 migrations apply DB --remote` before each deploy.
+These steps create a database and a public address in your own Cloudflare account.
+
+**The first time**
+
+1. Sign in and create the database. Put the `database_id` it prints into `wrangler.jsonc`.
+
+   ```bash
+   npx wrangler login
+   ```
+
+   ```bash
+   npx wrangler d1 create shibit-air
+   ```
+
+2. In Google Cloud, turn on the Google Health API and the Google Calendar API, and create a sign-in client of the type "Web application". While the Google project is in "Testing", add each person as a test user. Google then ends health and calendar access after seven days, and the person links them again.
+
+3. Create `.dev.vars.production`, which git ignores, and make its two app keys. The commands write the keys to the file without showing them. Run them once: a new `TOKEN_KEY` makes the stored Google tokens unreadable, and a new `PUSH_KEY` stops notifications on phones that already have them.
+
+   ```bash
+   (umask 077 && touch .dev.vars.production)
+   ```
+
+   ```bash
+   node -e 'console.log("TOKEN_KEY=" + require("crypto").randomBytes(32).toString("base64"))' >> .dev.vars.production
+   ```
+
+   ```bash
+   node -e 'const { privateKey } = require("crypto").generateKeyPairSync("ec", { namedCurve: "P-256" }); console.log(`PUSH_KEY=\x27${JSON.stringify(privateKey.export({ format: "jwk" }))}\x27`)' >> .dev.vars.production
+   ```
+
+   Then open the file and add `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` by hand.
+
+4. Follow "Every time" below. The deploy prints the app's address.
+
+5. Add two redirect addresses to the Google client: `https://<app address>/api/login/callback` and `https://<app address>/api/connect/callback`. Signing in works after that.
+
+**Every time**
+
+Deploy a clean checkout of `master` after `npm ci`. Update the database right before the deploy, because a migration can remove a column the old version still uses.
+
+```bash
+npm run check
+```
+
+```bash
+npx wrangler d1 migrations apply DB --remote
+```
+
+```bash
+npx wrangler deploy --secrets-file .dev.vars.production
+```
+
+Then check that someone who is not signed in gets no data. This must print `401`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' 'https://<app address>/api/snapshot'
+```
 
 ## Structure
 
