@@ -9,7 +9,7 @@ import {
   recordCalendar,
 } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
-import { logFailure, requestAccessToken, statusAfter } from "#worker/google-access.ts";
+import { logFailure, requestAccess, statusAfter } from "#worker/google-access.ts";
 import { toConnection } from "#worker/health-connection.ts";
 
 const FREE_BUSY_URL = "https://www.googleapis.com/calendar/v3/freeBusy";
@@ -82,7 +82,7 @@ async function refresh(config: Config, stored: StoredCalendar, now: number): Pro
   const owner = { userId: stored.userId, purpose: stored.id };
   try {
     const busyTimes = await withDeadline(TIMEOUT_MS, async (signal) =>
-      queryBusy(await requestAccessToken(config, owner, stored.sealedToken), now, signal),
+      queryBusy((await requestAccess(config, owner, stored.sealedToken)).access_token, now, signal),
     );
     return { status: "ok", lastSyncAt: now, busyTimes };
   } catch (error) {

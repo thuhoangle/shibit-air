@@ -5,7 +5,12 @@ import type { ConnectFailure } from "#shared/connect-failure.ts";
 import type { CalendarLabel } from "#shared/snapshot.ts";
 import { addCalendar, reconnectCalendar } from "#worker/calendar-store.ts";
 import type { Config } from "#worker/config.ts";
-import { logFailure, statusAfter } from "#worker/google-access.ts";
+import {
+  EVENT_NAMES_SCOPE,
+  grantedScopes,
+  logFailure,
+  statusAfter,
+} from "#worker/google-access.ts";
 import { saveHealthConnection } from "#worker/health-connection.ts";
 import { redirect } from "#worker/http.ts";
 import { syncHealth } from "#worker/sync.ts";
@@ -16,7 +21,7 @@ const SIGN_IN_MS = 10 * 60_000;
 const SCOPE_ROOT = "https://www.googleapis.com/auth/";
 /** Only tells when the band last sent its data. Refusing it leaves the rest working. */
 const BAND_SCOPE = `${SCOPE_ROOT}googlehealth.settings.readonly`;
-/** Allows asking when a calendar is busy and nothing else. */
+/** Allows asking when a calendar is busy and nothing else, so names need their own permission. */
 const CALENDAR_SCOPE = `${SCOPE_ROOT}calendar.freebusy`;
 const REQUIRED_SCOPES = {
   health: [
@@ -26,7 +31,7 @@ const REQUIRED_SCOPES = {
   ],
   calendar: [CALENDAR_SCOPE],
 };
-const OPTIONAL_SCOPES = { health: [BAND_SCOPE], calendar: [] };
+const OPTIONAL_SCOPES = { health: [BAND_SCOPE], calendar: [EVENT_NAMES_SCOPE] };
 
 /** What a sign-in is for: health, a new calendar, or a calendar that has to sign in again. */
 export type SignInTarget =
@@ -117,7 +122,7 @@ type Grant = { readonly accessToken: string; readonly refreshToken: string };
 type Exchange = Grant | { readonly failure: ConnectFailure };
 
 function checkGrant({ provider }: SignIn, response: TokenResponse): Exchange {
-  const granted = new Set((response.scope ?? "").split(" "));
+  const granted = grantedScopes(response);
   if (!REQUIRED_SCOPES[provider].every((scope) => granted.has(scope)))
     return { failure: "missing-scopes" };
   const { refresh_token: refreshToken } = response;

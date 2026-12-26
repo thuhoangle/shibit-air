@@ -30,11 +30,12 @@ const HEALTH_SCOPES = [
 ];
 const BAND_SCOPE = "https://www.googleapis.com/auth/googlehealth.settings.readonly";
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
+const NAMES_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned.readonly";
 const REFRESH_TOKEN = "invented-refresh-token";
 const granted = {
   access_token: "access",
   refresh_token: REFRESH_TOKEN,
-  scope: [...HEALTH_SCOPES, BAND_SCOPE, CALENDAR_SCOPE].join(" "),
+  scope: [...HEALTH_SCOPES, BAND_SCOPE, CALENDAR_SCOPE, NAMES_SCOPE].join(" "),
 };
 const google = (token: unknown, healthUserId: unknown = "invented-user-1") => ({
   [GOOGLE_IDENTITY]: () => ({ healthUserId }),
@@ -265,9 +266,11 @@ test("connects without the permission for the band's sync time", async () => {
   expect((await snapshotOf(ANNA, config)).bandSyncAt).toBeNull();
 });
 
-test("each calendar sign-in adds a source with a random id and asks for busy times only", async () => {
+test("each calendar sign-in adds a source with a random id and asks for busy times and names", async () => {
   const { config, sqlite } = createApp();
-  expect((await start(config, "calendar?label=work")).get("scope")).toBe(CALENDAR_SCOPE);
+  expect((await start(config, "calendar?label=work")).get("scope")).toBe(
+    `${CALENDAR_SCOPE} ${NAMES_SCOPE}`,
+  );
   expect(await connect(config, "calendar?label=work")).toBe("/cai-dat");
   expect(await connect(config, "calendar?label=work")).toBe("/cai-dat");
   expect(await connect(config, "calendar?label=personal")).toBe("/cai-dat");
@@ -277,6 +280,21 @@ test("each calendar sign-in adds a source with a random id and asks for busy tim
   for (const { id } of calendars) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
   const stored = JSON.stringify(sqlite.prepare("SELECT * FROM calendars").all());
   expect(stored).not.toContain(REFRESH_TOKEN);
+});
+
+test("a calendar connects without names, but not without busy times", async () => {
+  const { config, sqlite } = createApp();
+  const finishWith = async (scope: string) => {
+    stubNetwork(google({ ...granted, scope }));
+    return connect(config, "calendar?label=work");
+  };
+  for (const scope of [NAMES_SCOPE, `${CALENDAR_SCOPE}.other ${NAMES_SCOPE}`]) {
+    // oxlint-disable-next-line no-await-in-loop -- one sign-in at a time per person
+    expect(await finishWith(scope)).toBe("/cai-dat?loi=missing-scopes");
+  }
+  expect(sqlite.prepare("SELECT id FROM calendars").all()).toEqual([]);
+  expect(await finishWith(CALENDAR_SCOPE)).toBe("/cai-dat");
+  expect((await snapshotOf(ANNA, config)).calendars[0]?.connection.status).toBe("ok");
 });
 
 test("signing in again to a calendar keeps its id, and only its owner can", async () => {
