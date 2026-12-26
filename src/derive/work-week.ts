@@ -6,6 +6,7 @@ import {
   type CalendarEvent,
   type Span,
   isCovered,
+  neverRead,
   readSchedule,
   scheduleGap,
 } from "#app/derive/schedule.ts";
@@ -215,12 +216,39 @@ const describeUnread = (name: string) => ({
   text: "App chưa đọc được lịch của ngày này.",
 });
 
+const NO_HOURS = "0\u00a0giờ";
+
 function describeAmount({ name, events, minutes }: Day): Pick<DayAhead, "amount" | "label"> {
   if (minutes === 0) {
-    return { amount: events.length === 0 ? "Trống" : "0\u00a0giờ", label: `${name}, không có họp` };
+    return { amount: events.length === 0 ? "Trống" : NO_HOURS, label: `${name}, không có họp` };
   }
   const amount = duration(minutes);
   return { amount, label: `${name}, họp ${amount}` };
+}
+
+const FREE_UNKNOWN = "Có lịch chưa đọc được, nên chưa rõ lúc nào trống.";
+
+/** What is still known of a day while a work calendar was never read. */
+function describeAtLeast({ name, minutes }: Day): Wording & Pick<DayAhead, "amount" | "label"> {
+  if (minutes === 0) return { ...describeUnread(name), text: FREE_UNKNOWN };
+  const amount = duration(minutes);
+  return {
+    amount,
+    label: `${name}, họp ít nhất ${amount}`,
+    title: `${name} họp ít nhất ${amount}`,
+    text: FREE_UNKNOWN,
+  };
+}
+
+/** The meetings of a day without its free time, while only a personal calendar was never read. */
+function describeMeetings(day: Day, ranking: Ranking, when: string) {
+  const { amount, label } = describeAmount(day);
+  return {
+    amount: day.minutes === 0 ? NO_HOURS : amount,
+    label,
+    title: describeDay(day, ranking, when).title,
+    text: FREE_UNKNOWN,
+  };
 }
 
 /** The next five weekdays, or null when the calendars cannot say. */
@@ -232,6 +260,13 @@ export function readDaysAhead(health: Health): DaysAhead | null {
   const ranking = days.length === dates.length ? rank(days) : UNRANKED;
   const most = Math.max(0, ...days.map(({ minutes }) => minutes));
   const nextMonday = addDays(mondayOf(health.today), 7);
+  const missing = neverRead(readSchedule(health), health);
+  const describe = (day: Day) => {
+    const when = day.date >= nextMonday ? " tuần sau" : "";
+    if (missing.has("work")) return describeAtLeast(day);
+    if (missing.size > 0) return describeMeetings(day, ranking, when);
+    return { ...describeAmount(day), ...describeDay(day, ranking, when) };
+  };
   return {
     days: dates.map((date) => {
       const day = days.find((known) => known.date === date);
@@ -239,9 +274,8 @@ export function readDaysAhead(health: Health): DaysAhead | null {
       if (!day) return { ...shown, ...describeUnread(weekdayName(date)) };
       return {
         ...shown,
-        ...describeAmount(day),
+        ...describe(day),
         share: day.minutes / Math.max(FULL_BAR_MINUTES, most),
-        ...describeDay(day, ranking, date >= nextMonday ? " tuần sau" : ""),
       };
     }),
     firstDate: days.find(({ minutes }) => minutes === most)?.date ?? dates[0] ?? null,

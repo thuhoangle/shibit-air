@@ -7,7 +7,7 @@ import {
   planBedtime,
 } from "tinh-toan";
 import type { Health } from "#app/derive/health.ts";
-import { readSchedule, scheduleGap, unreadFrom } from "#app/derive/schedule.ts";
+import { neverRead, readSchedule, scheduleGap } from "#app/derive/schedule.ts";
 import { clockTime, duration } from "#shared/format.ts";
 
 /** Before dawn a recorded sleep may be only the first part of the night. */
@@ -42,8 +42,10 @@ export function planTonight(health: Health): BedtimePlan {
 /** Why the usual wake time is a guess: some calendar may hold an event not known here. */
 export function wakeGap(health: Health, { wake }: BedtimePlan): ReturnType<typeof scheduleGap> {
   const schedule = readSchedule(health);
-  const isNeverRead = schedule.problems.some((source) => unreadFrom(source, health) === null);
-  return scheduleGap(schedule, localDate(wake)) ?? (isNeverRead ? "unreadable" : null);
+  return (
+    scheduleGap(schedule, localDate(wake)) ??
+    (neverRead(schedule, health).size > 0 ? "unreadable" : null)
+  );
 }
 
 export const eventDay = ({ today }: Health, event: Stamp): "hôm nay" | "mai" =>

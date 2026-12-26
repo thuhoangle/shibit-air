@@ -22,6 +22,7 @@ const busy = (day: string, from: string, to: string, sourceId = work.id): BusyTi
   end: at(`${day}T${to}`),
   title: null,
 });
+const mine = (day: string, from: string, to: string) => busy(day, from, to, personal.id);
 const ahead = (busyTimes: readonly BusyTime[]) => readDaysAhead(health({ busyTimes }))?.days ?? [];
 const titles = (busyTimes: readonly BusyTime[]) => ahead(busyTimes).map(({ title }) => title);
 
@@ -174,6 +175,66 @@ test("still shows a day first when none of the coming days was read", () => {
   expect(coming?.days.every(({ amount }) => amount === "Chưa rõ")).toBe(true);
 });
 
+const unsure = "Có lịch chưa đọc được, nên chưa rõ lúc nào trống.";
+const second = { ...work, id: "second" };
+const wordsWith = (calendars: Snapshot["calendars"], busyTimes: readonly BusyTime[]) =>
+  readDaysAhead(health({ calendars, busyTimes }))?.days.map(({ amount, label, title, text }) => [
+    amount,
+    label,
+    title,
+    text,
+  ]);
+
+test.each([
+  { status: "blocked" },
+  { status: "failing", lastSyncAt: null },
+  { status: "sign-in-expired", lastSyncAt: null },
+] as const)("calls no day free while a work calendar was never read: $status", (connection) => {
+  const busyTimes = [
+    busy("2026-12-29", "10:00", "11:00"),
+    mine("2026-12-30", "09:00", "10:00"),
+    busy("2026-12-31", "14:00", "17:00"),
+  ];
+  const unknown = (name: string) => [
+    "Chưa rõ",
+    `${name}, chưa rõ giờ họp`,
+    `${name} chưa rõ giờ họp`,
+    unsure,
+  ];
+  expect(wordsWith([personal, work, { ...second, connection }], busyTimes)).toEqual([
+    unknown("Thứ Hai"),
+    ["1\u00a0giờ", "Thứ Ba, họp ít nhất 1\u00a0giờ", "Thứ Ba họp ít nhất 1\u00a0giờ", unsure],
+    unknown("Thứ Tư"),
+    ["3\u00a0giờ", "Thứ Năm, họp ít nhất 3\u00a0giờ", "Thứ Năm họp ít nhất 3\u00a0giờ", unsure],
+    unknown("Thứ Sáu"),
+  ]);
+});
+
+test("still knows the meetings, but no free time, while the personal calendar was never read", () => {
+  const calendars = [{ ...personal, connection: { status: "blocked" as const } }, work];
+  const busyTimes = [busy("2026-12-29", "10:00", "11:00"), busy("2026-12-31", "14:00", "17:00")];
+  const none = (name: string) => [
+    "0\u00a0giờ",
+    `${name}, không có họp`,
+    `${name} không có họp`,
+    unsure,
+  ];
+  expect(wordsWith(calendars, busyTimes)).toEqual([
+    none("Thứ Hai"),
+    ["1\u00a0giờ", "Thứ Ba, họp 1\u00a0giờ", "Thứ Ba họp ít", unsure],
+    none("Thứ Tư"),
+    ["3\u00a0giờ", "Thứ Năm, họp 3\u00a0giờ", "Thứ Năm tuần sau họp nhiều nhất", unsure],
+    none("Thứ Sáu"),
+  ]);
+});
+
+test("a calendar that is off takes nothing away from the coming days", () => {
+  const off = { ...second, isOn: false, connection: { status: "blocked" as const } };
+  expect(readDaysAhead(health({ calendars: [personal, work, off] }))).toEqual(
+    readDaysAhead(health()),
+  );
+});
+
 test("sums up a week only when the last read reaches its Friday", () => {
   const tuesday = { sampleNow: at("2026-12-22T10:00") };
   const weekFor = (day: string) =>
@@ -181,8 +242,6 @@ test("sums up a week only when the last read reaches its Friday", () => {
   expect(weekFor("2026-12-12")).not.toBeNull();
   expect(weekFor("2026-12-11")).toBeNull();
 });
-
-const mine = (day: string, from: string, to: string) => busy(day, from, to, personal.id);
 
 test("personal time never counts as meetings but does take free time", () => {
   const past = ["2026-11-02", "2026-11-23", "2026-12-14", "2026-12-16", "2026-12-22"];
