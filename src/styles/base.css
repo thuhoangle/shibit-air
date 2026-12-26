@@ -245,6 +245,10 @@ svg {
   line-height: 42px;
   white-space: nowrap;
 }
+/* A line may break after a pill, so its comma or full stop is held to it. */
+.pill-end {
+  white-space: nowrap;
+}
 /* 0.36em is half the height of a digit, so the icon is centred on the numbers. */
 .pill svg {
   display: inline-block;
