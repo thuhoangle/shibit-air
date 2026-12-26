@@ -4,8 +4,22 @@ import { type ChartArea, type VitalCard, readVitalCard } from "#app/derive/vital
 import { type Point, smoothPath } from "#app/ui/curve.ts";
 import { Link } from "#app/ui/link.tsx";
 
-const RESTING_AREA: ChartArea = { nights: 7, left: 8, right: 143, bandTop: 100, bandHeight: 35.7 };
-const HRV_AREA: ChartArea = { nights: 14, left: 5, right: 152, bandTop: 84.8, bandHeight: 32.6 };
+const RESTING_AREA: ChartArea = {
+  nights: 7,
+  left: 8,
+  right: 143,
+  bandTop: 100,
+  bandHeight: 35.7,
+  lowest: 142,
+};
+const HRV_AREA: ChartArea = {
+  nights: 14,
+  left: 5,
+  right: 152,
+  bandTop: 84.8,
+  bandHeight: 32.6,
+  lowest: 135,
+};
 
 /** Splits at missing nights, so the line never crosses a night that has no reading. */
 function unbrokenRuns(points: readonly (Point | null)[]): Point[][] {

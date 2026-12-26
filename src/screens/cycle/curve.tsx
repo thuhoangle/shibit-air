@@ -1,10 +1,12 @@
 import type { CurveView } from "#app/derive/cycle-view.ts";
 import type { PhaseId } from "#app/derive/cycle.ts";
-import { type Point, smoothPath } from "#app/ui/curve.ts";
+import { type Point, smoothPath, smoothPathHeight } from "#app/ui/curve.ts";
 import { useTween } from "#app/ui/tween.ts";
 
 const WIDTH = 390;
 const HEIGHT = 176;
+/** Keeps the whole dot, with its outline, on the screen on the first and last day. */
+const DOT_ROOM = 12.5;
 
 type Props = { readonly curve: CurveView; readonly phase: PhaseId };
 
@@ -67,17 +69,16 @@ export function CycleCurve({ curve, phase }: Props) {
   const pointOn = (place: number): Point => [(place - 0.5) * step, heights[place - 1] ?? 0];
   // A shorter cycle can follow while the dot is still on its way from a later day.
   const seenDay = Math.min(useTween(day), heights.length);
-  const [fromX, fromY] = pointOn(Math.floor(seenDay));
-  const [toX, toY] = pointOn(Math.ceil(seenDay));
-  const share = seenDay % 1;
-  const x = fromX + (toX - fromX) * share;
-  const y = fromY + (toY - fromY) * share;
   const [ovulationX, ovulationY] = pointOn(ovulationDay);
   const [, startY] = pointOn(1);
   const [endX, endY] = pointOn(heights.length);
   const points = heights.map((_, index) => pointOn(index + 1));
   const columns = labels.map(({ days }) => `minmax(max-content, ${days}fr)`).join(" ");
-  const line = smoothPath([[0, startY], ...points, [WIDTH, endY]]);
+  const edgeToEdge: Point[] = [[0, startY], ...points, [WIDTH, endY]];
+  const line = smoothPath(edgeToEdge);
+  const dayX = (seenDay - 0.5) * step;
+  const x = Math.max(DOT_ROOM, Math.min(WIDTH - DOT_ROOM, dayX));
+  const y = smoothPathHeight(edgeToEdge, dayX);
   return (
     <>
       <svg
