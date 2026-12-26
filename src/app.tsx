@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { type Health, readHealth } from "#app/derive/health.ts";
 import { SCREENS, type ScreenProps } from "#app/screens/index.ts";
 import { usePhoneTimeZone } from "#app/push.ts";
+import { useSignedOutElsewhere } from "#app/sign-out.ts";
 import { type Loading, type Store, useStore } from "#app/store.ts";
 import { Nav } from "#app/ui/nav.tsx";
 import { usePageFade } from "#app/ui/page-fade.ts";
@@ -82,6 +83,7 @@ function Waiting({ status, reload }: WaitingProps) {
 export function App() {
   const { state, saveFailed, reload, actions } = useStore();
   usePhoneTimeZone();
+  useSignedOutElsewhere();
   if (state.status !== "ready") return <Waiting status={state.status} reload={reload} />;
   return (
     <>

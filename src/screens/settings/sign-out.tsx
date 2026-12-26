@@ -1,27 +1,12 @@
 import { useState } from "react";
-import { stopPhoneNotices } from "#app/push.ts";
-
-async function signOut(): Promise<boolean> {
-  try {
-    const { ok, status } = await fetch("/api/session", { method: "DELETE" });
-    return ok || status === 401;
-  } catch {
-    return false;
-  }
-}
+import { signOut } from "#app/sign-out.ts";
 
 export function SignOut() {
   const [step, setStep] = useState<"idle" | "leaving" | "failed">("idle");
   const leave = async () => {
     if (step === "leaving") return;
     setStep("leaving");
-    if (!(await signOut())) {
-      setStep("failed");
-      return;
-    }
-    stopPhoneNotices().catch(() => undefined);
-    // A new page load is what clears the numbers from memory.
-    window.location.replace("/");
+    if (!(await signOut())) setStep("failed");
   };
   return (
     <div className="sign-out">

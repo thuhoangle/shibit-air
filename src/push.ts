@@ -74,8 +74,10 @@ async function save(publicKey: string, switches: NoticeSwitches): Promise<void> 
 
 /** Someone who signs out on a phone must not keep getting notices there. */
 export async function stopPhoneNotices(): Promise<void> {
-  if (!canReceive()) return;
-  await (await currentSubscription())?.unsubscribe();
+  const subscription = canReceive() ? await currentSubscription() : null;
+  if (!subscription) return;
+  const { ok, status } = await put("push", describe(subscription, ALL_OFF));
+  if (!ok && status !== 401) throw new Error(`push settings ${status}`);
 }
 
 async function tellTimeZone(): Promise<void> {
