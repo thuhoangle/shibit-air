@@ -19,23 +19,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function scrollPageTo(y: number, pageHeight: number) {
-  vi.spyOn(root, "scrollHeight", "get").mockReturnValue(pageHeight);
-  vi.stubGlobal("innerHeight", 800);
+function scrollPageTo(y: number) {
   vi.stubGlobal("scrollY", y);
   fireEvent.scroll(window);
-  return root.hasAttribute("data-near-end");
+  return root.hasAttribute("data-scrolled");
 }
 
-test("marks which end of the page is nearer, however little it scrolls", async () => {
+test("the header is told when something runs under it", async () => {
   render(<App />);
   // The screen can be drawn a moment before it listens for scrolling.
-  await waitFor(() => expect(scrollPageTo(700, 1500)).toBe(true));
-  expect(scrollPageTo(0, 1500)).toBe(false);
-  expect(scrollPageTo(700, 1500)).toBe(true);
-  expect(scrollPageTo(-40, 1500)).toBe(false);
-  expect(scrollPageTo(40, 840)).toBe(true);
-  expect(scrollPageTo(0, 800)).toBe(false);
+  await waitFor(() => expect(scrollPageTo(1)).toBe(true));
+  expect(scrollPageTo(0)).toBe(false);
+  expect(scrollPageTo(700)).toBe(true);
+  expect(scrollPageTo(-40)).toBe(false);
 });
 
 test.each([
