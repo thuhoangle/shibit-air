@@ -46,7 +46,12 @@ test("calls an event later the same day today", () => {
 });
 
 test("says it is time to wake up when no time is left to sleep", () => {
-  const event = { sourceId: "mau-ca-nhan", start: at("26T06:00"), end: at("26T07:00") };
+  const event = {
+    sourceId: "mau-ca-nhan",
+    start: at("26T06:00"),
+    end: at("26T07:00"),
+    title: null,
+  };
   const { advice, card } = bothScreens("26T05:40", { busyTimes: [event] });
   expect(advice).toContain("Đã tới giờ dậy 5:30.");
   expect(advice).not.toContain("0\u00a0phút");

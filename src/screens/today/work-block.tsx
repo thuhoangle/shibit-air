@@ -10,10 +10,10 @@ function DayStrip({ day }: { readonly day: NonNullable<WorkCard["day"]> }) {
   return (
     <svg className="fluid work-strip" role="img" aria-label={summary} viewBox="0 0 342 102">
       <rect className="hours" y="24" width={WORK_WIDTH} height="52" rx="16" />
-      {bars.map(({ x, width, kind }) => (
+      {bars.map(({ x, width, phase, isPersonal }) => (
         <rect
-          key={`${kind}-${x}`}
-          className={kind}
+          key={`${phase}-${x}`}
+          className={isPersonal ? `${phase} personal` : phase}
           x={x}
           y="24"
           width={width}
@@ -22,7 +22,7 @@ function DayStrip({ day }: { readonly day: NonNullable<WorkCard["day"]> }) {
         />
       ))}
       {bars
-        .filter(({ kind, width }) => kind === "free" && width >= FREE_LABEL_ROOM)
+        .filter(({ phase, width }) => phase === "free" && width >= FREE_LABEL_ROOM)
         .map(({ x, width }) => (
           <text key="free" className="strong" x={x + width / 2} y="55" textAnchor="middle">
             Trống
@@ -51,17 +51,30 @@ function DayStrip({ day }: { readonly day: NonNullable<WorkCard["day"]> }) {
   );
 }
 
+function NextEvent({ next }: { readonly next: NonNullable<WorkCard["next"]> }) {
+  const { lead, time, name, kind } = next;
+  return (
+    <span className="work-next">
+      <span className={`work-dot ${kind}`} />
+      <span className="visually-hidden">{lead} </span>
+      <strong>{time} </strong>
+      <span className="work-next-name">{name}</span>
+    </span>
+  );
+}
+
 export function WorkBlock({ health }: { readonly health: Health }) {
-  const { headline, advice, problem, choose, day } = readWorkCard(health);
+  const { headline, advice, problem, choose, day, next } = readWorkCard(health);
   return (
     <Link to={day ? "/cong-viec" : "/cai-dat"} className="work-block">
       <span className="work-head">
         <span className="block-title">Công việc</span>
-        {day && <span className="block-note">{day.aside}</span>}
+        {day?.aside && <span className="block-note">{day.aside}</span>}
       </span>
       {day && <DayStrip day={day} />}
       <span className="work-headline">{headline}</span>
       <span className="block-note">{advice}</span>
+      {next && <NextEvent next={next} />}
       {problem && <span className="block-note work-problem">{problem}</span>}
       {!day && <span className="work-choose">{choose}</span>}
     </Link>

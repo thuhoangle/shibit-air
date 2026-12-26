@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { base64url, exportJWK, generateKeyPair, importJWK, jwtVerify } from "jose";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createSample } from "#shared/sample.ts";
 import type { PushDevice, PushState } from "#shared/push.ts";
 import { DEFAULT_SETTINGS } from "#shared/settings.ts";
 import { addCalendar } from "#worker/calendar-store.ts";
+import { readCalendars } from "#worker/calendars.ts";
 import type { Config } from "#worker/config.ts";
 import {
   ANNA,
@@ -18,6 +20,11 @@ import {
   runCron,
   stubNetwork,
 } from "#worker/test-helpers.ts";
+
+vi.mock("#worker/calendars.ts", async (importOriginal) => {
+  const real = await importOriginal<typeof import("#worker/calendars.ts")>();
+  return { ...real, readCalendars: vi.fn(real.readCalendars) };
+});
 
 const APPLE = "https://web.push.apple.com";
 const at = (time: string) => Date.parse(`2026-12-${time}:00+07:00`);
@@ -376,4 +383,23 @@ test("offers no key when none is set or the app shows the sample", async () => {
   expect((await pushState(createApp().config)).publicKey).toBeNull();
   const sample = createApp({ PUSH_KEY, DATA_SOURCE: "sample" });
   expect((await pushState(sample.config)).publicKey).toBeNull();
+});
+
+test("never names an event, even when the calendars give names", async () => {
+  const { config } = createApp({ PUSH_KEY });
+  const calls = stubNetwork(accepts);
+  await put(config, device());
+  const { calendars, busyTimes } = createSample();
+  const early = { sourceId: "mau-ca-nhan", start: at("26T06:00"), end: at("26T07:00") };
+  const named = [...busyTimes, { ...early, title: "Ra sân bay" }];
+  vi.mocked(readCalendars).mockResolvedValueOnce({ calendars, busyTimes: named });
+  await run(config, "25T20:22");
+  const [call] = calls;
+  if (!call) throw new Error("nothing was sent");
+  const message = await readMessage(call);
+  expect(message.notification.body).toBe("Vì mai có lịch sớm.");
+  const text = JSON.stringify(message);
+  const titles = named.flatMap(({ title }) => title ?? []);
+  expect(titles.length).toBeGreaterThan(4);
+  expect(titles.filter((title) => text.includes(title))).toEqual([]);
 });

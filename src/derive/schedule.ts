@@ -2,16 +2,26 @@ import { type LocalDate, localDate } from "tinh-toan";
 import { DAY_MINUTES, MINUTE_MS } from "tinh-toan/time.ts";
 import type { Health } from "#app/derive/health.ts";
 import { CALENDAR_DAYS_AHEAD } from "#shared/calendar-window.ts";
-import type { CalendarSource, Snapshot } from "#shared/snapshot.ts";
+import type { BusyTime, CalendarLabel, CalendarSource, Snapshot } from "#shared/snapshot.ts";
 
 const WHOLE_DAY_MS = 20 * 3_600_000;
 
 export type Span = { readonly start: number; readonly end: number };
 
+export type CalendarEvent = Span & {
+  readonly kind: CalendarLabel;
+  /** Empty when the calendar gave no name; more than one when overlapping events were joined. */
+  readonly titles: readonly string[];
+};
+
 export type Schedule = {
   readonly status: "not-connected" | "all-off" | "ok";
   /** Busy times of every calendar that is on, oldest first, with overlaps merged. */
   readonly busy: readonly Span[];
+  /** The same times apart by kind, without overlaps: personal time gives way to work. */
+  readonly events: readonly CalendarEvent[];
+  /** False when no work calendar was ever read, so having no meetings is not known either. */
+  readonly knowsMeetings: boolean;
   /** Calendars that are on but could not be read last time. */
   readonly problems: readonly CalendarSource[];
   /** The first date some calendar was not read to the end of; null when none was ever read. */
@@ -52,6 +62,47 @@ export function mergeSpans(spans: readonly Span[]): Span[] {
   return merged;
 }
 
+/** Overlapping events of one kind become one that keeps every name. */
+function joinOverlaps(events: readonly CalendarEvent[]): CalendarEvent[] {
+  const joined: CalendarEvent[] = [];
+  for (const event of events.toSorted((a, b) => a.start - b.start)) {
+    const last = joined.at(-1);
+    if (last && event.start < last.end) {
+      const titles = [...new Set([...last.titles, ...event.titles])];
+      joined[joined.length - 1] = { ...last, end: Math.max(last.end, event.end), titles };
+    } else joined.push(event);
+  }
+  return joined;
+}
+
+/** What is left of an event once the time that `taken` covers is cut out. */
+function cutOut(event: CalendarEvent, taken: readonly Span[]): CalendarEvent[] {
+  const left: CalendarEvent[] = [];
+  let from = event.start;
+  for (const { start, end } of taken) {
+    if (end <= from || start >= event.end) continue;
+    if (start > from) left.push({ ...event, start: from, end: start });
+    from = end;
+  }
+  if (from < event.end) left.push({ ...event, start: from });
+  return left;
+}
+
+function readEvents(
+  busyTimes: readonly BusyTime[],
+  sources: readonly CalendarSource[],
+): CalendarEvent[] {
+  const ofKind = (kind: CalendarLabel) => {
+    const ids = new Set(sources.filter(({ label }) => label === kind).map(({ id }) => id));
+    return busyTimes
+      .filter(({ sourceId }) => ids.has(sourceId))
+      .map(({ start, end, title }) => ({ start, end, kind, titles: title ? [title] : [] }));
+  };
+  const work = joinOverlaps(ofKind("work"));
+  const personal = joinOverlaps(ofKind("personal").flatMap((event) => cutOut(event, work)));
+  return [...work, ...personal].toSorted((a, b) => a.start - b.start);
+}
+
 type Sources = Clock & { readonly snapshot: Pick<Snapshot, "calendars" | "busyTimes"> };
 
 export function readSchedule({ snapshot, zone }: Sources): Schedule {
@@ -59,7 +110,14 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
   const active = calendars.filter(({ isOn }) => isOn);
   if (active.length === 0) {
     const status = calendars.length === 0 ? "not-connected" : "all-off";
-    return { status, busy: [], problems: [], unreadFrom: null };
+    return {
+      status,
+      busy: [],
+      events: [],
+      knowsMeetings: false,
+      problems: [],
+      unreadFrom: null,
+    };
   }
   const timed = busyTimes.filter(
     ({ sourceId, start, end }) =>
@@ -73,6 +131,10 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
   return {
     status: "ok",
     busy: mergeSpans(timed),
+    events: readEvents(timed, active),
+    knowsMeetings: active.some(
+      (source) => source.label === "work" && unreadFrom(source, { zone }) !== null,
+    ),
     problems: active.filter(({ connection }) => connection.status !== "ok"),
     unreadFrom: limits.toSorted()[0] ?? null,
   };

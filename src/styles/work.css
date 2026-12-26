@@ -6,6 +6,20 @@
   --work-other: #c3d8f3;
   --work-track: #e9f1fb;
   --sun-rim: #7fb0ea;
+  --personal: #7a55d1;
+  --personal-strong: #6a45c4;
+  --personal-ink: #5a37b0;
+}
+
+.kind-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: var(--work-ink);
+}
+.kind-dot.personal {
+  background: var(--personal);
 }
 
 .sun-day {
@@ -48,8 +62,28 @@
 .slot-arc.selected {
   stroke-opacity: 1;
 }
-.slot-arc.past.selected {
+.slot-arc.work.selected {
   stroke: var(--work-ink);
+}
+.slot-arc.personal {
+  stroke: var(--personal);
+}
+/* In line with the times at both ends of the arc. */
+.arc-legend {
+  position: absolute;
+  inset: 96% 0 auto;
+  translate: 0 -50%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  color: var(--sky-quiet);
+  font-size: 13px;
+  line-height: 18px;
+}
+.arc-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .sun {
   fill: #ffffff;
@@ -70,15 +104,35 @@
 .slot-length {
   display: block;
   color: var(--sky-ink);
-  font-size: 32px;
+  font-size: min(32px, 9vw);
   line-height: 38px;
   font-weight: 600;
   letter-spacing: -1.1px;
   white-space: nowrap;
 }
+/* As wide as the screen, so slots that do not fit fade out at its edge. The padding leaves room for
+   the focus ring, which a scrolling box would cut off. */
+.slot-row {
+  display: flex;
+  margin: 8px -24px -8px;
+  padding: 8px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent);
+}
+.slot-row::before,
+.slot-row::after {
+  content: "";
+  flex: 0 0 24px;
+}
+.slot-row::-webkit-scrollbar {
+  display: none;
+}
 .slots {
-  --gap: 8px;
-  margin-top: 16px;
+  --gap: 6px;
+  flex: 1 0 auto;
+  grid-template-columns: repeat(var(--count), minmax(57px, 1fr));
   font-size: 16px;
   font-weight: 600;
 }
@@ -93,11 +147,47 @@
   background: var(--work-ink);
   color: #ffffff;
 }
-.work-note {
+.slots .personal {
+  color: var(--personal-ink);
+}
+.slots.personal .marker {
+  background: var(--personal-strong);
+}
+.slot-words {
+  min-height: 46px;
   margin-top: 14px;
   color: var(--sky-quiet);
   font-size: 16px;
   line-height: 23px;
+}
+.slot-event {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.slot-event .kind-dot {
+  margin-top: 7px;
+}
+.slot-title {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-right: 8px;
+  color: var(--work-ink);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.slot-title > span {
+  display: block;
+}
+.slot-title > .two-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.slot-kind {
+  flex-shrink: 0;
 }
 .settings-link {
   display: inline-flex;
@@ -116,7 +206,7 @@
 }
 
 .work-cards {
-  padding-top: 40px;
+  padding-top: 24px;
 }
 .hint-limit {
   margin-top: 6px;

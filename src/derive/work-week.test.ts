@@ -16,10 +16,11 @@ const [personal, work] = sample.calendars;
 if (!personal || !work) throw new Error("the sample needs two calendars");
 
 const health = (change: Partial<Snapshot> = {}) => readHealth({ ...sample, ...change }, 0);
-const busy = (day: string, from: string, to: string): BusyTime => ({
-  sourceId: work.id,
+const busy = (day: string, from: string, to: string, sourceId = work.id): BusyTime => ({
+  sourceId,
   start: at(`${day}T${from}`),
   end: at(`${day}T${to}`),
+  title: null,
 });
 const ahead = (busyTimes: readonly BusyTime[]) => readDaysAhead(health({ busyTimes }))?.days ?? [];
 const titles = (busyTimes: readonly BusyTime[]) => ahead(busyTimes).map(({ title }) => title);
@@ -141,7 +142,9 @@ test("shows nothing about meetings while no calendar can answer", () => {
     expect(read(off)).toBeNull();
   }
   const onlyPersonal = health({ calendars: [personal, { ...work, isOn: false }] });
-  expect(readMeetingWeek(onlyPersonal)).toBeNull();
+  for (const read of [readDaysAhead, readMeetingWeek, readMeetingSleep, readHardTaskHint]) {
+    expect(read(onlyPersonal)).toBeNull();
+  }
 });
 
 const expiredOn = (day: string, busyTimes = sample.busyTimes) => {
@@ -177,4 +180,31 @@ test("sums up a week only when the last read reaches its Friday", () => {
     readMeetingWeek(readHealth({ ...expiredOn(day).snapshot, ...tuesday }, 0));
   expect(weekFor("2026-12-12")).not.toBeNull();
   expect(weekFor("2026-12-11")).toBeNull();
+});
+
+const mine = (day: string, from: string, to: string) => busy(day, from, to, personal.id);
+
+test("personal time never counts as meetings but does take free time", () => {
+  const past = ["2026-11-02", "2026-11-23", "2026-12-14", "2026-12-16", "2026-12-22"];
+  const busyTimes = [...sample.busyTimes, ...past.map((day) => mine(day, "06:00", "11:00"))];
+  const [plain, mixed] = [health(), health({ busyTimes })];
+  expect(readMeetingWeek(mixed)).toEqual(readMeetingWeek(plain));
+  expect(readMeetingSleep(mixed)).toEqual(readMeetingSleep(plain));
+
+  const [monday, tuesday] = ahead([
+    mine("2026-12-28", "13:00", "18:30"),
+    mine("2026-12-29", "09:00", "18:30"),
+  ]);
+  expect(monday).toMatchObject({
+    amount: "0\u00a0giờ",
+    title: "Thứ Hai không có họp",
+    text: "Sáng trống 3 giờ liền, để dành cho việc khó.",
+  });
+  expect(tuesday?.text).toBe("Không có khoảng nào trống đủ một giờ.");
+});
+
+test("an old personal event does not turn weeks before the work calendar into empty ones", () => {
+  const recent = sample.busyTimes.filter(({ start }) => start >= at("2026-12-07T00:00"));
+  const busyTimes = [mine("2026-10-05", "08:00", "09:00"), ...recent];
+  expect(readMeetingWeek(health({ busyTimes }))?.usual).toBeNull();
 });

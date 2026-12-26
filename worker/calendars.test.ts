@@ -92,7 +92,7 @@ test("asks for busy times in the range the screens use and returns nothing else"
       connection: { status: "ok", lastSyncAt: NOW },
     },
   ]);
-  expect(busyTimes).toEqual([{ sourceId: calendars[0].id, ...stretch(MEETING) }]);
+  expect(busyTimes).toEqual([{ sourceId: calendars[0].id, ...stretch(MEETING), title: null }]);
   const stored = JSON.stringify(sqlite.prepare("SELECT * FROM calendars").all());
   for (const place of [text, stored]) expect(place).not.toContain("Secret plan");
   expect(text).not.toContain(ANNA);
@@ -117,8 +117,8 @@ test.each([
       { ...work, connection: { status, lastSyncAt: NOW } },
     ],
     busyTimes: [
-      { sourceId: personal.id, ...stretch(DENTIST) },
-      { sourceId: work.id, ...stretch(MEETING) },
+      { sourceId: personal.id, ...stretch(DENTIST), title: null },
+      { sourceId: work.id, ...stretch(MEETING), title: null },
     ],
   });
 });
@@ -193,7 +193,7 @@ test("switching a calendar off deletes its times and stops reading it", async ()
 
   expect((await put(true)).status).toBe(204);
   expect((await calendarPart(config)).busyTimes).toEqual([
-    { sourceId: work.id, ...stretch(MEETING) },
+    { sourceId: work.id, ...stretch(MEETING), title: null },
   ]);
   expect((await put("no")).status).toBe(400);
 });
@@ -265,7 +265,7 @@ test.each([
     ...work,
     connection: { status: "ok", lastSyncAt: NOW + 120_000 },
   });
-  expect(busyTimes).toEqual([{ sourceId: work.id, ...stretch(LATER) }]);
+  expect(busyTimes).toEqual([{ sourceId: work.id, ...stretch(LATER), title: null }]);
 });
 
 test.each([

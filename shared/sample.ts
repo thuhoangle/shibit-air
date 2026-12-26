@@ -253,12 +253,22 @@ const WORKOUTS: readonly WorkoutRecord[] = [
   workout("2026-12-24", clock(20, 40), 34, { distanceMeters: 5200 }),
 ];
 
-function busy(sourceId: string, date: LocalDate, start: number, minutes: number): BusyTime {
-  return { sourceId, start: instant(date, start), end: instant(date, start + minutes) };
-}
+const busy = (
+  sourceId: string,
+  date: LocalDate,
+  start: number,
+  minutes: number,
+  title: string | null = null,
+): BusyTime => ({
+  sourceId,
+  start: instant(date, start),
+  end: instant(date, start + minutes),
+  title,
+});
 
 const PERSONAL = "mau-ca-nhan";
 const WORK = "mau-cong-viec";
+const LONG_TITLE = "Rà soát kế hoạch phát hành quý 1 cùng nhóm Thiết kế và Kỹ thuật";
 
 /** Meeting minutes per workday, Monday first. Three earlier weeks repeat the first row. */
 const PAST_WEEKS = [
@@ -275,10 +285,11 @@ function busyTimes(): BusyTime[] {
   );
   return [
     ...past,
-    busy(WORK, TODAY, clock(9, 30), 15),
-    busy(WORK, TODAY, clock(11), 60),
-    busy(WORK, TODAY, clock(15, 30), 90),
-    busy(PERSONAL, "2026-12-26", clock(8), 60),
+    busy(WORK, TODAY, clock(9, 30), 15, "Họp nhanh đầu ngày"),
+    busy(WORK, TODAY, clock(11), 60, "Xem bản thiết kế mới"),
+    busy(WORK, TODAY, clock(15, 30), 90, LONG_TITLE),
+    busy(PERSONAL, TODAY, clock(17, 30), 45, "Khám răng"),
+    busy(PERSONAL, "2026-12-26", clock(8), 60, "Ăn sáng với bạn"),
     busy(WORK, "2026-12-28", clock(9, 30), 120),
     busy(WORK, "2026-12-29", clock(9, 30), 135),
     busy(WORK, "2026-12-29", clock(13, 30), 180),

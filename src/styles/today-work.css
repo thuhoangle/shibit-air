@@ -35,6 +35,9 @@
   fill: #4a78b5;
   fill-opacity: 0.55;
 }
+.work-strip .personal {
+  fill: #7a55d1;
+}
 .work-strip .strong,
 .work-strip .now {
   font-weight: 600;
@@ -52,6 +55,37 @@
   line-height: 26px;
   font-weight: 600;
   letter-spacing: -0.4px;
+}
+.work-next {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(18, 48, 92, 0.16);
+  font-size: 15px;
+  line-height: 22px;
+}
+.work-next strong {
+  font-weight: 600;
+}
+.work-next-name {
+  min-width: 0;
+  overflow: hidden;
+  color: #2b4871;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  background: #12305c;
+}
+.work-dot.personal {
+  background: #7a55d1;
 }
 .work-problem {
   margin-top: 8px;

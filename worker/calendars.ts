@@ -119,7 +119,7 @@ export async function readCalendars(
     calendars: read.map(toSource),
     busyTimes: read
       .flatMap(({ id, busyTimes }) =>
-        busyTimes.map(([start, end]) => ({ sourceId: id, start, end })),
+        busyTimes.map(([start, end]) => ({ sourceId: id, start, end, title: null })),
       )
       .toSorted((a, b) => a.start - b.start),
   };
