@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Config } from "#worker/config.ts";
+import { ROUTES } from "#worker/routes.ts";
 import {
   ANNA,
   BINH,
@@ -95,24 +96,15 @@ test("sends a refused page back to the app, where signing in is offered", async 
   expect(response.headers.get("Location")).toBe("/");
 });
 
-const EVERY_ROUTE = [
-  "GET /api/snapshot",
-  "PUT /api/settings",
-  "PUT /api/cycle/periods/2026-12-20",
-  "DELETE /api/cycle/periods/2026-12-20",
-  "PUT /api/cycle/feelings/2026-12-20",
-  "PUT /api/alerts/2026-12-20/bedtime",
-  "DELETE /api/alerts/2026-12-20",
-  "GET /api/connect/health",
-  "GET /api/connect/calendar?label=work",
-  "GET /api/connect/callback?state=x&code=y",
-  "DELETE /api/connect/health",
-  "GET /api/push",
-  "PUT /api/push",
-  "PUT /api/push/time-zone",
-  "PUT /api/calendars/some-id",
-  "DELETE /api/calendars/some-id",
-] as const;
+const EVERY_ROUTE = ROUTES.flatMap(({ path, methods }) =>
+  Object.keys(methods).map((method) => `${method} /api/${path.replace(/:\w+/g, "2026-12-20")}`),
+);
+
+test("knows every route there is", () => {
+  expect(EVERY_ROUTE).toContain("GET /api/snapshot");
+  expect(EVERY_ROUTE).toContain("DELETE /api/session");
+  expect(EVERY_ROUTE.length).toBeGreaterThanOrEqual(17);
+});
 
 test.each(EVERY_ROUTE)("refuses a stranger on %s", async (target) => {
   const { config, sqlite } = createApp();
@@ -136,6 +128,26 @@ test.each(EVERY_ROUTE)("refuses an uninvited person on %s", async (target) => {
   expect(await response.json()).toEqual({ error: "not-invited" });
   expect(database.mock.calls.flat()).toEqual([expect.stringContaining("FROM sessions")]);
   expect(calls).toEqual([]);
+});
+
+test("signing out ends this browser's session and no other", async () => {
+  const { config, sqlite } = createApp();
+  const [phone, laptop] = [await sessionOf(ANNA, config), await sessionOf(ANNA, config)];
+  const signOut = (origin: string) => {
+    const headers = { Cookie: phone, Origin: origin };
+    return send(config, new Request(`${ORIGIN}/api/session`, { method: "DELETE", headers }));
+  };
+  expect((await signOut("https://other.example.test")).status).toBe(403);
+  expect((await ask(config, phone)).status).toBe(200);
+
+  const response = await signOut(ORIGIN);
+  expect(response.status).toBe(204);
+  expect(response.headers.getSetCookie()).toEqual([
+    "__Host-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax",
+  ]);
+  expect((await ask(config, phone)).status).toBe(401);
+  expect((await ask(config, laptop)).status).toBe(200);
+  expect(sqlite.prepare("SELECT * FROM sessions").all()).toHaveLength(1);
 });
 
 test("invites nobody when the list is empty", async () => {

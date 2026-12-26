@@ -17,9 +17,26 @@ export async function openSession(db: D1Database, userId: string): Promise<strin
   return cookie(SESSION_COOKIE, token, SESSION_SECONDS);
 }
 
-export async function readSession(db: D1Database, request: Request): Promise<string | null> {
+function tokenOf(request: Request): string | null {
   const token = readCookie(request, SESSION_COOKIE);
-  if (token === null || !isRandomText(token)) return null;
+  return token !== null && isRandomText(token) ? token : null;
+}
+
+/** Ends this browser's session, and returns the cookie that makes the browser forget it. */
+export async function closeSession(db: D1Database, request: Request): Promise<string> {
+  const token = tokenOf(request);
+  if (token !== null) {
+    await db
+      .prepare("DELETE FROM sessions WHERE token_hash = ?")
+      .bind(await sha256(token))
+      .run();
+  }
+  return cookie(SESSION_COOKIE, "", 0);
+}
+
+export async function readSession(db: D1Database, request: Request): Promise<string | null> {
+  const token = tokenOf(request);
+  if (token === null) return null;
   const session = await db
     .prepare("SELECT user_id AS userId FROM sessions WHERE token_hash = ? AND expires_at > ?")
     .bind(await sha256(token), Date.now())

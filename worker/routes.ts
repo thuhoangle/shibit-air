@@ -20,6 +20,7 @@ import {
   saveSettings,
 } from "#worker/records.ts";
 import { saveSampleSwitch } from "#worker/sample-calendars.ts";
+import { closeSession } from "#worker/session.ts";
 import { readSnapshot } from "#worker/snapshot.ts";
 import { isReceiverKey, readPublicKey } from "#worker/web-push.ts";
 
@@ -31,7 +32,7 @@ export type Call = {
   readonly parameters: Readonly<Record<string, string>>;
 };
 
-type Method = "GET" | "PUT" | "DELETE";
+export type Method = "GET" | "PUT" | "DELETE";
 type Handler = (call: Call) => Promise<Response>;
 type Route = {
   readonly path: string;
@@ -178,7 +179,7 @@ function change(write: (db: D1Database, owner: string, call: Call) => Promise<vo
   };
 }
 
-const ROUTES: readonly Route[] = [
+export const ROUTES: readonly Route[] = [
   {
     path: "snapshot",
     methods: {
@@ -249,6 +250,16 @@ const ROUTES: readonly Route[] = [
     methods: {
       GET: async (call) =>
         startSignIn(call.config, call.userId, await calendarTargetOf(call), call.url.origin),
+    },
+  },
+  {
+    path: "session",
+    methods: {
+      DELETE: async ({ request, config }) => {
+        const response = noContent();
+        response.headers.append("Set-Cookie", await closeSession(config.DB, request));
+        return response;
+      },
     },
   },
   { path: "push", methods: { GET: readPush, PUT: changePush } },

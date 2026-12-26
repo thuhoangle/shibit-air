@@ -20,8 +20,10 @@ const redirectUri = (origin: string): string => `${origin}/api/login/callback`;
 const isConfigured = (config: Config): boolean =>
   Boolean(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET);
 
-function backToApp(failure: LoginFailure | null, sessionCookie?: string): Response {
-  const response = redirect(failure ? `/?dang-nhap=${failure}` : "/");
+const showFailure = (failure: LoginFailure): Response => redirect(`/?dang-nhap=${failure}`);
+
+/** Forgets the attempt, so the same answer cannot be used twice. */
+function endAttempt(response: Response, sessionCookie?: string): Response {
   response.headers.append("Set-Cookie", cookie(LOGIN_COOKIE, "", 0));
   if (sessionCookie) response.headers.append("Set-Cookie", sessionCookie);
   return response;
@@ -29,7 +31,7 @@ function backToApp(failure: LoginFailure | null, sessionCookie?: string): Respon
 
 /** The cookie holds the whole attempt, so a stranger cannot make the app write to the database. */
 export async function startLogin(config: Config, origin: string): Promise<Response> {
-  if (!isConfigured(config)) return backToApp("not-ready");
+  if (!isConfigured(config)) return showFailure("not-ready");
   const [state, verifier, nonce] = [randomText(), randomText(), randomText()];
   const query = new URLSearchParams({
     client_id: config.GOOGLE_CLIENT_ID,
@@ -83,20 +85,22 @@ async function readEmail(config: Config, url: URL, login: Login, code: string): 
   return verifiedEmail(config, idToken, login.nonce);
 }
 
-export async function finishLogin(config: Config, request: Request, url: URL): Promise<Response> {
-  if (!isConfigured(config)) return backToApp("not-ready");
-  const login = readLogin(request);
-  const code = url.searchParams.get("code");
-  if (!login || !code || url.searchParams.get("state") !== login.state) {
-    return backToApp("unfinished");
-  }
-  let userId: string;
+async function openFor(config: Config, url: URL, login: Login, code: string): Promise<Response> {
   try {
-    userId = await readEmail(config, url, login, code);
+    const userId = await readEmail(config, url, login, code);
+    if (!isInvited(config, userId)) return endAttempt(showFailure("not-invited"));
+    return endAttempt(redirect("/"), await openSession(config.DB, userId));
   } catch (error) {
     logFailure("login-failed", error);
-    return backToApp("unfinished");
+    return endAttempt(showFailure("unfinished"));
   }
-  if (!isInvited(config, userId)) return backToApp("not-invited");
-  return backToApp(null, await openSession(config.DB, userId));
+}
+
+export async function finishLogin(config: Config, request: Request, url: URL): Promise<Response> {
+  if (!isConfigured(config)) return showFailure("not-ready");
+  const login = readLogin(request);
+  // An answer to an older tab must not end the attempt a newer tab is still making.
+  if (!login || url.searchParams.get("state") !== login.state) return showFailure("unfinished");
+  const code = url.searchParams.get("code");
+  return code ? openFor(config, url, login, code) : endAttempt(showFailure("unfinished"));
 }

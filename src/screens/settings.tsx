@@ -4,6 +4,7 @@ import { sleepView } from "#app/derive/settings.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { CalendarsCard } from "#app/screens/settings/calendars-card.tsx";
 import { CycleOnTodayCard } from "#app/screens/settings/cycle-card.tsx";
+import { SignOut } from "#app/screens/settings/sign-out.tsx";
 import { SleepArc } from "#app/screens/settings/sleep-arc.tsx";
 import { SleepSteppers } from "#app/screens/settings/steppers.tsx";
 import { CalendarIcon, NextIcon, PulseIcon } from "#app/ui/icons.tsx";
@@ -84,6 +85,7 @@ export function SettingsScreen({ health, actions }: ScreenProps) {
         </Link>
         <CalendarsCard health={health} actions={actions} />
         <DataCard health={health} />
+        {health.snapshot.source === "real" && <SignOut />}
       </div>
     </Screen>
   );

@@ -244,3 +244,50 @@ test("only opens a sign-in with GET", async () => {
   const request = new Request(`${ORIGIN}/api/login`, { method: "POST" });
   expect((await send(createApp().config, request)).status).toBe(401);
 });
+
+test("the browser forgets an attempt once it is answered, so a code cannot be replayed", async () => {
+  const app = createApp();
+  const { query, cookie } = await start(app.config);
+  const answer = { state: query["state"] ?? "", code: "code-1" };
+  answerWith({ id_token: await sign({ nonce: query["nonce"] }) });
+  const first = await finish(app.config, cookie, answer);
+  expect(setCookies(first)[0]).toMatch(/^__Host-login=; .*Max-Age=0/);
+
+  const calls = answerWith({ id_token: await sign({ nonce: query["nonce"] }) });
+  const replayed = await finish(app.config, pairOf(setCookies(first)[0]), answer);
+  expect(replayed.headers.get("Location")).toBe("/?dang-nhap=unfinished");
+  expect(calls).toEqual([]);
+  expect(sessionsIn(app)).toHaveLength(1);
+});
+
+test("a code Google has already seen opens no second session", async () => {
+  const app = createApp();
+  const { query, cookie } = await start(app.config);
+  const answer = { state: query["state"] ?? "", code: "code-1" };
+  answerWith({ id_token: await sign({ nonce: query["nonce"] }) });
+  await finish(app.config, cookie, answer);
+  answerWith(refused("invalid_grant"));
+  expect(sessionIn(await finish(app.config, cookie, answer))).toBeUndefined();
+  expect(sessionsIn(app)).toHaveLength(1);
+});
+
+test("an answer to an older tab leaves the newer tab's sign-in alone", async () => {
+  const { config } = createApp();
+  const older = await start(config);
+  const newer = await start(config);
+  const late = await finish(config, newer.cookie, { state: older.query["state"] ?? "", code: "x" });
+  expect(late.headers.get("Location")).toBe("/?dang-nhap=unfinished");
+  expect(setCookies(late)).toEqual([]);
+  answerWith({ id_token: await sign({ nonce: newer.query["nonce"] }) });
+  const answer = { state: newer.query["state"] ?? "", code: "code-1" };
+  expect(sessionIn(await finish(config, newer.cookie, answer))).toBeTruthy();
+});
+
+test("a database that fails sends the person back to the app and not to bare text", async () => {
+  const app = createApp();
+  app.sqlite.exec("DROP TABLE sessions");
+  const response = await signIn(app.config);
+  expect(response.headers.get("Location")).toBe("/?dang-nhap=unfinished");
+  expect(sessionIn(response)).toBeUndefined();
+  expect(logs).toEqual(["login-failed Error"]);
+});
