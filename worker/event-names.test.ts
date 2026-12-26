@@ -91,15 +91,17 @@ test("asks for today's names, times and answers, and nothing else about an event
   expect(calls).toHaveLength(3);
 });
 
-test("takes the day from the person's own time zone", async () => {
+test.each([
+  ["another date", "2026-12-28T03:00:00Z", "2026-12-27T05:00:00.000Z", "2026-12-28T05:00:00.000Z"],
+  ["a 25-hour day", "2026-11-01T15:00:00Z", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"],
+  ["a 23-hour day", "2026-03-08T15:00:00Z", "2026-03-08T05:00:00.000Z", "2026-03-09T04:00:00.000Z"],
+])("takes the day from the person's own time zone: %s", async (_, now, timeMin, timeMax) => {
+  vi.setSystemTime(Date.parse(now));
   const { config } = await connected();
   const calls = stubGoogle();
   await callAs(ANNA, config, "GET /api/snapshot?timeZone=America%2FNew_York");
   const query = calls.find(({ url }) => url.href.startsWith(GOOGLE_EVENTS))?.url.searchParams;
-  expect([query?.get("timeMin"), query?.get("timeMax")]).toEqual([
-    "2026-12-27T05:00:00.000Z",
-    "2026-12-28T05:00:00.000Z",
-  ]);
+  expect([query?.get("timeMin"), query?.get("timeMax")]).toEqual([timeMin, timeMax]);
 });
 
 test("names are in the answer and never stored, logged or left in a cache", async () => {
@@ -195,6 +197,31 @@ test("names that never come hold the app up no longer than busy times may", asyn
   expect(calendars).toMatchObject([{ areNamesAllowed: null, connection: { status: "ok" } }]);
   expect(busyTimes).toHaveLength(1);
   expect(logs).toEqual(["event-names-unread CalendarError timeout"]);
+});
+
+test("names and busy times share one time limit when neither comes", async () => {
+  const { config } = await connected();
+  const asked = { names: Promise.withResolvers<void>(), busy: Promise.withResolvers<void>() };
+  const hang = (kind: keyof typeof asked) => () => {
+    asked[kind].resolve();
+    return new Promise<never>(() => {});
+  };
+  stubNetwork({
+    [GOOGLE_TOKEN]: () => ({ access_token: "access", scope: `${NAMES_SCOPE} ${BUSY_SCOPE}` }),
+    [GOOGLE_FREE_BUSY]: hang("busy"),
+    [GOOGLE_EVENTS]: hang("names"),
+  });
+  vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const reading = snapshotOf(ANNA, config);
+  await Promise.all([asked.names.promise, asked.busy.promise]);
+  await vi.advanceTimersByTimeAsync(4000);
+  expect((await reading).calendars).toMatchObject([
+    { areNamesAllowed: null, connection: { status: "failing" } },
+  ]);
+  expect(logs.toSorted()).toEqual([
+    "calendar-read-failed CalendarError timeout",
+    "event-names-unread CalendarError timeout",
+  ]);
 });
 
 const reply = (self: boolean, responseStatus: string) => ({
