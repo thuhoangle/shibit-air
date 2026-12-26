@@ -249,12 +249,25 @@ svg {
   line-height: 42px;
   white-space: nowrap;
 }
+/* A line may break after a pill, so its comma or full stop is held to it. */
+.pill-end {
+  white-space: nowrap;
+}
 /* 0.36em is half the height of a digit, so the icon is centred on the numbers. */
 .pill svg {
   display: inline-block;
   margin-right: 8px;
   vertical-align: 0.36em;
   transform: translateY(50%);
+}
+/* The longest night and its comma fit on one line of the narrowest phone. */
+@media (max-width: 359px) {
+  .pill {
+    padding: 0 10px;
+  }
+  .pill svg {
+    margin-right: 6px;
+  }
 }
 .pill-sleep {
   background: var(--sleep);

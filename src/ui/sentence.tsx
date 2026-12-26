@@ -46,10 +46,31 @@ function PillView({ pill, tone, icon, to, search }: Pill) {
   );
 }
 
-function PartView({ part }: { readonly part: SentencePart }) {
-  if (typeof part === "string") return part;
+const isPill = (part?: SentencePart): part is Pill => typeof part === "object" && "pill" in part;
+
+/** The comma or full stop that opens a part, or nothing. */
+const markOf = (part?: SentencePart) =>
+  typeof part === "string" ? (/^[.,]/.exec(part)?.[0] ?? "") : "";
+
+type PartProps = {
+  readonly part: SentencePart;
+  readonly before: SentencePart | undefined;
+  readonly after: SentencePart | undefined;
+};
+
+function PartView({ part, before, after }: PartProps) {
+  if (typeof part === "string") return isPill(before) ? part.slice(markOf(part).length) : part;
   if ("strong" in part) return <span className="strong">{part.strong}</span>;
-  if ("pill" in part) return <PillView {...part} />;
+  if ("pill" in part) {
+    const mark = markOf(after);
+    if (!mark) return <PillView {...part} />;
+    return (
+      <span className="pill-end">
+        <PillView {...part} />
+        {mark}
+      </span>
+    );
+  }
   return (
     <Link to={part.to} className="sentence-link">
       {part.link}
@@ -65,9 +86,10 @@ type Props = {
 };
 
 function Parts({ sentence }: { readonly sentence: Sentence }) {
-  return sentence.map((part, index) => (
+  const parts = sentence.filter((part) => part !== "");
+  return parts.map((part, index) => (
     // oxlint-disable-next-line react/no-array-index-key -- a part is identified by its place
-    <PartView key={index} part={part} />
+    <PartView key={index} part={part} before={parts[index - 1]} after={parts[index + 1]} />
   ));
 }
 
