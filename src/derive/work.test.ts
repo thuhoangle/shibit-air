@@ -305,6 +305,23 @@ test("does not claim a day without meetings when only the personal calendar is r
   expect(says(alone("14:00", []))).toContain("Hôm nay lịch cá nhân trống.");
 });
 
+test("says once what is the same for two calendars", () => {
+  const failing = { status: "failing", lastSyncAt: at(`${TODAY}T10:00`) } as const;
+  const twoWith = (connection: CalendarSource["connection"]) =>
+    read({
+      calendars: [
+        { ...work, connection: failing },
+        { ...work, id: "second", connection },
+      ],
+    }).problems;
+  const stale = "Chưa đọc được lịch công ty mới nhất. Giờ họp có thể đã cũ.";
+  expect(twoWith(failing)).toEqual([stale]);
+  expect(twoWith(expiredSince("2026-12-23"))).toEqual([
+    stale,
+    "Lịch công ty cần đăng nhập lại. Giờ họp có thể đã cũ.",
+  ]);
+});
+
 const problem = (connection: CalendarSource["connection"]) =>
   read({ calendars: [{ ...personal, connection }, work] }).problems[0];
 

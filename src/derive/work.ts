@@ -69,7 +69,7 @@ export type Workday = {
   readonly advice: string;
   /** Set when a short night should soften the advice for the current free slot. */
   readonly sleepNote: string | null;
-  /** One sentence per calendar that is on but could not be read last time. */
+  /** What is wrong with the calendars that are on, without saying the same thing twice. */
   readonly problems: readonly string[];
 };
 
@@ -376,7 +376,7 @@ export function readWorkday(health: Health): Workday {
     isKnown: scheduleGap(schedule, health.today) === null,
     freeSlot,
     sleepNote: canWork && sleptLittle(health) ? "Đêm qua ngủ ít, nên làm một việc thôi." : null,
-    problems: schedule.problems.map((source) => describeProblem(source, health)),
+    problems: [...new Set(schedule.problems.map((source) => describeProblem(source, health)))],
   };
 }
 
