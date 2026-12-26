@@ -93,7 +93,7 @@ export function eventsByDate(
   events: Schedule["events"],
 ): Map<LocalDate, DayPart[]> {
   const byDate = new Map<LocalDate, DayPart[]>();
-  for (const { kind, titles, ...span } of events) {
+  for (const { kind, titles, starting, ...span } of events) {
     const title = titles.join(", ") || null;
     let from = span.start;
     while (from < span.end) {
@@ -104,7 +104,8 @@ export function eventsByDate(
       const whole = { start: start - Math.round((from - span.start) / 60_000), end: wholeEnd };
       const end = Math.min(DAY_END, wholeEnd);
       if (!isWeekend(date) && end > start) {
-        byDate.set(date, [...(byDate.get(date) ?? []), { start, end, whole, kind, title, titles }]);
+        const part = { start, end, whole, kind, title, titles, starting };
+        byDate.set(date, [...(byDate.get(date) ?? []), part]);
       }
       from += Math.max(1, DAY_END - start) * 60_000;
     }

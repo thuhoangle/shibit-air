@@ -77,7 +77,11 @@ export type BusyTime = {
 };
 
 /** A piece of a busy stretch with the names of the events in it, if they have any. */
-export type NamedTime = Omit<BusyTime, "title"> & { readonly titles: readonly string[] };
+export type NamedTime = Omit<BusyTime, "title"> & {
+  readonly titles: readonly string[];
+  /** Names of the events that start with the piece; empty without a name, null when none starts. */
+  readonly starting: readonly string[] | null;
+};
 
 /** When the band measured a heart rate, and from when that was asked. */
 export type BandWear = { readonly checkedFrom: number; readonly worn: readonly WornStretch[] };

@@ -67,14 +67,19 @@ const span = (from: string, to: string) => ({
   start: at(`2026-12-25T${from}:00`),
   end: at(`2026-12-25T${to}:00`),
 });
-const piece = (from: string, to: string, ...titles: string[]) => ({ ...span(from, to), titles });
+const piece = (
+  from: string,
+  to: string,
+  titles: readonly string[],
+  starting: readonly string[] | null = titles,
+) => ({ ...span(from, to), titles, starting });
 
 test("points at the next event inside a busy stretch", () => {
   const card = readWorkCard(
     health({
       sampleNow: at("2026-12-25T10:00:00"),
       busyTimes: [{ ...span("09:30", "11:30"), title: null }],
-      namedTimes: [piece("09:30", "10:30", "A"), piece("10:30", "11:30", "B")],
+      namedTimes: [piece("09:30", "10:30", ["A"]), piece("10:30", "11:30", ["B"])],
     }),
   );
   expect(card.next).toMatchObject({ time: "10:30", name: "B" });
@@ -83,28 +88,40 @@ test("points at the next event inside a busy stretch", () => {
   expect(card.headline).toBe("Đang họp tới 11:30");
 });
 
-test("the next event is one that starts, not one that goes on after another ends", () => {
+const nextAt = (clock: string, namedTimes: readonly ReturnType<typeof piece>[]) => {
   const later = { ...span("15:00", "16:00"), title: null };
-  const nextAt = (clock: string, ...namedTimes: ReturnType<typeof piece>[]) => {
-    const busyTimes = [{ ...span("09:00", "12:00"), title: null }, later];
-    const card = readWorkCard(
-      health({ sampleNow: at(`2026-12-25T${clock}:00`), busyTimes, namedTimes }),
-    );
-    return [card.next?.time, card.next?.name, card.day?.next?.label];
-  };
+  const busyTimes = [{ ...span("09:00", "12:00"), title: null }, later];
+  const card = readWorkCard(
+    health({ sampleNow: at(`2026-12-25T${clock}:00`), busyTimes, namedTimes }),
+  );
+  return [card.next?.time, card.next?.name, card.day?.next?.label];
+};
+
+test("the next event is one that starts, not one that goes on after another ends", () => {
   const nested = [
-    piece("09:00", "10:30", "Daily sync"),
-    piece("10:30", "11:00", "Daily sync", "Daily"),
-    piece("11:00", "12:00", "Daily sync"),
+    piece("09:00", "10:30", ["Daily sync"]),
+    piece("10:30", "11:00", ["Daily sync", "Daily"], ["Daily"]),
+    piece("11:00", "12:00", ["Daily sync"], null),
   ];
-  expect(nextAt("09:30", ...nested)).toEqual(["10:30", "Daily", "10:30"]);
-  expect(nextAt("10:45", ...nested)).toEqual(["15:00", "Công việc", "15:00"]);
-  const staggered = [
-    piece("09:00", "10:00", "A"),
-    piece("10:00", "11:00", "A", "B"),
-    piece("11:00", "12:00", "B"),
+  expect(nextAt("09:30", nested)).toEqual(["10:30", "Daily", "10:30"]);
+  expect(nextAt("10:45", nested)).toEqual(["15:00", "Công việc", "15:00"]);
+  const withoutName = [
+    piece("09:00", "10:00", []),
+    piece("10:00", "11:00", ["A"]),
+    piece("11:00", "12:00", [], null),
   ];
-  expect(nextAt("10:30", ...staggered)).toEqual(["15:00", "Công việc", "15:00"]);
+  expect(nextAt("10:15", withoutName)).toEqual(["15:00", "Công việc", "15:00"]);
+});
+
+test("the next event may have the name of the one before it, or none", () => {
+  const sameName = [piece("09:00", "10:30", ["A"]), piece("10:30", "12:00", ["A"])];
+  expect(nextAt("09:30", sameName)).toEqual(["10:30", "A", "10:30"]);
+  const withoutName = [
+    piece("09:00", "10:30", ["A"]),
+    piece("10:30", "11:00", ["A"], []),
+    piece("11:00", "12:00", [], null),
+  ];
+  expect(nextAt("09:30", withoutName)).toEqual(["10:30", "Công việc", "10:30"]);
 });
 
 test("without names, touching busy times still follow one another", () => {

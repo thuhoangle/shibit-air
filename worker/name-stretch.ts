@@ -1,3 +1,4 @@
+import type { NamedTime } from "#shared/snapshot.ts";
 import type { BusyStretch } from "#worker/calendar-store.ts";
 
 export type NamedEvent = {
@@ -7,14 +8,11 @@ export type NamedEvent = {
   readonly title: string | null;
 };
 
-export type Piece = Omit<NamedEvent, "title"> & { readonly titles: readonly string[] };
+export type Piece = Omit<NamedTime, "sourceId">;
 
-function titlesAt(events: readonly NamedEvent[], from: number, to: number): string[] {
-  const titles = events
-    .filter(({ start, end }) => start <= from && end >= to)
-    .flatMap(({ title }) => title ?? []);
-  return [...new Set(titles)];
-}
+const titlesOf = (events: readonly NamedEvent[]): string[] => [
+  ...new Set(events.flatMap(({ title }) => title ?? [])),
+];
 
 /**
  * Cuts a busy stretch wherever an event starts or ends inside it. The pieces cover exactly the
@@ -31,7 +29,11 @@ export function nameStretch(
   const pieces: Piece[] = [];
   let from = start;
   for (const to of [...edges, end]) {
-    pieces.push({ start: from, end: to, titles: titlesAt(inside, from, to) });
+    const running = inside.filter((event) => event.start <= from && event.end >= to);
+    const titles = titlesOf(running);
+    const starters = running.filter((event) => event.start === from);
+    const starting = starters.length > 0 ? titlesOf(starters) : null;
+    pieces.push({ start: from, end: to, titles, starting: from === start ? titles : starting });
     from = to;
   }
   return pieces;

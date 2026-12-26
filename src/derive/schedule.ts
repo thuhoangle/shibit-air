@@ -12,6 +12,8 @@ export type CalendarEvent = Span & {
   readonly kind: CalendarLabel;
   /** Empty when the calendar gave no name; more than one when overlapping events were joined. */
   readonly titles: readonly string[];
+  /** The names that start with it: empty without a name, null when it only goes on. */
+  readonly starting: readonly string[] | null;
 };
 
 export type Schedule = {
@@ -71,7 +73,12 @@ function joinOverlaps(events: readonly CalendarEvent[]): CalendarEvent[] {
     const last = joined.at(-1);
     if (last && event.start < last.end) {
       const titles = [...new Set([...last.titles, ...event.titles])];
-      joined[joined.length - 1] = { ...last, end: Math.max(last.end, event.end), titles };
+      joined[joined.length - 1] = {
+        ...last,
+        end: Math.max(last.end, event.end),
+        titles,
+        starting: titles,
+      };
     } else joined.push(event);
   }
   return joined;
@@ -98,7 +105,7 @@ function readEvents(
     const ids = new Set(sources.filter(({ label }) => label === kind).map(({ id }) => id));
     return times
       .filter(({ sourceId }) => ids.has(sourceId))
-      .map(({ start, end, titles }) => ({ start, end, kind, titles }));
+      .map(({ start, end, titles, starting }) => ({ start, end, kind, titles, starting }));
   };
   const work = joinOverlaps(ofKind("work"));
   const personal = joinOverlaps(ofKind("personal").flatMap((event) => cutOut(event, work)));
@@ -142,7 +149,10 @@ export function readSchedule({ snapshot, zone }: Sources): Schedule {
       // start at midnight here: the calendar's time zone is unknown and may differ from the phone's.
       end - start < WHOLE_DAY_MS,
   );
-  const whole = timed.map(({ title, ...time }) => ({ ...time, titles: title ? [title] : [] }));
+  const whole = timed.map(({ title, ...time }) => {
+    const titles = title ? [title] : [];
+    return { ...time, titles, starting: titles };
+  });
   const limits = active.flatMap((source) => unreadFrom(source, { zone }) ?? []);
   return {
     status: "ok",

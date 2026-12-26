@@ -339,6 +339,7 @@ const piece = ({ sourceId, start, end }: BusyTime, ...titles: string[]) => ({
   start,
   end,
   titles,
+  starting: titles,
 });
 
 test("cutting busy time into named events changes the slots and nothing that is counted", () => {

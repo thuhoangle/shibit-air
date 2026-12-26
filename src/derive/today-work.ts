@@ -59,19 +59,10 @@ const NEXT_LEADS: Record<CalendarLabel, string> = {
   personal: "Việc cá nhân",
 };
 
-/**
- * The next event to start, even within a busy stretch. Stretches are also cut where an event ends,
- * so names that were already there just before a piece are not starting with it.
- */
+/** The next event to start, even within a busy stretch. */
 function findNext({ named, now }: Workday): Pick<DayEvent, "start" | "title" | "kind"> | null {
-  for (const { start, kind, titles } of named) {
-    if (start <= now) continue;
-    const before = named.filter((event) => event.end === start && event.kind === kind);
-    const running = new Set(before.flatMap((event) => event.titles));
-    const starting = titles.filter((title) => !running.has(title));
-    if (titles.length === 0 || starting.length > 0) {
-      return { start, kind, title: starting.join(", ") || null };
-    }
+  for (const { start, kind, starting } of named) {
+    if (start > now && starting) return { start, kind, title: starting.join(", ") || null };
   }
   return null;
 }
