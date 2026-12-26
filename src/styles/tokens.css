@@ -185,7 +185,15 @@
 [data-theme="duration"],
 [data-theme="settings"],
 [data-theme="cycle"] {
+  /* iOS paints the strip behind the clock in --sky-top, so the glow may only start below it. */
   --sky:
+    linear-gradient(
+      var(--sky-top) 0,
+      color-mix(in srgb, var(--sky-top) 78%, transparent) 40px,
+      color-mix(in srgb, var(--sky-top) 38%, transparent) 90px,
+      color-mix(in srgb, var(--sky-top) 10%, transparent) 135px,
+      color-mix(in srgb, var(--sky-top) 0%, transparent) 170px
+    ),
     radial-gradient(
       300px 230px at var(--light-at),
       rgba(255, 255, 255, 0.7) 0%,
