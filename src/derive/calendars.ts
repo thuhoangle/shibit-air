@@ -70,7 +70,7 @@ function reconnectFor({ id, isOn, connection, areNamesAllowed }: CalendarSource)
   if (connection.status === "sign-in-expired" || connection.status === "failing") {
     return { label: "Nối lại", href };
   }
-  return isOn && areNamesAllowed === false ? { label: "Cho xem tên việc", href } : null;
+  return isOn && areNamesAllowed === false ? { label: "Hiện tên việc", href } : null;
 }
 
 function calendarRow(health: Health, source: CalendarSource): CalendarRow {
