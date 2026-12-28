@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { pushEntry, scrollPageToTop } from "#app/ui/page-scroll.ts";
 
 export const PATHS = [
   "/",
@@ -45,8 +46,8 @@ export function toPath(pathname: string): Path {
 
 export function navigate(to: Path, search = "", link: Element | null = null): void {
   const isSameScreen = window.location.pathname === to;
-  window.history.pushState(null, "", `${to}${search}`);
-  if (!isSameScreen || search === "") window.scrollTo(0, 0);
+  pushEntry(`${to}${search}`);
+  if (!isSameScreen || search === "") scrollPageToTop();
   isFollowed = true;
   followedLink = link;
   notify();
@@ -54,13 +55,13 @@ export function navigate(to: Path, search = "", link: Element | null = null): vo
 
 /** Changes the query of the current screen without adding a step to the history. */
 export function replaceSearch(search: string): void {
-  window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}`);
   notify();
 }
 
 /** Removes the query, so a sheet it opened closes without leaving the screen. */
 export function closeSearch(): void {
-  window.history.replaceState(null, "", window.location.pathname);
+  window.history.replaceState(window.history.state, "", window.location.pathname);
   notify();
 }
 

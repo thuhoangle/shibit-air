@@ -40,7 +40,8 @@
 .sheet.leaving::backdrop {
   opacity: 0;
 }
-html:has(.sheet[open]) {
+html:has(.sheet[open]),
+html:has(.sheet[open]) .scroller {
   overflow: hidden;
 }
 .sheet-head {

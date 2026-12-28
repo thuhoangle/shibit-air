@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { pageTop, scrollPageBy } from "#app/ui/page-scroll.ts";
 
 const GLIDE = { duration: 200, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
@@ -17,8 +18,8 @@ export function useSteady(): (anchor: Element | null) => void {
     if (!anchor.isConnected) return;
     const moved = topOf(anchor) - top;
     // Safari reports a scroll past the top as done before it stops there, so measuring again lies.
-    const scrolled = Math.max(moved, -window.scrollY);
-    if (scrolled !== 0) window.scrollBy(0, scrolled);
+    const scrolled = Math.max(moved, -pageTop());
+    if (scrolled !== 0) scrollPageBy(scrolled);
     // What the page cannot scroll, the hero keeps as height.
     const missing = scrolled - moved;
     const hero = anchor.closest(".screen")?.querySelector<HTMLElement>(".hero");

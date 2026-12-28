@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { connectionNotice } from "#app/derive/connection.ts";
 import type { Health } from "#app/derive/health.ts";
 import { Link } from "#app/ui/link.tsx";
+import { pageTop } from "#app/ui/page-scroll.ts";
 import { useSettle } from "#app/ui/settle.ts";
 import { APP_NAME } from "#shared/app-name.ts";
 
@@ -52,16 +53,18 @@ function usePageTitle(name: string) {
   }, [name]);
 }
 
-/** Tells the header when something runs under it. */
+/** Tells the header when something runs under it. A short page can still scroll by 1px. */
 function useScrolled() {
   useEffect(() => {
     const root = document.documentElement;
     const mark = () => {
-      root.toggleAttribute("data-scrolled", window.scrollY > 0);
+      root.toggleAttribute("data-scrolled", pageTop() > 1);
     };
     mark();
-    window.addEventListener("scroll", mark, { passive: true });
-    return () => window.removeEventListener("scroll", mark);
+    // The scroll event of a box does not bubble, so only capturing hears it from here.
+    const options = { capture: true, passive: true };
+    window.addEventListener("scroll", mark, options);
+    return () => window.removeEventListener("scroll", mark, options);
   }, []);
 }
 
