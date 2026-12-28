@@ -40,9 +40,13 @@
 .sheet.leaving::backdrop {
   opacity: 0;
 }
-html:has(.sheet[open]),
-html:has(.sheet[open]) .scroller {
+html:has(.sheet[open]) {
   overflow: hidden;
+}
+@media (display-mode: standalone) and (pointer: coarse) {
+  html:has(.sheet[open]) .scroller {
+    overflow: hidden;
+  }
 }
 .sheet-head {
   flex-shrink: 0;

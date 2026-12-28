@@ -91,6 +91,15 @@ test("Back and Forward return to where each screen was", async () => {
   expect(box().scrollTop).toBe(120);
 });
 
+test("Back to the same screen returns to where it was, and the next screen opens at the top", async () => {
+  box().scrollTop = 300;
+  await openTab("Cài đặt");
+  await goTo(-1, "Cài đặt");
+  expect(box().scrollTop).toBe(300);
+  await openTab("Giấc ngủ");
+  expect(box().scrollTop).toBe(0);
+});
+
 test("keeping a control in place scrolls the box, not the document", () => {
   box().scrollTop = 300;
   scrollPageBy(-40);

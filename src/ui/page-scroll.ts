@@ -24,11 +24,13 @@ const entryKey = (): string | undefined => window.history.state?.key;
 const tops = new Map<string | undefined, number>();
 let shownEntry = entryKey();
 let topToRestore: number | null = null;
+let returns = 0;
 
 /** Adds a step to the history that remembers where the page was scrolled. */
 export function pushEntry(url: string): void {
   tops.set(entryKey(), pageTop());
   shownEntry = String(Math.random());
+  topToRestore = null;
   window.history.pushState({ key: shownEntry }, "", url);
 }
 
@@ -36,6 +38,7 @@ window.addEventListener("popstate", () => {
   tops.set(shownEntry, pageTop());
   shownEntry = entryKey();
   topToRestore = tops.get(shownEntry) ?? 0;
+  returns += 1;
 });
 
 function subscribe(listener: () => void): () => void {
@@ -45,7 +48,8 @@ function subscribe(listener: () => void): () => void {
 
 /** Does for the scrolling box what the browser does for the document on Back and Forward. */
 export function useScrollRestoration(): void {
-  useSyncExternalStore(subscribe, entryKey);
+  // Two entries can show the same screen, so each return has to render, not only a new path.
+  useSyncExternalStore(subscribe, () => returns);
   useLayoutEffect(() => {
     if (topToRestore !== null) scrollingBox()?.scrollTo(0, topToRestore);
     topToRestore = null;
