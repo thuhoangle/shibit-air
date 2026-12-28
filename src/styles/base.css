@@ -537,6 +537,26 @@ button .faces {
     right var(--trail);
 }
 
+/* In an app opened from the Home Screen, iOS can scroll fixed and sticky parts away with the
+   document. There the document stays still and a box behind the tab bar scrolls. */
+@media (display-mode: standalone) and (pointer: coarse) {
+  .scroller {
+    position: relative;
+    height: 100dvh;
+    overflow: hidden auto;
+    overscroll-behavior: none;
+    scroll-padding-top: calc(56px + var(--header-top));
+    scrollbar-width: none;
+  }
+  /* A box with nothing to scroll, like the tab bar, hands the drag on to the document. */
+  .screen {
+    min-height: calc(100dvh + 1px);
+  }
+  .nav {
+    touch-action: pinch-zoom;
+  }
+}
+
 .waiting output {
   text-wrap: balance;
 }

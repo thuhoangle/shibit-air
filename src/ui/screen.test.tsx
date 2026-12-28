@@ -28,8 +28,8 @@ function scrollPageTo(y: number) {
 test("the header is told when something runs under it", async () => {
   render(<App />);
   // The screen can be drawn a moment before it listens for scrolling.
-  await waitFor(() => expect(scrollPageTo(1)).toBe(true));
-  expect(scrollPageTo(0)).toBe(false);
+  await waitFor(() => expect(scrollPageTo(2)).toBe(true));
+  expect(scrollPageTo(1)).toBe(false);
   expect(scrollPageTo(700)).toBe(true);
   expect(scrollPageTo(-40)).toBe(false);
 });

@@ -7,6 +7,7 @@ import { type Loading, type Store, useStore } from "#app/store.ts";
 import { Nav } from "#app/ui/nav.tsx";
 import { usePageFade } from "#app/ui/page-fade.ts";
 import { usePageFocus } from "#app/ui/page-focus.ts";
+import { useScrollRestoration } from "#app/ui/page-scroll.ts";
 import { usePath, useSearch } from "#app/ui/router.ts";
 import { useClock } from "#app/ui/use-clock.ts";
 import { LOGIN_FAILURES, type LoginFailure } from "#shared/login-failure.ts";
@@ -34,11 +35,15 @@ function Ready({ snapshot, missedRead, actions }: ReadyProps) {
   const path = usePath();
   usePageFade(path);
   usePageFocus(path);
+  useScrollRestoration();
   const health = useMemo(() => readHealth(snapshot, now, missedRead), [snapshot, now, missedRead]);
   const CurrentScreen = SCREENS[path];
   return (
     <>
-      <CurrentScreen health={health} actions={actions} />
+      {/* Outside the screens: iOS drops a swipe that starts on a box it has only now been given. */}
+      <div className="scroller">
+        <CurrentScreen health={health} actions={actions} />
+      </div>
       <Nav path={path} />
     </>
   );
