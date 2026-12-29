@@ -126,7 +126,7 @@ One Cloudflare Worker serves the app and its API, with a D1 database.
 - A sign-in lasts thirty days. The browser holds a random key in a cookie scripts cannot read, and the database holds only its hash. Signing out deletes it, and removing an address from `ALLOWED_EMAILS` ends its sign-ins at once.
 - From the calendar only the start and end of busy times are stored, never a name, place or guest.
 - The names of today's events are read from Google when you open the app and shown to you. They are never stored, logged or put in a notification. Google asks for this separately (`calendar.events.owned.readonly`); without it the app shows busy times only (`calendar.freebusy`). Places, descriptions and guest names are never asked for.
-- The chat sends the conversation to Anthropic, which makes Claude. When a question needs it, Claude also gets up to 31 days of sleep, heart, breathing, skin temperature, blood oxygen and step numbers. It never gets the calendar, the cycle, logged feelings or an email address. The app does not store conversations: they are gone when the app closes. Anthropic keeps them for a time under its own terms.
+- The chat sends the conversation to Anthropic, which makes Claude. When a question needs it, Claude also gets up to 31 days of sleep, heart, breathing, skin temperature, blood oxygen and step numbers. It never gets the calendar, the cycle, logged feelings or an email address. Conversations are saved only in the browser, the newest 200, and never in the database. Signing out deletes them, but a sign-in that runs out does not. Anthropic keeps them for a time under its own terms.
 - Logs hold no tokens, health numbers, conversations or email addresses.
 
 ## Checks

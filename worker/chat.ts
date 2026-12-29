@@ -5,7 +5,7 @@ import { CHAT_DAYS, type HealthQuery, chatToday, readChatHealth } from "#worker/
 import type { Config } from "#worker/config.ts";
 import { HttpError } from "#worker/http.ts";
 
-const MODEL = "claude-opus-5-6";
+const MODEL = "claude-sonnet-5-6";
 const MAX_TOKENS = 16_000;
 /** Requests to Claude for one question: each reading of the numbers takes one more. */
 const MAX_TURNS = 5;

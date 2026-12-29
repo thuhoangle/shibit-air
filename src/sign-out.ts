@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { forgetAllChats } from "#app/chat.ts";
 import { stopPhoneNotices } from "#app/push.ts";
 
 const CHANNEL = "sign-out";
@@ -16,6 +17,7 @@ export async function signOut(): Promise<boolean> {
   } catch {
     return false;
   }
+  forgetAllChats();
   const channel = new BroadcastChannel(CHANNEL);
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a channel takes no origin
   channel.postMessage(null);

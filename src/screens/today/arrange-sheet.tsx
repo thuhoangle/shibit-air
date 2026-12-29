@@ -1,8 +1,9 @@
 import "#app/styles/today-arrange.css";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useRef, useState } from "react";
 import { BLOCK_NAMES, hideBlock, moveBlock, showBlock, visibleBlocks } from "#app/derive/blocks.ts";
 import { BLOCK_ART, MessageArt } from "#app/screens/today/block-art.tsx";
 import { DownIcon, HandleIcon, HideIcon, ShowIcon, UpIcon } from "#app/ui/icons.tsx";
+import { useSheet } from "#app/ui/sheet.ts";
 import { BLOCKS, type Block, type Settings } from "#shared/settings.ts";
 
 const ROW_STEP = 74;
@@ -139,21 +140,6 @@ function useArranging({ settings, onSave }: Omit<SheetProps, "onClose">) {
     if (to >= 0 && to <= last) onSave({ blockOrder: moveBlock(settings, block, to) });
   };
   return { drag, visible, grab, follow, drop, cancel, move };
-}
-
-function useSheet() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  useEffect(() => {
-    const sheet = dialog.current;
-    if (!isLeaving || !sheet) return;
-    const wayOut = sheet.getAnimations().map(({ finished }) => finished);
-    void Promise.allSettled(wayOut).then(() => sheet.close());
-  }, [isLeaving]);
-  return { dialog, isLeaving, leave: () => setIsLeaving(true) };
 }
 
 export function ArrangeSheet({ settings, onSave, onClose }: SheetProps) {

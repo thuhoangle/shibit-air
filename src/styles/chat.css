@@ -9,12 +9,114 @@
   display: flex;
   align-items: center;
 }
-.chat-new {
-  min-height: 44px;
-  padding: 0 10px;
+
+.header .chat-actions .icon-button:not(:last-child) {
+  margin-right: 0;
+}
+
+@media (max-width: 350px) {
+  .header .chat-actions .icon-button {
+    width: 38px;
+  }
+}
+
+/* A quiet list: lines and words, with no filled shapes. */
+.sheet.history {
+  border-radius: 22px 22px 0 0;
+}
+.history .sheet-head {
+  align-items: flex-start;
+  padding: 20px 20px 8px;
+}
+.history .sheet-head h2 {
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.4px;
+}
+.history .sheet-done {
+  margin: -9px -12px 0 0;
+  padding: 0 12px;
+  background: none;
   color: var(--accent);
+}
+.history .sheet-body {
+  padding-inline: 20px;
+}
+.history h3 {
+  margin: 0;
+  padding: 16px 0 4px;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.saved-chats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saved-chat {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+}
+.saved-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0;
+  text-align: left;
+}
+.saved-open[aria-current] .saved-title {
+  color: var(--accent);
+  font-weight: 600;
+}
+.saved-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  line-height: 24px;
+}
+.saved-when,
+.saved-none {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.saved-none {
+  padding: 16px 0;
+}
+.saved-delete,
+.saved-confirm {
+  width: 44px;
+  height: 44px;
+  margin-right: -13px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--quiet);
+}
+.saved-confirm {
+  margin-right: 0;
+  justify-content: flex-end;
+}
+.saved-confirm,
+.saved-delete-all {
+  color: var(--heart);
   font-size: 15px;
   font-weight: 600;
+}
+.saved-delete-all {
+  min-height: 44px;
+  margin-top: 12px;
 }
 
 .chat-welcome {
@@ -100,6 +202,26 @@
   box-shadow:
     0 0 0 0.5px rgba(20, 22, 60, 0.14),
     0 8px 24px rgba(20, 22, 60, 0.14);
+}
+/* The keyboard of a phone pushes the page up, and the tab bar would end up between it and the words
+   being typed. */
+@media (pointer: coarse) {
+  .screen[data-theme="chat"]:has(textarea:focus) {
+    padding-bottom: 12px;
+  }
+  .chat-composer:has(textarea:focus) {
+    bottom: 12px;
+  }
+  .nav {
+    transition:
+      opacity 200ms var(--ease-out),
+      visibility 200ms;
+  }
+  html:has(.chat-composer textarea:focus) .nav {
+    opacity: 0;
+    visibility: hidden;
+    transition-duration: 0s;
+  }
 }
 .chat-composer:focus-within {
   box-shadow:

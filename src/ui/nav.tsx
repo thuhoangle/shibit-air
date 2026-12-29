@@ -47,7 +47,7 @@ function AskButton({ isCurrent }: { readonly isCurrent: boolean }) {
       aria-current={isCurrent ? "page" : undefined}
       className="ask-button"
     >
-      <Shiba height={40} />
+      <Shiba height={29} weight={isCurrent ? 2.6 : 2} />
       {isAnswering && <span className="ask-dot" />}
     </Link>
   );

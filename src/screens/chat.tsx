@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -16,9 +17,11 @@ import {
   stopAnswer,
   useChat,
 } from "#app/chat.ts";
+import { useSavedChats } from "#app/chat-history.ts";
+import { HistorySheet } from "#app/screens/chat/history-sheet.tsx";
 import type { ScreenProps } from "#app/screens/index.ts";
 import "#app/styles/chat.css";
-import { CloseIcon, SendIcon, StopIcon } from "#app/ui/icons.tsx";
+import { CloseIcon, HistoryIcon, NewChatIcon, SendIcon, StopIcon } from "#app/ui/icons.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { isPageAtBottom, scrollPageToBottom } from "#app/ui/page-scroll.ts";
 import { Screen } from "#app/ui/screen.tsx";
@@ -30,7 +33,7 @@ const PROBLEMS: Record<ChatProblem, string> = {
   refused: "Bot không trả lời câu này. Thử hỏi cách khác nhé.",
   busy: "Bot đang bận. Thử lại sau ít phút nhé.",
   failed: "Chưa trả lời được. Thử lại nhé.",
-  "too-long": "Cuộc trò chuyện này dài quá rồi. Bấm “Chat mới” để hỏi tiếp.",
+  "too-long": "Cuộc trò chuyện này dài quá rồi. Mở chat mới để hỏi tiếp.",
   offline: "Đang mất mạng. Có mạng rồi thử lại nhé.",
   "signed-out": "Bạn đã bị đăng xuất. Mở lại app để đăng nhập.",
 };
@@ -49,8 +52,8 @@ function Welcome() {
       <p className="sentence">Hỏi gì cũng được.</p>
       <p className="chat-privacy">
         Câu hỏi được gửi tới Anthropic để trả lời. Khi cần, bot xem thêm giấc ngủ, nhịp tim, nhịp
-        thở, nhiệt độ da, oxy máu và bước chân của bạn, không xem lịch hay chu kỳ. App không lưu
-        cuộc trò chuyện.
+        thở, nhiệt độ da, oxy máu và bước chân của bạn, không xem lịch hay chu kỳ. Các cuộc trò
+        chuyện chỉ được lưu trên máy này.
       </p>
       <div className="chat-ideas">
         {IDEAS.map((idea) => (
@@ -87,11 +90,14 @@ function Messages({ chat }: { readonly chat: Chat }) {
         </div>
       )}
       {isChatFull(chat) && (
-        <p className="chat-waiting">Cuộc trò chuyện này dài quá rồi. Bấm “Chat mới” để hỏi tiếp.</p>
+        <p className="chat-waiting">Cuộc trò chuyện này dài quá rồi. Mở chat mới để hỏi tiếp.</p>
       )}
     </div>
   );
 }
+
+/** Pressing a button would close the keyboard, which moves the button away from the finger. */
+const keepKeyboard = (event: MouseEvent) => event.preventDefault();
 
 function Composer({ chat }: { readonly chat: Chat }) {
   const [text, setText] = useState("");
@@ -125,11 +131,23 @@ function Composer({ chat }: { readonly chat: Chat }) {
         onKeyDown={onKeyDown}
       />
       {isAnswering ? (
-        <button type="button" className="chat-send" aria-label="Dừng" onClick={stopAnswer}>
+        <button
+          type="button"
+          className="chat-send"
+          aria-label="Dừng"
+          onMouseDown={keepKeyboard}
+          onClick={stopAnswer}
+        >
           <StopIcon size={20} />
         </button>
       ) : (
-        <button type="submit" className="chat-send" aria-label="Gửi" disabled={!canSend}>
+        <button
+          type="submit"
+          className="chat-send"
+          aria-label="Gửi"
+          onMouseDown={keepKeyboard}
+          disabled={!canSend}
+        >
           <SendIcon size={20} weight={2.4} />
         </button>
       )}
@@ -143,7 +161,8 @@ function useFollow(chat: Chat): void {
   const isFollowing = useRef(true);
   useLayoutEffect(() => {
     if (seen.current === chat) return;
-    const isAsked = seen.current?.messages.length !== chat.messages.length;
+    const isAsked =
+      seen.current?.id !== chat.id || seen.current.messages.length !== chat.messages.length;
     seen.current = chat;
     if (chat.messages.length > 0 && (isAsked || isFollowing.current)) scrollPageToBottom();
   });
@@ -153,14 +172,24 @@ function useFollow(chat: Chat): void {
     };
     // The scroll event of a box does not bubble, so only capturing hears it from here.
     const options = { capture: true, passive: true };
+    // The tab bar comes back when typing ends, and would push the last words behind the composer.
+    const stay = () => {
+      if (isFollowing.current) scrollPageToBottom();
+    };
     window.addEventListener("scroll", mark, options);
-    return () => window.removeEventListener("scroll", mark, options);
+    window.addEventListener("focusout", stay);
+    return () => {
+      window.removeEventListener("scroll", mark, options);
+      window.removeEventListener("focusout", stay);
+    };
   }, []);
 }
 
 export function ChatScreen({ health }: ScreenProps) {
   const chat = useChat();
   useFollow(chat);
+  const hasHistory = useSavedChats().length > 0;
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const isEmpty = chat.messages.length === 0;
   return (
     <Screen
@@ -169,9 +198,24 @@ export function ChatScreen({ health }: ScreenProps) {
       health={health}
       aside={
         <span className="chat-actions">
+          {hasHistory && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Chat cũ"
+              onClick={() => setIsHistoryOpen(true)}
+            >
+              <HistoryIcon size={22} />
+            </button>
+          )}
           {!isEmpty && (
-            <button type="button" className="chat-new" onClick={startNewChat}>
-              Chat mới
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Chat mới"
+              onClick={startNewChat}
+            >
+              <NewChatIcon size={22} />
             </button>
           )}
           <Link to="/" className="icon-button" aria-label="Về Hôm nay">
@@ -183,6 +227,7 @@ export function ChatScreen({ health }: ScreenProps) {
       hero={isEmpty ? <Welcome /> : <Messages chat={chat} />}
     >
       <Composer chat={chat} />
+      {isHistoryOpen && <HistorySheet onClose={() => setIsHistoryOpen(false)} />}
     </Screen>
   );
 }

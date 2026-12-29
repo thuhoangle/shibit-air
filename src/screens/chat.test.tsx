@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { startNewChat } from "#app/chat.ts";
+import { forgetAllChats } from "#app/chat.ts";
 import { ChatScreen } from "#app/screens/chat.tsx";
 import { Nav } from "#app/ui/nav.tsx";
 import { screenProps } from "#app/test/screen-props.ts";
@@ -9,13 +9,25 @@ import type { ChatEvent, ChatQuestion } from "#shared/chat.ts";
 
 const questions: ChatQuestion[] = [];
 
+function showModal(this: HTMLDialogElement) {
+  this.open = true;
+}
+
+function close(this: HTMLDialogElement) {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+}
+
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = showModal;
+  HTMLDialogElement.prototype.close = close;
+  HTMLDialogElement.prototype.getAnimations = () => [];
   questions.length = 0;
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("scrollTo", vi.fn());
 });
 afterEach(() => {
-  act(startNewChat);
+  act(forgetAllChats);
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -148,4 +160,77 @@ test("the button beside the tabs shows when an answer is on its way", async () =
   await tell({ type: "text", text: "Chào bạn" });
   await tell({ type: "done", isCut: false });
   expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện");
+});
+
+async function converse(question: string, answer: string) {
+  const { tell } = openAnswer();
+  await send(question);
+  await tell({ type: "text", text: answer });
+  await tell({ type: "done", isCut: false });
+}
+const openHistory = () => fireEvent.click(button("Chat cũ"));
+const titles = () => [...document.querySelectorAll(".saved-title")].map((it) => it.textContent);
+
+test("keeps earlier conversations, and goes on with one that is opened", async () => {
+  render(<ChatScreen {...screenProps()} />);
+  expect(screen.queryByRole("button", { name: "Chat cũ" })).toBeNull();
+  await converse("Câu một", "Trả lời một");
+  fireEvent.click(button("Chat mới"));
+  await converse("Câu hai", "Trả lời hai");
+  openHistory();
+  expect(titles()).toEqual(["Câu hai", "Câu một"]);
+  await act(async () => void fireEvent.click(screen.getByText("Câu một")));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(log()).toContain("Trả lời một");
+  await converse("Câu ba", "Trả lời ba");
+  expect(questions.at(-1)?.messages.map(({ text }) => text)).toEqual([
+    "Câu một",
+    "Trả lời một",
+    "Câu ba",
+  ]);
+  openHistory();
+  expect(titles()).toEqual(["Câu một", "Câu hai"]);
+});
+
+test("keeps what was written when a new chat starts before the answer ends", async () => {
+  render(<ChatScreen {...screenProps()} />);
+  const { tell, isStopped } = openAnswer();
+  await send("Câu một");
+  await tell({ type: "text", text: "Mới một nửa" });
+  fireEvent.click(button("Chat mới"));
+  expect(isStopped()).toBe(true);
+  openHistory();
+  await act(async () => void fireEvent.click(screen.getByText("Câu một")));
+  expect(log()).toContain("Mới một nửa");
+});
+
+test("offers to ask again when the app closed before the answer", async () => {
+  render(<ChatScreen {...screenProps()} />);
+  openAnswer();
+  await send("Câu một");
+  fireEvent.click(button("Chat mới"));
+  openHistory();
+  await act(async () => void fireEvent.click(screen.getByText("Câu một")));
+  expect(button("Thử lại")).toBeTruthy();
+});
+
+test("deletes one conversation or all of them, on the second tap", async () => {
+  render(<ChatScreen {...screenProps()} />);
+  for (const question of ["Câu một", "Câu hai", "Câu ba"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one conversation after another
+    await converse(question, "Trả lời");
+    if (question !== "Câu ba") fireEvent.click(button("Chat mới"));
+  }
+  openHistory();
+  fireEvent.click(button("Xóa: Câu ba"));
+  expect(titles()).toHaveLength(3);
+  fireEvent.click(button("Xóa"));
+  expect(titles()).toEqual(["Câu hai", "Câu một"]);
+  // It was the open one.
+  expect(screen.getByText("Hỏi gì cũng được.")).toBeTruthy();
+  fireEvent.click(button("Xóa hết"));
+  fireEvent.click(button("Chạm lần nữa để xóa cả 2 cuộc"));
+  expect(titles()).toEqual([]);
+  expect(localStorage.getItem("chats")).toBe("[]");
+  expect(localStorage).toHaveLength(1);
 });

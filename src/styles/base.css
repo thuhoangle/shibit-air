@@ -506,6 +506,7 @@ button .faces {
   display: flex;
   align-items: center;
   justify-content: center;
+  color: var(--glass-ink);
 }
 /* The same tint as the highlight of a tab, inside the same rim. */
 .ask-button::after {
@@ -521,18 +522,21 @@ button .faces {
   position: relative;
   z-index: 1;
 }
+.ask-button[aria-current] {
+  color: var(--accent-deep);
+}
 .ask-button[aria-current]::after {
   opacity: 1;
 }
 .ask-dot {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 14px;
-  height: 14px;
-  border: 2px solid #ffffff;
-  border-radius: 7px;
-  background: var(--hrv);
+  top: 6px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px #ffffff;
+  background: var(--accent);
 }
 @media (max-width: 350px) {
   .nav {
