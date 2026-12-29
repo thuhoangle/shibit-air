@@ -31,7 +31,7 @@ function turn(block: Block, stopReason: string): Response {
         id: "msg_1",
         type: "message",
         role: "assistant",
-        model: "claude-opus-5-6",
+        model: "claude-sonnet-5-6",
         content: [],
         stop_reason: null,
         stop_sequence: null,
