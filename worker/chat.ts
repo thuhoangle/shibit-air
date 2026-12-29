@@ -1,9 +1,7 @@
 import Anthropic, { APIError, AuthenticationError, RateLimitError } from "@anthropic-ai/sdk";
 import { betaTool } from "@anthropic-ai/sdk/helpers/beta/json-schema";
-import { localDate } from "tinh-toan";
-import { createZone } from "tinh-toan/zone.ts";
 import type { ChatEvent, ChatFailure, ChatQuestion } from "#shared/chat.ts";
-import { CHAT_DAYS, type HealthQuery, readChatHealth } from "#worker/chat-health.ts";
+import { CHAT_DAYS, type HealthQuery, chatToday, readChatHealth } from "#worker/chat-health.ts";
 import type { Config } from "#worker/config.ts";
 import { HttpError } from "#worker/http.ts";
 
@@ -74,7 +72,6 @@ type Asking = {
 
 async function* answer({ config, query, question, signal }: Asking): AsyncGenerator<ChatEvent> {
   const client = new Anthropic({ apiKey: config.ANTHROPIC_API_KEY });
-  const today = localDate(createZone(query.timeZone).stampAt(query.now));
   const runner = client.beta.messages.toolRunner(
     {
       model: MODEL,
@@ -87,7 +84,7 @@ async function* answer({ config, query, question, signal }: Asking): AsyncGenera
       fallbacks: "default",
       // A thread would keep the conversation at Anthropic between requests.
       thread: false,
-      system: `${INSTRUCTIONS}\n\nToday is ${today} where the user is.`,
+      system: `${INSTRUCTIONS}\n\nToday is ${chatToday(config, query)} where the user is.`,
       tools: [readHealthTool(config, query)],
       messages: question.messages.map(({ role, text }) => ({ role, content: text })),
       stream: true,

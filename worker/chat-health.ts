@@ -27,24 +27,23 @@ type Source = {
   readonly health: Omit<StoredHealth, "oxygen"> & {
     readonly oxygen: readonly DailyValue[] | null;
   };
-  readonly now: number;
-  readonly timeZone: string;
   readonly isMadeUp: boolean;
 };
+
+/** The sample stands still on its own day, so its numbers and Claude have to share that date. */
+export function chatToday(config: Config, { now, timeZone }: HealthQuery): LocalDate {
+  const sample = config.DATA_SOURCE === "sample" ? createSample() : null;
+  const zone = createZone(sample?.timeZone ?? timeZone);
+  return localDate(zone.stampAt(sample?.sampleNow ?? now));
+}
 
 /**
  * Only what the band measured. Calendars, the cycle and feelings are not read here, so they can
  * never reach Claude.
  */
 async function readSource(config: Config, query: HealthQuery): Promise<Source> {
-  const { userId, now, timeZone } = query;
-  if (config.DATA_SOURCE === "sample") {
-    const sample = createSample();
-    const { sampleNow, timeZone: sampleZone } = sample;
-    return { health: sample, now: sampleNow ?? now, timeZone: sampleZone, isMadeUp: true };
-  }
-  const health = await readHealth(config.DB, userId, now);
-  return { health, now, timeZone, isMadeUp: false };
+  if (config.DATA_SOURCE === "sample") return { health: createSample(), isMadeUp: true };
+  return { health: await readHealth(config.DB, query.userId, query.now), isMadeUp: false };
 }
 
 const round = (value: number): number => Math.round(value * 10) / 10;
@@ -62,8 +61,8 @@ function usualOf({ daily }: Source["health"], measure: Measure, today: LocalDate
 }
 
 export async function readChatHealth(config: Config, query: HealthQuery, days: number) {
-  const { health, now, timeZone, isMadeUp } = await readSource(config, query);
-  const today = localDate(createZone(timeZone).stampAt(now));
+  const { health, isMadeUp } = await readSource(config, query);
+  const today = chatToday(config, query);
   const from = addDays(today, 1 - days);
   const isAsked = ({ date }: { readonly date: LocalDate }) => date >= from && date <= today;
   const recent = (values: readonly DailyValue[]) =>

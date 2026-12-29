@@ -108,6 +108,7 @@ test("gives Claude the band's numbers only when it asks, and nothing private bes
     { type: "done", isCut: false },
   ]);
   expect(JSON.stringify(sent(calls[0] as Outgoing))).not.toContain("minutesAsleep");
+  expect(sent(calls[0] as Outgoing).system).toContain("Today is 2026-12-25");
   const second = JSON.stringify(sent(calls[1] as Outgoing));
   expect(second).not.toContain(ANNA);
   const [result] = sent(calls[1] as Outgoing).messages.at(-1).content;
