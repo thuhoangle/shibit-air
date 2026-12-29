@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startNewChat } from "#app/chat.ts";
 import { ChatScreen } from "#app/screens/chat.tsx";
-import { AskLink } from "#app/screens/today/ask-link.tsx";
+import { Nav } from "#app/ui/nav.tsx";
 import { screenProps } from "#app/test/screen-props.ts";
 import type { ChatEvent, ChatQuestion } from "#shared/chat.ts";
 
@@ -131,21 +131,21 @@ test("a new chat forgets the old one, even while it is being answered", async ()
   expect(screen.getByText("Hỏi gì cũng được.")).toBeDefined();
 });
 
-const link = () => screen.getByRole("link", { name: /Hỏi thêm|trả lời|Trò chuyện tiếp/ });
+const askButton = () => screen.getByRole("link", { name: /^Trò chuyện/ });
 
-test("the link on Hôm nay follows the conversation", async () => {
+test("the button beside the tabs shows when an answer is on its way", async () => {
   render(
     <>
-      <AskLink />
+      <Nav path="/" />
       <ChatScreen {...screenProps()} />
     </>,
   );
-  expect(link().getAttribute("href")).toBe("/tro-chuyen");
-  expect(link().textContent).toContain("Hỏi thêm về hôm nay");
+  expect(askButton().getAttribute("href")).toBe("/tro-chuyen");
+  expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện");
   const { tell } = openAnswer();
   await send("Chào");
-  expect(link().textContent).toContain("Đang trả lời bạn…");
+  expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện, đang trả lời");
   await tell({ type: "text", text: "Chào bạn" });
   await tell({ type: "done", isCut: false });
-  expect(link().textContent).toContain("Trò chuyện tiếp");
+  expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện");
 });

@@ -74,7 +74,7 @@ a {
   scale: 0.96;
   transition-duration: 0s;
 }
-:is(.icon-button, .tab, .sleep-stepper button):active {
+:is(.icon-button, .tab, .ask-button, .sleep-stepper button):active {
   scale: 0.86;
 }
 /* Holding a row lifts it already. */
@@ -85,7 +85,6 @@ a {
    Reduce Motion must not remove the wait, hence !important. */
 :is(
   .card-link,
-  .ask-link,
   .notice,
   .work-block,
   .night-rows,
@@ -460,7 +459,12 @@ button .faces {
   bottom: max(12px, env(safe-area-inset-bottom) - 12px);
   max-width: 400px;
   margin: 0 auto;
-  padding: 5px;
+  display: flex;
+  gap: 8px;
+}
+.nav-bar,
+.ask-button {
+  position: relative;
   border-radius: 33px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(180%);
@@ -471,7 +475,8 @@ button .faces {
     0 10px 30px rgba(20, 22, 60, 0.18);
 }
 /* Light catches the rim of the glass at two opposite corners. */
-.nav::before,
+.nav-bar::before,
+.ask-button::before,
 .tab-drop::before {
   content: "";
   position: absolute;
@@ -489,6 +494,52 @@ button .faces {
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
   pointer-events: none;
+}
+.nav-bar {
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+}
+.ask-button {
+  flex: 0 0 66px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* The same tint as the highlight of a tab, inside the same rim. */
+.ask-button::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 28px;
+  background: var(--glass-drop);
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out);
+}
+.ask-button svg {
+  position: relative;
+  z-index: 1;
+}
+.ask-button[aria-current]::after {
+  opacity: 1;
+}
+.ask-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-radius: 7px;
+  background: var(--hrv);
+}
+@media (max-width: 350px) {
+  .nav {
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
 }
 .nav-tabs {
   position: relative;
@@ -526,6 +577,9 @@ button .faces {
   background: var(--glass-drop);
   --lead: 320ms cubic-bezier(0.22, 1, 0.36, 1);
   --trail: 560ms cubic-bezier(0.3, 1.32, 0.5, 1);
+}
+.tab-drop.away {
+  opacity: 0;
 }
 .tab-drop.right {
   transition:

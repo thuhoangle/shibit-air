@@ -12,7 +12,6 @@ import { missingVitalsCard, readMissingNight, syncCard } from "#app/derive/missi
 import { adviceSentence, greeting, nightSentence } from "#app/derive/today.ts";
 import type { ScreenProps } from "#app/screens/index.ts";
 import { ArrangeSheet } from "#app/screens/today/arrange-sheet.tsx";
-import { AskLink } from "#app/screens/today/ask-link.tsx";
 import { ConnectionCardView } from "#app/screens/today/connection-card.tsx";
 import { CycleBlock } from "#app/screens/today/cycle-block.tsx";
 import { LastNightBlock } from "#app/screens/today/last-night-block.tsx";
@@ -104,7 +103,6 @@ export function TodayScreen({ health, actions }: ScreenProps) {
               adviceSentence(health),
             ]}
           />
-          <AskLink />
         </div>
       }
     >
