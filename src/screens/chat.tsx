@@ -25,10 +25,10 @@ import { Screen } from "#app/ui/screen.tsx";
 import { CHAT_LIMITS } from "#shared/chat.ts";
 
 const PROBLEMS: Record<ChatProblem, string> = {
-  "not-ready": "Chưa trò chuyện được vì API key của Claude còn thiếu hoặc không đúng.",
-  rejected: "Claude không nhận câu này. Nếu cứ lặp lại, xem credit trong Claude Console.",
-  refused: "Claude không trả lời câu này. Thử hỏi cách khác nhé.",
-  busy: "Claude đang bận. Thử lại sau ít phút nhé.",
+  "not-ready": "Chưa trò chuyện được vì API key còn thiếu hoặc không đúng.",
+  rejected: "Câu này không gửi được. Nếu cứ lặp lại, xem lại credit của API key.",
+  refused: "Bot không trả lời câu này. Thử hỏi cách khác nhé.",
+  busy: "Bot đang bận. Thử lại sau ít phút nhé.",
   failed: "Chưa trả lời được. Thử lại nhé.",
   "too-long": "Cuộc trò chuyện này dài quá rồi. Bấm “Chat mới” để hỏi tiếp.",
   offline: "Đang mất mạng. Có mạng rồi thử lại nhé.",
@@ -48,7 +48,7 @@ function Welcome() {
     <div className="chat-welcome">
       <p className="sentence">Hỏi gì cũng được.</p>
       <p className="chat-privacy">
-        Câu hỏi được gửi tới Claude của Anthropic. Khi cần, Claude xem thêm giấc ngủ, nhịp tim, nhịp
+        Câu hỏi được gửi tới Anthropic để trả lời. Khi cần, bot xem thêm giấc ngủ, nhịp tim, nhịp
         thở, nhiệt độ da, oxy máu và bước chân của bạn, không xem lịch hay chu kỳ. App không lưu
         cuộc trò chuyện.
       </p>
@@ -70,7 +70,7 @@ function Messages({ chat }: { readonly chat: Chat }) {
       {messages.map(({ role, text }, index) => (
         // oxlint-disable-next-line react/no-array-index-key -- messages are only added at the end
         <p key={index} className={`chat-message ${role}`}>
-          <span className="visually-hidden">{role === "user" ? "Bạn: " : "Claude: "}</span>
+          <span className="visually-hidden">{role === "user" ? "Bạn: " : "Bot: "}</span>
           {text}
         </p>
       ))}
@@ -117,7 +117,7 @@ function Composer({ chat }: { readonly chat: Chat }) {
     <form className="chat-composer" onSubmit={submit}>
       <textarea
         aria-label="Câu hỏi"
-        placeholder="Nhắn cho Claude"
+        placeholder="Nhắn gì đó…"
         rows={1}
         maxLength={CHAT_LIMITS.questionLength}
         value={text}
