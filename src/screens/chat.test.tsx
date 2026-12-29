@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startNewChat } from "#app/chat.ts";
 import { ChatScreen } from "#app/screens/chat.tsx";
+import { Nav } from "#app/ui/nav.tsx";
 import { screenProps } from "#app/test/screen-props.ts";
 import type { ChatEvent, ChatQuestion } from "#shared/chat.ts";
 
@@ -128,4 +129,23 @@ test("a new chat forgets the old one, even while it is being answered", async ()
   await tell({ type: "text", text: "Muộn rồi" });
   expect(screen.queryByRole("log")).toBeNull();
   expect(screen.getByText("Hỏi gì cũng được.")).toBeDefined();
+});
+
+const askButton = () => screen.getByRole("link", { name: /^Trò chuyện/ });
+
+test("the button beside the tabs shows when an answer is on its way", async () => {
+  render(
+    <>
+      <Nav path="/" />
+      <ChatScreen {...screenProps()} />
+    </>,
+  );
+  expect(askButton().getAttribute("href")).toBe("/tro-chuyen");
+  expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện");
+  const { tell } = openAnswer();
+  await send("Chào");
+  expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện, đang trả lời");
+  await tell({ type: "text", text: "Chào bạn" });
+  await tell({ type: "done", isCut: false });
+  expect(askButton().getAttribute("aria-label")).toBe("Trò chuyện");
 });

@@ -32,3 +32,14 @@ test("the highlight stays on Hôm nay for the screens opened from it", () => {
     className: "tab-drop still",
   });
 });
+
+test("in the chat the highlight hides, then leaves from where it was", () => {
+  expect(openInTurn("/xu-huong", "/tro-chuyen")).toEqual({
+    column: "3",
+    className: "tab-drop still away",
+  });
+  expect(openInTurn("/xu-huong", "/tro-chuyen", "/")).toEqual({
+    column: "0",
+    className: "tab-drop left",
+  });
+});

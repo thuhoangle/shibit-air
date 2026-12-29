@@ -19,7 +19,7 @@ import { LatestNightBlock } from "#app/screens/today/latest-night-block.tsx";
 import { MoveBlock } from "#app/screens/today/move-block.tsx";
 import { VitalsBlock } from "#app/screens/today/vitals-block.tsx";
 import { WorkBlock } from "#app/screens/today/work-block.tsx";
-import { BellIcon, ChatIcon } from "#app/ui/icons.tsx";
+import { BellIcon } from "#app/ui/icons.tsx";
 import { LearningCard } from "#app/ui/learning-card.tsx";
 import { Link } from "#app/ui/link.tsx";
 import { MessageView } from "#app/ui/message.tsx";
@@ -86,18 +86,13 @@ export function TodayScreen({ health, actions }: ScreenProps) {
       theme="today"
       health={health}
       aside={
-        <span className="today-actions">
-          <Link to="/tro-chuyen" className="icon-button" aria-label="Trò chuyện">
-            <ChatIcon size={23} />
-          </Link>
-          <Link
-            to="/canh-bao"
-            className="icon-button"
-            aria-label={alertCount > 0 ? `Cảnh báo, ${alertCount} điều` : "Cảnh báo"}
-          >
-            <BellIcon size={23} />
-          </Link>
-        </span>
+        <Link
+          to="/canh-bao"
+          className="icon-button"
+          aria-label={alertCount > 0 ? `Cảnh báo, ${alertCount} điều` : "Cảnh báo"}
+        >
+          <BellIcon size={23} />
+        </Link>
       }
       notice={connection && <ConnectionCardView {...connection} />}
       hero={
