@@ -7,12 +7,24 @@ import { useSheet } from "#app/ui/sheet.ts";
 const TIME = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" });
 const DAY = new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "numeric", year: "numeric" });
 
-function savedWhen(savedAt: number): string {
+type Group = { readonly name: string; readonly chats: SavedChat[] };
+
+function byDay(saved: readonly SavedChat[]): readonly Group[] {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const day = DAY.format(savedAt);
-  if (day === DAY.format(new Date())) return `Hôm nay, ${TIME.format(savedAt)}`;
-  return day === DAY.format(yesterday) ? `Hôm qua, ${TIME.format(savedAt)}` : day;
+  const names = new Map([
+    [DAY.format(new Date()), "Hôm nay"],
+    [DAY.format(yesterday), "Hôm qua"],
+  ]);
+  const groups: Group[] = [];
+  for (const chat of saved) {
+    const day = DAY.format(chat.savedAt);
+    const name = names.get(day) ?? day;
+    const last = groups.at(-1);
+    if (last?.name === name) last.chats.push(chat);
+    else groups.push({ name, chats: [chat] });
+  }
+  return groups;
 }
 
 type RowProps = {
@@ -34,7 +46,7 @@ function Row({ chat, isCurrent, isAsking, onOpen, onAsk }: RowProps) {
         onClick={onOpen}
       >
         <span className="saved-title">{title}</span>
-        <span className="saved-when">{savedWhen(savedAt)}</span>
+        <span className="saved-when">{TIME.format(savedAt)}</span>
       </button>
       {isAsking ? (
         <button type="button" className="saved-confirm" onClick={() => forgetChat(id)}>
@@ -42,7 +54,7 @@ function Row({ chat, isCurrent, isAsking, onOpen, onAsk }: RowProps) {
         </button>
       ) : (
         <button type="button" className="saved-delete" aria-label={`Xóa: ${title}`} onClick={onAsk}>
-          <DeleteIcon size={20} />
+          <DeleteIcon size={18} weight={1.7} />
         </button>
       )}
     </li>
@@ -58,7 +70,7 @@ export function HistorySheet({ onClose }: { readonly onClose: () => void }) {
   return (
     <dialog
       ref={dialog}
-      className={isLeaving ? "sheet leaving" : "sheet"}
+      className={isLeaving ? "sheet history leaving" : "sheet history"}
       aria-labelledby="history-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -77,21 +89,26 @@ export function HistorySheet({ onClose }: { readonly onClose: () => void }) {
       </header>
       <div className="sheet-body">
         {saved.length === 0 && <p className="saved-none">Chưa có cuộc trò chuyện nào.</p>}
-        <ul className="saved-chats">
-          {saved.map((chat) => (
-            <Row
-              key={chat.id}
-              chat={chat}
-              isCurrent={chat.id === current}
-              isAsking={asking === chat.id}
-              onOpen={() => {
-                openChat(chat.id);
-                leave();
-              }}
-              onAsk={() => setAsking(chat.id)}
-            />
-          ))}
-        </ul>
+        {byDay(saved).map(({ name, chats }) => (
+          <section key={name}>
+            <h3>{name}</h3>
+            <ul className="saved-chats">
+              {chats.map((chat) => (
+                <Row
+                  key={chat.id}
+                  chat={chat}
+                  isCurrent={chat.id === current}
+                  isAsking={asking === chat.id}
+                  onOpen={() => {
+                    openChat(chat.id);
+                    leave();
+                  }}
+                  onAsk={() => setAsking(chat.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
         {saved.length > 1 && (
           <button
             type="button"
