@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startNewChat } from "#app/chat.ts";
 import { ChatScreen } from "#app/screens/chat.tsx";
+import { AskLink } from "#app/screens/today/ask-link.tsx";
 import { screenProps } from "#app/test/screen-props.ts";
 import type { ChatEvent, ChatQuestion } from "#shared/chat.ts";
 
@@ -128,4 +129,23 @@ test("a new chat forgets the old one, even while it is being answered", async ()
   await tell({ type: "text", text: "Muộn rồi" });
   expect(screen.queryByRole("log")).toBeNull();
   expect(screen.getByText("Hỏi gì cũng được.")).toBeDefined();
+});
+
+const link = () => screen.getByRole("link", { name: /Hỏi thêm|trả lời|Trò chuyện tiếp/ });
+
+test("the link on Hôm nay follows the conversation", async () => {
+  render(
+    <>
+      <AskLink />
+      <ChatScreen {...screenProps()} />
+    </>,
+  );
+  expect(link().getAttribute("href")).toBe("/tro-chuyen");
+  expect(link().textContent).toContain("Hỏi thêm về hôm nay");
+  const { tell } = openAnswer();
+  await send("Chào");
+  expect(link().textContent).toContain("Đang trả lời bạn…");
+  await tell({ type: "text", text: "Chào bạn" });
+  await tell({ type: "done", isCut: false });
+  expect(link().textContent).toContain("Trò chuyện tiếp");
 });

@@ -85,6 +85,7 @@ a {
    Reduce Motion must not remove the wait, hence !important. */
 :is(
   .card-link,
+  .ask-link,
   .notice,
   .work-block,
   .night-rows,
