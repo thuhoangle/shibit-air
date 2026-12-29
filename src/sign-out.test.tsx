@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { readMessages, saveChat } from "#app/chat-history.ts";
 import { SettingsScreen } from "#app/screens/settings.tsx";
 import { SignOut } from "#app/screens/settings/sign-out.tsx";
 import { useSignedOutElsewhere } from "#app/sign-out.ts";
@@ -136,4 +137,15 @@ test("is offered in Settings, but not on the sample", () => {
   unmount();
   render(<SettingsScreen {...screenProps()} />);
   expect(screen.queryByRole("button", { name: "Đăng xuất" })).toBeNull();
+});
+
+test("deletes the saved conversations, but only once signed out", async () => {
+  saveChat("one", [{ role: "user", text: "Invented question" }]);
+  press(always(500));
+  await screen.findByText(FAILED);
+  expect(readMessages("one")).toHaveLength(1);
+  cleanup();
+  press(always(204));
+  await waitFor(() => expect(replace).toHaveBeenCalled());
+  expect(readMessages("one")).toHaveLength(0);
 });

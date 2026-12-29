@@ -48,6 +48,15 @@ export const ChatIcon = draw(
 );
 export const SendIcon = draw(<path d="M12 19V5M5.500 11.500L12 5l6.500 6.500" />);
 export const StopIcon = draw(<path d="M7 7h10v10H7z" fill="currentColor" />);
+export const HistoryIcon = draw(
+  <path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.300l3 1.800" />,
+);
+export const NewChatIcon = draw(
+  <path d="M12 5H6.500A1.500 1.500 0 0 0 5 6.500v11A1.500 1.500 0 0 0 6.500 19h11a1.500 1.500 0 0 0 1.500-1.500V12M10 14l.6-2.600L18 4l2 2-7.400 7.400z" />,
+);
+export const DeleteIcon = draw(
+  <path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.400L17 7M10.500 10.500v5M13.500 10.500v5" />,
+);
 export const CloseIcon = draw(<path d="M6 6l12 12M18 6L6 18" />);
 export const NextIcon = draw(<path d="M9 5l7 7-7 7" />);
 export const PreviousIcon = draw(<path d="M15 5l-7 7 7 7" />);

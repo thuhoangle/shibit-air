@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from "react";
 import {
+  deleteAllSavedChats,
+  deleteSavedChats,
+  readMessages,
+  saveChat,
+} from "#app/chat-history.ts";
+import {
   CHAT_LIMITS,
   type ChatEvent,
   type ChatFailure,
@@ -10,6 +16,8 @@ import {
 export type ChatProblem = ChatFailure | "too-long" | "offline" | "signed-out";
 
 export type Chat = {
+  /** Null until the first question. */
+  readonly id: string | null;
   readonly messages: readonly ChatMessage[];
   readonly status: "idle" | "thinking" | "reading-health" | "writing";
   readonly problem: ChatProblem | null;
@@ -17,9 +25,9 @@ export type Chat = {
   readonly isCut: boolean;
 };
 
-const EMPTY: Chat = { messages: [], status: "idle", problem: null, isCut: false };
+const EMPTY: Chat = { id: null, messages: [], status: "idle", problem: null, isCut: false };
 
-/** Kept outside the screen, so an answer goes on while another tab is open. Never stored. */
+/** Kept outside the screen, so an answer goes on while another tab is open. */
 let chat = EMPTY;
 let asking: AbortController | null = null;
 const listeners = new Set<() => void>();
@@ -32,6 +40,10 @@ function show(change: Partial<Chat>): void {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+function save(): void {
+  if (chat.id !== null && chat.messages.length > 0) saveChat(chat.id, chat.messages);
 }
 
 export const useChat = (): Chat => useSyncExternalStore(subscribe, () => chat);
@@ -101,7 +113,10 @@ async function receive(receiving: Receiving): Promise<ChatProblem | null> {
 async function answer(asked: readonly ChatMessage[]): Promise<void> {
   const current = new AbortController();
   asking = current;
-  show({ messages: asked, status: "thinking", problem: null, isCut: false });
+  const id = chat.id ?? String(Math.random());
+  show({ id, messages: asked, status: "thinking", problem: null, isCut: false });
+  // The phone can close the app before the answer comes.
+  save();
   let problem: ChatProblem | null;
   try {
     problem = await receive({ asked, signal: current.signal });
@@ -114,6 +129,7 @@ async function answer(asked: readonly ChatMessage[]): Promise<void> {
   asking = null;
   // A broken answer goes, so asking again starts from the question.
   show({ status: "idle", problem, ...(problem ? { messages: asked } : {}) });
+  save();
 }
 
 export function ask(text: string): void {
@@ -131,13 +147,40 @@ export function askAgain(): void {
 
 /** Keeps what has been written so far. */
 export function stopAnswer(): void {
-  asking?.abort();
+  if (!asking) return;
+  asking.abort();
   asking = null;
   show({ status: "idle" });
+  save();
 }
 
 export function startNewChat(): void {
+  stopAnswer();
+  show(EMPTY);
+}
+
+export function openChat(id: string): void {
+  if (id === chat.id) return;
+  stopAnswer();
+  const messages = readMessages(id);
+  // The app closed before the answer came, so it offers to ask again.
+  const problem = messages.at(-1)?.role === "user" ? "failed" : null;
+  show({ ...EMPTY, id: messages.length > 0 ? id : null, messages, problem });
+}
+
+/** Without saving it once more, unlike starting a new one. */
+function leaveChat(): void {
   asking?.abort();
   asking = null;
   show(EMPTY);
+}
+
+export function forgetChat(id: string): void {
+  if (id === chat.id) leaveChat();
+  deleteSavedChats([id]);
+}
+
+export function forgetAllChats(): void {
+  leaveChat();
+  deleteAllSavedChats();
 }
