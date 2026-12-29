@@ -24,7 +24,8 @@
   --glass-drop: rgba(65, 71, 184, 0.13);
 }
 
-[data-theme="today"] {
+[data-theme="today"],
+[data-theme="chat"] {
   --sky-top: #dcdffb;
   --sky: linear-gradient(180deg, #dcdffb 0, #f3eefb 300px, #fdf1ea 620px, #fafafc 1000px);
   --sky-ink: #0e0e10;

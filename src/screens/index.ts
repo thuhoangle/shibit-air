@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { Health } from "#app/derive/health.ts";
 import { AlertsScreen } from "#app/screens/alerts.tsx";
+import { ChatScreen } from "#app/screens/chat.tsx";
 import { CycleScreen } from "#app/screens/cycle.tsx";
 import { MoveScreen } from "#app/screens/move.tsx";
 import { SettingsScreen } from "#app/screens/settings.tsx";
@@ -22,4 +23,5 @@ export const SCREENS: Record<Path, ComponentType<ScreenProps>> = {
   "/cai-dat": SettingsScreen,
   "/chu-ky": CycleScreen,
   "/canh-bao": AlertsScreen,
+  "/tro-chuyen": ChatScreen,
 };

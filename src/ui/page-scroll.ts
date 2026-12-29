@@ -15,6 +15,17 @@ export function scrollPageBy(distance: number): void {
   else window.scrollBy(0, distance);
 }
 
+const documentBox = (): Element => scrollingBox() ?? document.documentElement;
+
+export function isPageAtBottom(): boolean {
+  const { scrollHeight, clientHeight } = documentBox();
+  return scrollHeight - clientHeight - pageTop() < 40;
+}
+
+export function scrollPageToBottom(): void {
+  (scrollingBox() ?? window).scrollTo(0, documentBox().scrollHeight);
+}
+
 export function scrollPageToTop(): void {
   (scrollingBox() ?? window).scrollTo(0, 0);
 }

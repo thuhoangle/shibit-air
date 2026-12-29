@@ -19,7 +19,11 @@ const TABS = [
   { to: "/cai-dat", name: "Cài đặt", Icon: SettingsIcon },
 ] as const satisfies readonly { to: Path; name: string; Icon: typeof HomeIcon }[];
 
-const PARENT_TAB: Partial<Record<Path, Path>> = { "/chu-ky": "/", "/canh-bao": "/" };
+const PARENT_TAB: Partial<Record<Path, Path>> = {
+  "/chu-ky": "/",
+  "/canh-bao": "/",
+  "/tro-chuyen": "/",
+};
 
 type Drop = { readonly column: number; readonly heading: "still" | "left" | "right" };
 

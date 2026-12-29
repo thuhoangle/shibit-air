@@ -10,6 +10,7 @@ export const PATHS = [
   "/cai-dat",
   "/chu-ky",
   "/canh-bao",
+  "/tro-chuyen",
 ] as const;
 export type Path = (typeof PATHS)[number];
 
