@@ -43,6 +43,11 @@ export const BellIcon = draw(
     <path d="M10 20.500h4" />
   </>,
 );
+export const ChatIcon = draw(
+  <path d="M12 4.500c4.700 0 8.500 3.100 8.500 7s-3.800 7-8.500 7c-1 0-2-.1-2.900-.4L4.500 20l1.200-3.600c-1.400-1.300-2.200-3-2.200-4.900 0-3.900 3.800-7 8.500-7z" />,
+);
+export const SendIcon = draw(<path d="M12 19V5M5.500 11.500L12 5l6.500 6.500" />);
+export const StopIcon = draw(<path d="M7 7h10v10H7z" fill="currentColor" />);
 export const CloseIcon = draw(<path d="M6 6l12 12M18 6L6 18" />);
 export const NextIcon = draw(<path d="M9 5l7 7-7 7" />);
 export const PreviousIcon = draw(<path d="M15 5l-7 7 7 7" />);

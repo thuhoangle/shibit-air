@@ -42,6 +42,7 @@ The app opens at http://localhost:8797. With `DATA_SOURCE=sample` in `.dev.vars`
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google sign-in client                                    |
 | `TOKEN_KEY`                                | encrypts the stored Google tokens, 32 random bytes in base64 |
 | `PUSH_KEY`                                 | signs notifications, a private P-256 key as a JWK            |
+| `ANTHROPIC_API_KEY`                        | lets the chat ask Claude; without it the rest still works    |
 
 Git ignores `.dev.vars`. A deployed app keeps these values as Cloudflare secrets.
 
@@ -77,7 +78,7 @@ These steps create a database and a public address in your own Cloudflare accoun
    node -e 'const { privateKey } = require("crypto").generateKeyPairSync("ec", { namedCurve: "P-256" }); console.log(`PUSH_KEY=\x27${JSON.stringify(privateKey.export({ format: "jwk" }))}\x27`)' >> .dev.vars.production
    ```
 
-   Then open the file and add `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` by hand.
+   Then open the file and add `ALLOWED_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `ANTHROPIC_API_KEY` by hand. The last one comes from the Claude Console, where you can also set a monthly spend limit. Everyone in `ALLOWED_EMAILS` can use the chat, and it is all charged to this key.
 
 4. Follow "Every time" below. The deploy prints the app's address.
 
@@ -112,7 +113,7 @@ One Cloudflare Worker serves the app and its API, with a D1 database.
 | Folder                   | What is inside                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------- |
 | `src`                    | the React app: `derive` turns records into what a screen says, `screens` draws it |
-| `worker`                 | the API: sign-in check, Google Health and Calendar, notifications                 |
+| `worker`                 | the API: sign-in check, Google Health and Calendar, notifications, chat                 |
 | `shared`                 | the data contract and the sample, used by both                                    |
 | `packages/tinh-toan`     | the rules for sleep, usual ranges, cycles and bedtime                             |
 | `packages/google-health` | reads Google Health's format                                                      |
@@ -125,7 +126,8 @@ One Cloudflare Worker serves the app and its API, with a D1 database.
 - A sign-in lasts thirty days. The browser holds a random key in a cookie scripts cannot read, and the database holds only its hash. Signing out deletes it, and removing an address from `ALLOWED_EMAILS` ends its sign-ins at once.
 - From the calendar only the start and end of busy times are stored, never a name, place or guest.
 - The names of today's events are read from Google when you open the app and shown to you. They are never stored, logged or put in a notification. Google asks for this separately (`calendar.events.owned.readonly`); without it the app shows busy times only (`calendar.freebusy`). Places, descriptions and guest names are never asked for.
-- Logs hold no tokens, health numbers or email addresses.
+- The chat sends the conversation to Anthropic, which makes Claude. When a question needs it, Claude also gets up to 31 days of sleep, heart, breathing, skin temperature, blood oxygen and step numbers. It never gets the calendar, the cycle, logged feelings or an email address. The app does not store conversations: they are gone when the app closes. Anthropic keeps them for a time under its own terms.
+- Logs hold no tokens, health numbers, conversations or email addresses.
 
 ## Checks
 

@@ -1,3 +1,6 @@
+.today-actions {
+  display: flex;
+}
 .today-message {
   padding-bottom: 24px;
 }

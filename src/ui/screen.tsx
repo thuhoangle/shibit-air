@@ -17,7 +17,8 @@ export type Theme =
   | "work"
   | "settings"
   | "cycle"
-  | "alerts";
+  | "alerts"
+  | "chat";
 
 type Props = {
   readonly title: string;

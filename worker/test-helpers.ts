@@ -20,6 +20,7 @@ export function createApp(overrides: Partial<Config> = {}) {
     GOOGLE_CLIENT_SECRET: "client-secret",
     TOKEN_KEY: Buffer.alloc(32, 7).toString("base64"),
     PUSH_KEY: "",
+    ANTHROPIC_API_KEY: "",
     ...overrides,
   } as Config;
   return { config, sqlite };

@@ -12,7 +12,14 @@
   // not read it.
   "vars": { "DATA_SOURCE": "real", "DEV_USER": "" },
   "secrets": {
-    "required": ["ALLOWED_EMAILS", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TOKEN_KEY", "PUSH_KEY"]
+    "required": [
+      "ALLOWED_EMAILS",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "TOKEN_KEY",
+      "PUSH_KEY",
+      "ANTHROPIC_API_KEY"
+    ]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "shibit-air", "database_id": "48609810-a14b-473b-8fb0-703864a72b54" }
