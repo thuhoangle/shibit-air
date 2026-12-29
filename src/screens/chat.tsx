@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -93,6 +94,9 @@ function Messages({ chat }: { readonly chat: Chat }) {
   );
 }
 
+/** Pressing a button would close the keyboard, which moves the button away from the finger. */
+const keepKeyboard = (event: MouseEvent) => event.preventDefault();
+
 function Composer({ chat }: { readonly chat: Chat }) {
   const [text, setText] = useState("");
   const isAnswering = chat.status !== "idle";
@@ -125,11 +129,23 @@ function Composer({ chat }: { readonly chat: Chat }) {
         onKeyDown={onKeyDown}
       />
       {isAnswering ? (
-        <button type="button" className="chat-send" aria-label="Dừng" onClick={stopAnswer}>
+        <button
+          type="button"
+          className="chat-send"
+          aria-label="Dừng"
+          onMouseDown={keepKeyboard}
+          onClick={stopAnswer}
+        >
           <StopIcon size={20} />
         </button>
       ) : (
-        <button type="submit" className="chat-send" aria-label="Gửi" disabled={!canSend}>
+        <button
+          type="submit"
+          className="chat-send"
+          aria-label="Gửi"
+          onMouseDown={keepKeyboard}
+          disabled={!canSend}
+        >
           <SendIcon size={20} weight={2.4} />
         </button>
       )}
@@ -153,8 +169,16 @@ function useFollow(chat: Chat): void {
     };
     // The scroll event of a box does not bubble, so only capturing hears it from here.
     const options = { capture: true, passive: true };
+    // The tab bar comes back when typing ends, and would push the last words behind the composer.
+    const stay = () => {
+      if (isFollowing.current) scrollPageToBottom();
+    };
     window.addEventListener("scroll", mark, options);
-    return () => window.removeEventListener("scroll", mark, options);
+    window.addEventListener("focusout", stay);
+    return () => {
+      window.removeEventListener("scroll", mark, options);
+      window.removeEventListener("focusout", stay);
+    };
   }, []);
 }
 

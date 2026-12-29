@@ -101,6 +101,26 @@
     0 0 0 0.5px rgba(20, 22, 60, 0.14),
     0 8px 24px rgba(20, 22, 60, 0.14);
 }
+/* The keyboard of a phone pushes the page up, and the tab bar would end up between it and the words
+   being typed. */
+@media (pointer: coarse) {
+  .screen[data-theme="chat"]:has(textarea:focus) {
+    padding-bottom: 12px;
+  }
+  .chat-composer:has(textarea:focus) {
+    bottom: 12px;
+  }
+  .nav {
+    transition:
+      opacity 200ms var(--ease-out),
+      visibility 200ms;
+  }
+  html:has(.chat-composer textarea:focus) .nav {
+    opacity: 0;
+    visibility: hidden;
+    transition-duration: 0s;
+  }
+}
 .chat-composer:focus-within {
   box-shadow:
     0 0 0 2px var(--accent),
